@@ -25,6 +25,16 @@ struct InList {
     // One of its rows is being carried: the list scrolls at once, not eased, so
     // the carried row (in the list's scroller) stays under the pointer (decision 071).
     bool carrying = false;
+    // It's scrolled to keep a row in its middle (Host::centre, decision 180): it follows something
+    // as that moves on, slowly (followScrollDuration), not at the wheel's quick step.
+    bool following = false;
+    // Buttons floating over it (Content::overTop, decision 180), in its window's coordinates
+    // (from the window's top-left, not scrolled): round each, nothing of the list shows, and it
+    // fades back in over holeFade past the button's edge. Elsewhere, between them too, it shows
+    // as ever. The renderer masks the list itself: no plate in some colour, so the island
+    // shows through as it is (glass, a cover's glow).
+    std::vector<Rect> holes;
+    float holeFade = 0;
     bool operator==(const InList&) const = default;
 };
 
@@ -44,6 +54,7 @@ struct Placed {
     std::string providerId;
     std::string activityId;
     std::optional<Timeline> ticking; // time labels: the text changes as playback moves
+    std::optional<Ms> changesAt;     // the line being sung (Lyrics): when its text next changes (decision 180)
     // A page-row icon that isn't the shown page's (decisions 072, 165): drawn grey
     // and dim until the pointer is on its button.
     bool muted = false;

@@ -30,7 +30,7 @@ bool openMenuByKeys();
 
 // The pointer, while a menu is open. A press on it is its own (an item is
 // chosen on release over the same one, if the pointer didn't leave it in
-// between: decision 180); anywhere else it only closes the menu. True: the
+// between: decision 185); anywhere else it only closes the menu. True: the
 // menu took it, nothing under it sees it.
 bool menuPress(Vec2 point);
 bool menuRelease(Vec2 point);

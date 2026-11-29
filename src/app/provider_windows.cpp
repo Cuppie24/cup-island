@@ -431,7 +431,7 @@ void releaseAt(Shown& s, Vec2 p, bool inside)
 }
 
 // The held pointer left what it went down on: that springs back now, and
-// the release clicks nothing, back on it or not (decision 180).
+// the release clicks nothing, back on it or not (decision 185).
 void pressMoved(Shown& s, Vec2 p)
 {
     if (!s.pressed || samePress(*s.pressed, windowHitTest(s.scene, p))) return;

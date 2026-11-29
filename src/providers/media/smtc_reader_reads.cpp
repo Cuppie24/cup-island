@@ -3,6 +3,8 @@
 #include "providers/media/smtc_reader.h"
 #include "platform/log.h"
 
+#include <cstdio>
+#include <exception>
 #include <utility>
 
 namespace cup {
@@ -62,7 +64,9 @@ winrt::fire_and_forget SmtcReader::load()
 
 void SmtcReader::showRead(Session const& session, Properties const& properties, bool propertiesChanged, Ms began)
 {
-    NowPlaying media = readNowPlaying(properties, session.GetPlaybackInfo(), session.GetTimelineProperties(), out_.now());
+    PlaybackInfo info = session.GetPlaybackInfo();
+    NowPlaying media = readNowPlaying(properties, info, session.GetTimelineProperties(), out_.now());
+    logStatus(session, info);
     readFailures_ = 0;
     if (Ms took = out_.now() - began; took > Ms{ 250 })
         platform::logLine("media: read took %lld ms", static_cast<long long>(took.count()));
@@ -99,12 +103,43 @@ void SmtcReader::showRead(Session const& session, Properties const& properties, 
     out_.show(MediaSnapshot{ winrt::to_string(app), media });
 }
 
+// Only "playing" and "paused" were logged, so a status between them couldn't
+// be seen: Spotify's button stuck on ▶ while Windows' flyout showed ⏸ (decision
+// 182). Logged when it's anything else, and again when it's back to one of the two.
+void SmtcReader::logStatus(Session const& session, PlaybackInfo const& info)
+{
+    PlaybackStatus status = fromWindows(info.PlaybackStatus()); // info: checked by the read before this
+    std::optional<PlaybackStatus> was = std::exchange(loggedStatus_, status);
+    auto usual = [](PlaybackStatus s) { return s == PlaybackStatus::Playing || s == PlaybackStatus::Paused; };
+    if (was == status || (usual(status) && (!was || usual(*was)))) return;
+    platform::logLine("media: %s reports %s (shown as %s)", appName(session.SourceAppUserModelId()).c_str(), statusName(status),
+                      showsPlaying(status) ? "playing" : "paused");
+}
+
 std::vector<SessionView> SmtcReader::describe(Session const& remembered) const
 {
     std::vector<SessionView> views;
     for (auto const& s : manager_.GetSessions())
         views.push_back({ winrt::to_string(s.SourceAppUserModelId()), remembered && s == remembered });
     return views;
+}
+
+// Windows can hand out a second object for a session: GetCurrentSession's
+// isn't always GetSessions'. One such Spotify object kept reading "paused"
+// while Spotify played and Windows' own flyout showed ⏸ (decision 181).
+// The watched object raises the playback events, so Windows keeps it up to
+// date: that's the one read, for the full read and for play/pause alike.
+SmtcReader::Session SmtcReader::watchedFor(Session const& session)
+{
+    if (!session) return session;
+    std::vector<SessionView> views;
+    for (auto const& w : playbackWatchers_) views.push_back({ w.app, w.session == session });
+    std::string app = winrt::to_string(session.SourceAppUserModelId());
+    auto i = watchedSession(views, app);
+    if (!i || playbackWatchers_[*i].session == session) return session;
+    if (std::exchange(swappedApp_, app) != app) // once per app, not at every event
+        platform::logLine("media: Windows handed out a second object for %s: reading the watched one", appName(session.SourceAppUserModelId()).c_str());
+    return playbackWatchers_[*i].session;
 }
 
 void SmtcReader::cycleSource()
@@ -122,13 +157,59 @@ void SmtcReader::cycleSource()
     pickSession();
 }
 
+// ▶ asks to play and ⏸ to pause, as the button shows (decision 183). A toggle
+// left Windows to work out which, and after a sleep Chrome's re-added session
+// took toggles and did nothing. An app that refuses the one asked for gets the
+// toggle. The ask is logged, and so is one that wasn't taken: with no
+// "playback changed" after it, it was taken and the app did nothing.
+winrt::fire_and_forget SmtcReader::playPause()
+{
+    auto self = shared_from_this(); // held across the awaits
+    Session session = session_;
+    bool play = !shownPlaying_.value_or(false);
+    std::string app = "the app", failed; // failed: why a call threw ("" = none did)
+    bool taken = false, toggled = false;
+    // Nothing may escape: out of a fire_and_forget it is a fail-fast (decision 158).
+    auto why = [](winrt::hresult_error const& e) {
+        char code[16];
+        std::snprintf(code, sizeof code, "0x%08x", static_cast<unsigned>(e.code()));
+        return std::string(code);
+    };
+    try {
+        app = appName(session.SourceAppUserModelId());
+        platform::logLine("media: %s asked of %s", play ? "play" : "pause", app.c_str());
+        taken = co_await (play ? session.TryPlayAsync() : session.TryPauseAsync());
+    } catch (winrt::hresult_error const& e) {
+        failed = why(e);
+    } catch (std::exception const& e) {
+        failed = e.what();
+    }
+    co_await onReader(); // decision 060
+    if (stopped_) co_return;
+    if (!taken && failed.empty()) {
+        toggled = true;
+        try {
+            taken = co_await session.TryTogglePlayPauseAsync(); // an app that takes only the toggle
+        } catch (winrt::hresult_error const& e) {
+            failed = why(e);
+        } catch (std::exception const& e) {
+            failed = e.what();
+        }
+        co_await onReader();
+        if (stopped_) co_return;
+    }
+    if (!failed.empty()) platform::logLine("media: %s couldn't be asked (%s)", app.c_str(), failed.c_str());
+    else if (!taken) platform::logLine("media: %s refused it, and the toggle too", app.c_str());
+    else if (toggled) platform::logLine("media: %s refused it, took the toggle", app.c_str());
+}
+
 void SmtcReader::onAction(const Action& action)
 {
     if (!session_) return;
     namespace act = media_action;
     try {
         // Fire and forget: the real state comes back through the change events.
-        if (action.actionId == act::kPlayPause) session_.TryTogglePlayPauseAsync();
+        if (action.actionId == act::kPlayPause) playPause();
         else if (action.actionId == act::kNext) session_.TrySkipNextAsync();
         else if (action.actionId == act::kPrevious) session_.TrySkipPreviousAsync();
         else if (action.actionId == act::kSource) cycleSource();
