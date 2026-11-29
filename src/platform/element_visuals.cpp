@@ -14,6 +14,7 @@
 #include <optional>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
 
 namespace cup::platform {
 namespace {
@@ -463,10 +464,7 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
     if (view.grey && view.knobBrush) view.knobBrush.Color(toUiColor(greyOf(t.knobColor)));
     if (view.surface) paint(view);
     if (view.fill) armProgress(compositor_, view.fill, std::get<Progress>(placed.item).timeline, size.x, now);
-    if (view.wave.geometry) { // as it is, with no rising
-        const Timeline& timeline = std::get<Progress>(placed.item).timeline;
-        ripple(compositor_, view.wave, timeline.playing, timeline.fractionAt(now) * size.x, true);
-    }
+    if (view.wave.geometry) ripple(compositor_, view.wave, std::get<Progress>(placed.item).timeline.playing, true); // as it is, with no rising
     if (view.arc) armRing(compositor_, view.arc, ringTimeline(placed.item), now);
     if (!view.bars.empty()) animateBars(view);
     if (view.highlight && focusedField(placed.item)) view.highlight.Opacity(1.0f);
@@ -586,10 +584,7 @@ bool ElementVisuals::update(View& view, const Placed& placed, Ms now)
     // While scrubbing, the bar belongs to the pointer; endScrub() re-arms it.
     if (view.fill && !view.scrubbing) armProgress(compositor_, view.fill, std::get<Progress>(placed.item).timeline, placed.frame.width, now);
     // Paused or playing again: the wave lies flat or rises (decision 167). No change: left running, not restarted.
-    if (view.wave.geometry) {
-        const Timeline& timeline = std::get<Progress>(placed.item).timeline;
-        ripple(compositor_, view.wave, timeline.playing, timeline.fractionAt(now) * placed.frame.width, false);
-    }
+    if (view.wave.geometry) ripple(compositor_, view.wave, std::get<Progress>(placed.item).timeline.playing, false);
     // A Dial changes every second (its time); its ring is re-armed only when its timeline does.
     if (view.arc && (!std::holds_alternative<Dial>(placed.item) || ringTimeline(placed.item) != wasRing))
         armRing(compositor_, view.arc, ringTimeline(placed.item), now);
@@ -932,14 +927,18 @@ void ElementVisuals::release(const std::string& key)
 }
 
 // The bar never squashes on press: it's a slider, so it follows the pointer instead.
-void ElementVisuals::scrub(const std::string& key, float fraction)
+void ElementVisuals::scrub(const std::string& key, float fraction, Ms now)
 {
     auto it = views_.find(key);
     if (it == views_.end() || !it->second.fill) return;
     View& view = it->second;
     if (!view.scrubbing) showKnob(compositor_, view.knob, true, view.pinned);
+    float width = view.placed.frame.width, head = std::clamp(fraction, 0.0f, 1.0f) * width;
+    // Moved by the pointer, from where playback had it or the last move: the wave's ripples stay put on the bar (decision 184).
+    dragWave(view.wave, head - (view.scrubbing ? view.scrubHead : std::get<Progress>(view.placed.item).timeline.fractionAt(now) * width));
     view.scrubbing = true;
-    holdProgress(view.fill, std::clamp(fraction, 0.0f, 1.0f) * view.placed.frame.width);
+    view.scrubHead = head;
+    holdProgress(view.fill, head);
 }
 
 void ElementVisuals::endScrub(const std::string& key, std::optional<float> seekTo, Ms now)
@@ -947,13 +946,15 @@ void ElementVisuals::endScrub(const std::string& key, std::optional<float> seekT
     auto it = views_.find(key);
     if (it == views_.end() || !it->second.fill) return;
     View& view = it->second;
-    view.scrubbing = false;
+    bool scrubbed = std::exchange(view.scrubbing, false);
     // Play on from the release point right away; the provider's own update
     // (if the seek landed elsewhere) re-arms the bar when it arrives.
     Timeline timeline = std::get<Progress>(view.placed.item).timeline;
     if (seekTo) {
         timeline.position = Ms{ static_cast<long long>(static_cast<double>(timeline.duration.count()) * *seekTo) };
         timeline.anchoredAt = now;
+    } else if (scrubbed) {
+        dragWave(view.wave, timeline.fractionAt(now) * view.placed.frame.width - view.scrubHead); // back to playback's place
     }
     armProgress(compositor_, view.fill, timeline, view.placed.frame.width, now);
     showKnob(compositor_, view.knob, key == hovered_, view.pinned);

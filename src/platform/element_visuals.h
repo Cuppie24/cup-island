@@ -51,7 +51,7 @@ public:
     void setHoveredTab(const std::optional<std::string>& tab);
     void press(const std::string& key);      // buttons
     void release(const std::string& key);
-    void scrub(const std::string& key, float fraction); // progress follows the pointer and ignores updates
+    void scrub(const std::string& key, float fraction, Ms now); // progress follows the pointer and ignores updates
     void endScrub(const std::string& key, std::optional<float> seekTo, Ms now); // nullopt = cancelled
 
 private:
@@ -87,6 +87,7 @@ private:
         std::vector<wuc::CompositionRoundedRectangleGeometry> bars; // waveform
         wuc::ShapeVisual waveform{ nullptr };
         bool scrubbing = false;
+        float scrubHead = 0; // where scrubbing put the bar's head: a wave is told how far each move took it (decision 184)
         // Shape colours, kept so a recolour fades them (decision 051); null when unused.
         wuc::CompositionColorBrush track{ nullptr }, accent{ nullptr }, knobBrush{ nullptr }, hover{ nullptr };
         SwitchParts toggle; // a Switch's track and knob (decision 053)

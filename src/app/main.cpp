@@ -545,7 +545,7 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
     if (element && std::holds_alternative<Progress>(element->item)) {
         s.pointer.scrub = *element;
         s.pointer.scrubFraction = hit->action.value;
-        s.renderer->scrubElement(hit->key, s.pointer.scrubFraction);
+        s.renderer->scrubElement(hit->key, s.pointer.scrubFraction, now());
         routeLevel(*s.pointer.scrub, s.pointer.scrubFraction); // a volume: set from the press on
     } else if (element) {
         s.pointer.pressedKey = hit->key;
@@ -608,7 +608,7 @@ void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
     }
     if (s.pointer.scrub) {
         s.pointer.scrubFraction = seekFraction(*s.pointer.scrub, point.x);
-        s.renderer->scrubElement(s.pointer.scrub->key, s.pointer.scrubFraction);
+        s.renderer->scrubElement(s.pointer.scrub->key, s.pointer.scrubFraction, now());
         // A level (a volume) is heard as it's dragged, not only when it's let go (decision 180).
         routeLevel(*s.pointer.scrub, s.pointer.scrubFraction);
     }
