@@ -676,11 +676,18 @@ void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
 {
     // Lifted and past its monitor's edge: onto the next one first, so the rest is in its coordinates (decision 178).
     if (s.pointer.islandPress && g_state.lift) canvasPoint = carriedAcross(canvasPoint);
-    app::pointerMoved(canvasPoint); // a real move takes the lead back from the keyboard
-    // Windows repeats a move, at the same point, when windows change under a
-    // still pointer: only a real one lets it light things (decision 087).
-    bool moved = s.pointer.lastMove != canvasPoint;
-    s.pointer.lastMove = canvasPoint;
+    // Windows repeats a move when windows change under a still pointer: only a
+    // real one takes the lead back from the keyboard and lets the pointer light
+    // things (decision 087). Told by where the cursor is on the screen, not by
+    // the point in the island: that one shifts by a fraction of a pixel while
+    // the island's window follows a morph (a row's menu opening from the keys
+    // grows it), and read as a move, it lit the row under the mouse.
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    Vec2 onScreen{ static_cast<float>(cursor.x), static_cast<float>(cursor.y) };
+    app::pointerMoved(onScreen);
+    bool moved = s.pointer.lastMove != onScreen;
+    s.pointer.lastMove = onScreen;
     if (moved) s.pointer.still = false;
     if (moved) app::menuPointerMoved(toLocal(s, canvasPoint)); // lights the menu's item under it (decision 086)
     app::menuPressMoved(toLocal(s, canvasPoint));

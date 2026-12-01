@@ -23,7 +23,7 @@ struct Pointer {
     // opened, typing changed the results): it lights nothing until it moves
     // (decision 087). A press or the wheel counts as moving.
     bool still = true;
-    std::optional<Vec2> lastMove; // the last move's point (the window's): Windows repeats one when windows change under a still pointer
+    std::optional<Vec2> lastMove; // where the cursor was at the last move (screen pixels): Windows repeats one when windows change under a still pointer
     bool held = false;           // the button is down
     bool left = false;           // ...and the pointer has left what it went down on: not a click, even let go back on it (decision 185)
     std::string pressedKey;      // the button under the mouse-down

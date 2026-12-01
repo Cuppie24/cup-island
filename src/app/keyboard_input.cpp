@@ -112,10 +112,10 @@ std::optional<Focusable> keyFocus()
     return next;
 }
 
-void pointerMoved(Vec2 canvasPoint)
+void pointerMoved(Vec2 screenPoint)
 {
-    if (g_lastPointer != canvasPoint) g_focus.clear();
-    g_lastPointer = canvasPoint;
+    if (g_lastPointer != screenPoint) g_focus.clear();
+    g_lastPointer = screenPoint;
 }
 
 void captureKeys(bool on) { g_capturing = on; }
