@@ -15,7 +15,7 @@ wuc::CubicBezierEasingFunction easingFor(wuc::Compositor const& c, Bezier curve)
 
 // Binds target.property to an expression that can read the body visual as
 // `pill` and the Blob's property set as `shape` (MaxRadius, FlareRadius,
-// Attached, Flare, LeftEar, RightEar, Overlap, RimInset).
+// Attached, Flare, LeftEar, RightEar, Overlap, RimInset, Up).
 void bindToBlob(wuc::Compositor const& c, wuc::CompositionObject const& target, std::wstring const& property,
                 std::wstring const& expression, wuc::ShapeVisual const& body, wuc::CompositionPropertySet const& shape);
 

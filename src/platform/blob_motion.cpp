@@ -60,7 +60,7 @@ void Blob::land(Vec2 fling)
     body_.Offset(toFloat3(offset_));
     body_.ImplicitAnimations(implicit_);
     body_.StartAnimation(L"Offset", springOffset(compositor_, from, offset_, motion_, fling)); // replaces the cursor expression
-    setAttached(true);
+    setAttached(!floating_);
 }
 
 void Blob::setAttached(bool on)
@@ -80,6 +80,27 @@ void Blob::setAttached(bool on)
     };
     play(L"Flare", on ? 1.0f : 0.0f, on ? whole - first : Ms{ 0 }, first);
     play(L"Attached", on ? 1.0f : 0.0f, on ? Ms{ 0 } : first, whole - first);
+}
+
+void Blob::setFloating(bool on)
+{
+    if (on == floating_) return;
+    floating_ = on;
+    if (!following_) setAttached(!on); // lifted or dragged, it's off the edge already, and lands attached or not below
+    // Its outline: all the way round while it floats, the rim it had when it doesn't.
+    if (on) {
+        outlineFloating(tokens().morphDuration);
+    } else {
+        applyGlass(tokens().morphDuration);
+        fadeGlow(tokens().morphDuration);
+    }
+}
+
+void Blob::setStanding(bool on)
+{
+    if (on == standing_) return;
+    standing_ = on;
+    shape_.InsertScalar(L"Up", on ? 1.0f : 0.0f);
 }
 
 void Blob::setEars(bool left, bool right)
