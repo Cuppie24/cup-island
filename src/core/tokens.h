@@ -521,6 +521,9 @@ struct Tokens {
     // Hidden for a fullscreen app, the island checks again this often: Windows'
     // exclusive-fullscreen flag can clear without any window event (decision 059).
     Ms fullscreenRecheck{ 2000 };
+    // Display changes come in bursts (a game's mode changes, a monitor waking):
+    // the island is put back on its monitor once they've been quiet this long (decision 187).
+    Ms displaySettle{ 500 };
     // A session read that fails (an app mid-switch) is retried this many times.
     std::size_t mediaReadRetries = 3;
 

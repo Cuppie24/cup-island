@@ -15,7 +15,7 @@ namespace cup::platform {
 // The window's class: also how a second launch finds the running island (single_instance.h).
 inline constexpr wchar_t kInteractionWindowClass[] = L"CupIslandInputWindow";
 
-enum class TimerId : UINT_PTR { Deadline = 1, TokensReload = 2 };
+enum class TimerId : UINT_PTR { Deadline = 1, TokensReload = 2, Displays = 3 }; // Displays: display changes have settled (decision 187)
 
 // How a press ended. Inside/Outside: released over this window or off it.
 // Cancelled: capture was taken away mid-press.
@@ -39,6 +39,7 @@ struct InteractionCallbacks {
     std::function<void(TimerId)> onTimer;
     std::function<void()> onShowRequested; // the app was launched again (single_instance.h)
     std::function<void()> onDisplaysChanged; // a monitor was plugged, unplugged, resized or rearranged
+    std::function<void()> onScreenBack;      // the screen came back on after being off, or the PC woke (decision 187)
     std::function<void()> onAnimationSettingChanged; // Windows' "Animation effects" was turned on or off (decision 080)
     std::function<void()> onColourSettingChanged;    // Personalisation's colours changed: maybe "Transparency effects" (decision 089)
 };
