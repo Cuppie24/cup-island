@@ -1199,15 +1199,24 @@ InteractionCallbacks pointerAndKeys(Seat seat)
     InteractionCallbacks callbacks;
     // The dialog's island by an elevated app's dialog is only a note (decision 181): it takes no clicks or keys.
     auto note = [seat] { return seat == Seat::Dialog && !app::filePickerAvailable(); };
-    callbacks.onPressDown = [seat, note](Vec2 point) {
-        if (note()) return;
+    // The dialog's island can be dragged about its dialog (decision 186), a note too: by the cursor's
+    // place on the screen, as the island's own window moves with it.
+    auto cursor = [] {
+        POINT at{};
+        GetCursorPos(&at);
+        return Vec2{ static_cast<float>(at.x), static_cast<float>(at.y) };
+    };
+    callbacks.onPressDown = [seat, note, cursor](Vec2 point) {
         At at(seat);
+        if (seat == Seat::Dialog) app::filePickerPress(cursor());
+        if (note()) return;
         onPressDown(g_island, point);
     };
     callbacks.onPressRelease = [seat, note](Vec2 point, Release how) {
-        if (note()) return;
         At at(seat);
-        onPressRelease(g_island, point, how);
+        bool dragged = seat == Seat::Dialog && app::filePickerRelease();
+        if (note()) return;
+        onPressRelease(g_island, point, dragged ? Release::Cancelled : how); // carried, not clicked
     };
     callbacks.onClickOutside = [seat] {
         At at(seat);
@@ -1215,8 +1224,9 @@ InteractionCallbacks pointerAndKeys(Seat seat)
         finishEditing("edit kept"); // the card closes: what was typed into a to-do stays
         dispatch(ClickedOutside{}, "click outside");
     };
-    callbacks.onPointerMoved = [seat](Vec2 point, bool inside) {
+    callbacks.onPointerMoved = [seat, cursor](Vec2 point, bool inside) {
         At at(seat);
+        if (seat == Seat::Dialog && app::filePickerMove(cursor())) return; // carried: nothing under it reacts
         onPointerMoved(g_island, point, inside);
     };
     callbacks.onRightClick = [seat, note](Vec2 point) { // a row's menu (decision 086)

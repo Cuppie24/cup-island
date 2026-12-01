@@ -6,6 +6,7 @@
 #include "platform/file_dialog_watcher.h"
 #include "platform/watchdog.h"
 
+#include <cmath>
 #include <optional>
 #include <utility>
 
@@ -16,6 +17,10 @@ FilePickerHooks g_hooks;
 std::optional<platform::FileDialogSeen> g_dialog; // the one in front
 std::optional<DialogPlace> g_place;               // where the island's layers are
 bool g_cardOpen = false;                          // as of the last settle
+DialogSpot g_spot;        // where the user dragged it (decision 186): kept from dialog to dialog while the app runs
+std::optional<Vec2> g_press; // the pill is held: the cursor then, or where the island last changed ends
+DialogSpot g_pressSpot;   // ...and where the island was
+bool g_dragging = false;  // that press has moved far enough to be a drag
 UINT_PTR g_hideTimer = 0;                         // faded out, its windows hide when this fires
 UINT_PTR g_movedTimer = 0;                        // moved with the dialog: layersMoved when it has come to rest
 
@@ -30,8 +35,8 @@ void CALLBACK onMovedTimer(HWND, UINT, UINT_PTR id, DWORD)
 void place()
 {
     if (!g_dialog) return;
-    DialogPlace want = placeByDialog(g_dialog->bounds, g_dialog->listBottom, g_hooks.workAreaOf(g_dialog->bounds), tokens().canvas,
-                                     modeSize(Mode::Compact).y, isExpanded(g_hooks.state()));
+    DialogPlace want = placeByDialog(g_dialog->bounds, g_dialog->list, g_hooks.workAreaOf(g_dialog->bounds), tokens().canvas,
+                                     modeSize(Mode::Compact), isExpanded(g_hooks.state()), g_spot);
     if (g_place == want) return; // where it is: a move would start liquid glass over
     bool turned = !g_place || g_place->above != want.above || g_place->floating != want.floating;
     g_place = want;
@@ -108,6 +113,41 @@ void refitFilePicker()
 {
     g_place.reset();
     place();
+}
+
+void filePickerPress(Vec2 cursor)
+{
+    g_press.reset();
+    g_dragging = false;
+    // The resting pill, floating in a dialog whose list was found: an open card isn't dragged.
+    if (!g_dialog || !g_dialog->list || !g_hooks.state || isExpanded(g_hooks.state())) return;
+    g_press = cursor;
+    g_pressSpot = g_spot;
+}
+
+bool filePickerMove(Vec2 cursor)
+{
+    if (!g_press || !g_dialog || !g_dialog->list) return false;
+    Vec2 drag{ cursor.x - g_press->x, cursor.y - g_press->y };
+    if (!g_dragging && std::hypot(drag.x, drag.y) < tokens().dragStartDistance) return false; // still a click
+    g_dragging = true;
+    SpotDrag dragged = dragSpot(g_pressSpot, drag, g_dialog->bounds, *g_dialog->list, modeSize(Mode::Compact));
+    g_spot = dragged.spot;
+    if (dragged.moved) { // at the list's other end: the way back is measured from here
+        g_press = cursor;
+        g_pressSpot = g_spot;
+    }
+    place();
+    return true;
+}
+
+bool filePickerRelease()
+{
+    g_press.reset();
+    if (!std::exchange(g_dragging, false)) return false;
+    g_spot.pull = 0; // let go: it stands straight where it is
+    if (g_dialog) place();
+    return true;
 }
 
 bool filePickerAvailable() { return g_dialog && g_dialog->reachable; }

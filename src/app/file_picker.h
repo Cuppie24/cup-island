@@ -44,6 +44,15 @@ void settleFilePicker();
 // Its layer changed size (new tokens, called on the dialog's island): put by the dialog again.
 void refitFilePicker();
 
+// A press on the dialog's island, the pointer moving with it held, and its
+// release, each with the cursor's place on the screen (decision 186): the
+// resting pill can be dragged, sideways freely and to the list's other end.
+// Called on the dialog's island. Move and release answer whether it's a drag:
+// then the island's own handlers don't see it, and the release is no click.
+void filePickerPress(Vec2 cursor);
+bool filePickerMove(Vec2 cursor);
+bool filePickerRelease();
+
 // The dialog in front can be given a file. False for an elevated app's: its
 // island is only a note saying so, and takes no clicks or keys.
 bool filePickerAvailable();

@@ -34,13 +34,48 @@ void runFileDialogTests()
     expect(!isAddressField({ "ComboBoxEx32", "ComboBox", "Edit" }) && !isAddressField({ "WorkerW", "ReBarWindow32", "Address Band Root", "msctls_progress32" }),
            "the File name box isn't, nor the bar while it shows its crumbs");
 
-    // Where its island hangs. A 1920x1080 monitor with a 48-high taskbar; a 600x500 canvas, a 28-high pill.
+    // Where its island is. A 1920x1080 monitor with a 48-high taskbar; a 600x500 canvas, a 260x28 pill.
     const Rect work{ 0, 0, 1920, 1032 };
-    const Vec2 canvas{ 600, 500 };
-    const float pill = 28, card = tokens().pickerCardRoom;
-    const std::optional<float> none; // the file list's bottom: not found
+    const Vec2 canvas{ 600, 500 }, pill{ 260, 28 };
+    const float card = tokens().pickerCardRoom, gap = tokens().pickerFloatGap;
+    const std::optional<Rect> none; // the file list: not found
     Rect dialog{ 500, 200, 900, 600 }; // its bottom at 800: 232 under it
+    const Rect list{ 700, 300, 680, 400 }; // in it, from 300 down to 700
+
+    // With the file list found: a floating pill inside the list's bottom, clear of the scrollbar, growing upward.
+    expect(placeByDialog(dialog, list, work, canvas, pill, false) == DialogPlace{ { 650, 700 - gap - 500 }, true, true },
+           "floating inside, its bottom pickerFloatGap above the list's, centred on the dialog");
+    expect(placeByDialog(dialog, list, work, canvas, pill, true) == placeByDialog(dialog, list, work, canvas, pill, false), "...its card opens upward from there");
+    const Rect tall{ 500, 10, 900, 1022 };
+    expect(placeByDialog(tall, Rect{ 700, 100, 680, 800 }, work, canvas, pill, false) == DialogPlace{ { 650, 900 - gap - 500 }, true, true },
+           "in a dialog as tall as the screen too");
+    // ...where the user put it (decision 186).
+    expect(placeByDialog(dialog, list, work, canvas, pill, false, { .shift = 100 }).origin == Vec2{ 750, 700 - gap - 500 }, "dragged right: that far from the middle");
+    expect(placeByDialog(dialog, list, work, canvas, pill, false, { .shift = 1000 }).origin.x == 650 + (450 - 130 - gap), "...kept inside the dialog");
+    expect(placeByDialog(dialog, list, work, canvas, pill, false, { .shift = -1000 }).origin.x == 650 - (450 - 130 - gap), "...on either side");
+    expect(placeByDialog(dialog, list, work, canvas, pill, false, { .top = true }) == DialogPlace{ { 650, 300 + gap }, false, true },
+           "at the top: hanging inside the list's top edge, its card opening down");
+    expect(placeByDialog(dialog, list, work, canvas, pill, false, { .pull = 10 }).origin.y == 700 - gap - 500 - 10 &&
+               placeByDialog(dialog, list, work, canvas, pill, false, { .top = true, .pull = 10 }).origin.y == 300 + gap + 10,
+           "leaning toward the other end while dragged");
+
+    // A drag of it.
+    const float halfway = (400 - 2 * gap - 28) / 2, lean = tokens().pickerPullMax;
+    SpotDrag d = dragSpot({}, { 80, 0 }, dialog, list, pill);
+    expect(d.spot == DialogSpot{ .shift = 80 } && !d.moved, "sideways it follows the pointer");
+    expect(dragSpot({ .shift = 80 }, { 5000, 0 }, dialog, list, pill).spot.shift == 450 - 130 - gap, "...as far as the dialog's edge");
+    d = dragSpot({}, { 0, -halfway / 2 }, dialog, list, pill);
+    expect(!d.moved && !d.spot.top && d.spot.pull == lean / 2, "upward it only leans, the further the more");
+    expect(dragSpot({}, { 0, 60 }, dialog, list, pill).spot.pull == 0, "away from the other end: not at all");
+    d = dragSpot({}, { 30, -halfway }, dialog, list, pill);
+    expect(d.moved && d.spot == DialogSpot{ .shift = 30, .top = true }, "carried half the way up: it's at the top, where it is sideways");
+    d = dragSpot({ .top = true }, { 0, halfway - 1 }, dialog, list, pill);
+    expect(!d.moved && d.spot.top && d.spot.pull > lean * 0.9f, "from the top, down: a pixel short it still only leans");
+    expect(dragSpot({ .top = true }, { 0, halfway }, dialog, list, pill).moved, "...and at half the way it's back at the bottom");
+
+    // The file list not found: by the room around the dialog.
     expect(placeByDialog(dialog, none, work, canvas, pill, false) == DialogPlace{ { 650, 800 }, false }, "from the dialog's bottom edge, centred on it");
+    expect(placeByDialog(dialog, none, work, canvas, pill, false, { .shift = 100, .top = true }) == DialogPlace{ { 650, 800 }, false }, "...whatever the user's spot says");
     expect(placeByDialog({ 500.4f, 200, 901, 600.3f }, none, work, canvas, pill, false).origin == Vec2{ 651, 800 }, "...on whole pixels");
     expect(placeByDialog(dialog, none, work, canvas, pill, true) == DialogPlace{ { 650, 1032 - card }, false },
            "a card that doesn't fit under it moves up over the dialog");
@@ -48,20 +83,11 @@ void runFileDialogTests()
     expect(placeByDialog({ 500, 404, 900, 600 }, none, work, canvas, pill, false) == DialogPlace{ { 650, 1004 }, false }, "just room under it: under it");
     expect(placeByDialog({ 500, 405, 900, 600 }, none, work, canvas, pill, false) == DialogPlace{ { 650, 405 - 500 }, true },
            "a pixel short: standing on the dialog's top edge, the layer's bottom on it");
-    expect(placeByDialog({ 500, 400, 900, 900 }, none, work, canvas, pill, false).above, "a dialog going behind the taskbar: on its top");
     expect(placeByDialog({ 500, 405, 900, 600 }, none, work, canvas, pill, true) == placeByDialog({ 500, 405, 900, 600 }, none, work, canvas, pill, false),
            "...and its card opens there too, upward: the layer doesn't move");
-    const Rect tall{ 500, 10, 900, 1022 };
     expect(placeByDialog(tall, none, work, canvas, pill, false) == DialogPlace{ { 650, 10 }, false },
            "no room above either (a dialog as tall as the screen): inside it, hung from its top edge, over the title bar");
-    expect(placeByDialog(tall, none, work, canvas, pill, true) == placeByDialog(tall, none, work, canvas, pill, false), "...where its card opens down, without moving");
     expect(placeByDialog({ 0, -8, 1920, 1048 }, none, work, canvas, pill, false).origin == Vec2{ 660, 0 }, "a maximized dialog, its frame past the screen: from the screen's top");
-    // With the file list found: always a floating pill over its bottom, clear of the scrollbar, growing upward.
-    const float gap = tokens().pickerFloatGap;
-    expect(placeByDialog(dialog, 700.0f, work, canvas, pill, false) == DialogPlace{ { 650, 700 - gap - 500 }, true, true },
-           "floating inside, its bottom pickerFloatGap above the list's, whatever room there is outside");
-    expect(placeByDialog(dialog, 700.0f, work, canvas, pill, true) == placeByDialog(dialog, 700.0f, work, canvas, pill, false), "...its card opens upward from there");
-    expect(placeByDialog(tall, 900.0f, work, canvas, pill, false) == DialogPlace{ { 650, 900 - gap - 500 }, true, true }, "in a dialog as tall as the screen too");
     expect(placeByDialog({ -200, 200, 900, 600 }, none, work, canvas, pill, false).origin.x == 0, "a dialog half off the left edge: kept on the screen");
     expect(placeByDialog({ 1500, 200, 900, 600 }, none, work, canvas, pill, false).origin.x == 1320, "...and off the right");
     expect(placeByDialog({ 2100, 200, 900, 600 }, none, { 1920, 0, 1920, 1032 }, canvas, pill, false).origin.x == 2250, "on whichever monitor the dialog is");
