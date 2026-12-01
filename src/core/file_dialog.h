@@ -6,11 +6,15 @@
 
 #include "core/geometry.h"
 
+#include <chrono>
+
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace cup {
+
+using Ms = std::chrono::milliseconds;
 
 // --- Which window is one ----------------------------------------------------
 // `windowClass`: the foreground window's own; `inside`: its descendants'.
@@ -85,5 +89,10 @@ struct SpotDrag {
     bool moved = false; // to the list's other end
 };
 SpotDrag dragSpot(DialogSpot from, Vec2 drag, Rect dialog, Rect list, Vec2 pill);
+
+// Let go while leaning by `pull`: how much of the lean is left `since` the
+// release. It eases back upright over pickerSettle, quick at first, then
+// slowing in; 0 from then on.
+float settlingPull(float pull, Ms since);
 
 } // namespace cup

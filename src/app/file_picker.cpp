@@ -6,6 +6,7 @@
 #include "platform/file_dialog_watcher.h"
 #include "platform/watchdog.h"
 
+#include <chrono>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -21,6 +22,11 @@ DialogSpot g_spot;        // where the user dragged it (decision 186): for this 
 std::optional<Vec2> g_press; // the pill is held: the cursor then, or where the island last changed ends
 DialogSpot g_pressSpot;   // ...and where the island was
 bool g_dragging = false;  // that press has moved far enough to be a drag
+// Let go while leaning: it eases back upright (core: settlingPull), a step every kSettleStep.
+UINT_PTR g_settleTimer = 0;
+float g_settleFrom = 0;
+std::chrono::steady_clock::time_point g_settleStart;
+constexpr UINT kSettleStep = 15; // ms: about a frame; Windows' timers go no finer
 UINT_PTR g_hideTimer = 0;                         // faded out, its windows hide when this fires
 UINT_PTR g_movedTimer = 0;                        // moved with the dialog: layersMoved when it has come to rest
 
@@ -50,6 +56,23 @@ void place()
     else g_movedTimer = SetTimer(nullptr, 0, static_cast<UINT>(tokens().pickerRecheck.count()), onMovedTimer);
 }
 
+void stopSettling()
+{
+    if (g_settleTimer) KillTimer(nullptr, std::exchange(g_settleTimer, 0));
+}
+
+void CALLBACK onSettleStep(HWND, UINT, UINT_PTR, DWORD)
+{
+    Ms since = std::chrono::duration_cast<Ms>(std::chrono::steady_clock::now() - g_settleStart);
+    float pull = g_dialog ? settlingPull(g_settleFrom, since) : 0;
+    if (pull <= 0.5f) { // upright, to the pixel
+        pull = 0;
+        stopSettling();
+    }
+    g_spot.pull = pull;
+    if (g_dialog) platform::guardedTask("settling the file dialog's island", [] { g_hooks.onIsland([] { place(); }); });
+}
+
 void CALLBACK onHideTimer(HWND, UINT, UINT_PTR id, DWORD)
 {
     KillTimer(nullptr, id);
@@ -77,6 +100,7 @@ void onDialog(std::optional<platform::FileDialogSeen> seen)
 {
     bool came = seen && !g_dialog, went = !seen && g_dialog;
     g_dialog = seen;
+    if (came || went) stopSettling(); // a lean being eased out was the last dialog's
     g_hooks.onIsland([&] {
         if (went) {
             if (isExpanded(g_hooks.state())) g_hooks.dispatch(EscapePressed{}, "file dialog gone"); // nothing left to give a file to
@@ -118,6 +142,8 @@ void refitFilePicker()
 
 void filePickerPress(Vec2 cursor)
 {
+    stopSettling(); // caught mid-way: it's held again, upright
+    g_spot.pull = 0;
     g_press.reset();
     g_dragging = false;
     // The resting pill, floating in a dialog whose list was found: an open card isn't dragged.
@@ -146,8 +172,11 @@ bool filePickerRelease()
 {
     g_press.reset();
     if (!std::exchange(g_dragging, false)) return false;
-    g_spot.pull = 0; // let go: it stands straight where it is
-    if (g_dialog) place();
+    // Let go: it eases back upright where it is, not in one jump.
+    g_settleFrom = g_spot.pull;
+    g_settleStart = std::chrono::steady_clock::now();
+    stopSettling();
+    if (g_settleFrom > 0) g_settleTimer = SetTimer(nullptr, 0, kSettleStep, onSettleStep);
     return true;
 }
 

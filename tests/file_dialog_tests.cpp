@@ -73,6 +73,11 @@ void runFileDialogTests()
     expect(!d.moved && d.spot.top && d.spot.pull > lean * 0.9f, "from the top, down: a pixel short it still only leans");
     expect(dragSpot({ .top = true }, { 0, halfway }, dialog, list, pill).moved, "...and at half the way it's back at the bottom");
 
+    // Let go while leaning: back upright over pickerSettle, most of the way early.
+    const Ms settle = tokens().pickerSettle;
+    expect(settlingPull(40, Ms{ 0 }) == 40 && settlingPull(40, settle) == 0 && settlingPull(40, settle * 3) == 0, "from all of the lean to none, and none after");
+    expect(settlingPull(40, settle / 2) == 5 && settlingPull(40, settle / 4) < 20, "eased out: half the time, an eighth of the lean left");
+
     // The file list not found: by the room around the dialog.
     expect(placeByDialog(dialog, none, work, canvas, pill, false) == DialogPlace{ { 650, 800 }, false }, "from the dialog's bottom edge, centred on it");
     expect(placeByDialog(dialog, none, work, canvas, pill, false, { .shift = 100, .top = true }) == DialogPlace{ { 650, 800 }, false }, "...whatever the user's spot says");

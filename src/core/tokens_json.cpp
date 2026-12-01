@@ -422,6 +422,7 @@ const Field kFields[] = {
     { "pickerCardRoom", &Tokens::pickerCardRoom, true }, // by a file dialog (decision 181)
     { "pickerFloatGap", &Tokens::pickerFloatGap },
     { "pickerPullMax", &Tokens::pickerPullMax },
+    { "pickerSettleMs", &Tokens::pickerSettle },
     { "pickerFadeMs", &Tokens::pickerFade },
     { "pickerRecheckMs", &Tokens::pickerRecheck },
     { "pickerSendTimeoutMs", &Tokens::pickerSendTimeout },

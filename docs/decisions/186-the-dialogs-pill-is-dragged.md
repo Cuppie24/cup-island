@@ -40,6 +40,9 @@ island, and the line looked stuck on.
 
 - Changing ends is a jump, not a glide: the island's layer is moved as one
   piece, as when it follows the dialog.
-- Let go while leaning, it stands straight again, a few pixels' jump.
+- Let go while leaning, it eases back upright over `pickerSettle`
+  (`settlingPull`), its windows moved a step at a time: the first build
+  jumped, and with the lean made stronger at the user's asking
+  (`pickerPullMax` 14 to 40), the jump showed.
 - Rules tested in `tests/file_dialog_tests.cpp`. The pointer handling needs
   a Windows run.
