@@ -96,9 +96,9 @@ void PillRenderer::placeLiquid(const Scene& scene, const Motion& morph)
     }
 }
 
-void PillRenderer::refreshAnimations()
+void PillRenderer::refreshAnimations(bool everything)
 {
-    bool coloursOnly = onlyColorsDiffer(applied_, tokens());
+    bool coloursOnly = !everything && onlyColorsDiffer(applied_, tokens());
     applied_ = tokens();
     pill_.refreshAnimations(coloursOnly);
     bubble_.refreshAnimations(coloursOnly);

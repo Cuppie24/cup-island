@@ -42,6 +42,7 @@ void runIndexerQueryTests();
 void runIndexerProtocolTests();
 void runServiceHostTests();
 void runDoubleTapTests();
+void runDisplaySettleTests();
 void runSearchTests();
 void runSearchPickingTests();
 void runSearchCommandTests();
@@ -95,6 +96,7 @@ int main(int argc, char** argv)
     runIndexerProtocolTests();
     runServiceHostTests();
     runDoubleTapTests();
+    runDisplaySettleTests();
     runSearchTests();
     runSearchPickingTests();
     runSearchCommandTests();
