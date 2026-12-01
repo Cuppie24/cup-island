@@ -29,8 +29,10 @@ island, and the line looked stuck on.
 - *By the cursor's place on the screen*, not the point in the island: the
   island's own windows move with the drag. An open card isn't dragged. The
   note by an elevated app's dialog is: it covers rows as well.
-- *Kept while the app runs*, from dialog to dialog; not saved. A dialog is
-  another size each time, and its middle is the place to start from.
+- *For that dialog only.* Each dialog starts with the pill at the bottom,
+  in the middle (kept from dialog to dialog, as first built, the user turned
+  down): it's moved out of the way of something, and the next dialog's
+  something is elsewhere.
 - *The outline* (decision 181) is glass's only: solid, the island has no
   rim there, as anywhere (decision 169).
 

@@ -17,7 +17,7 @@ FilePickerHooks g_hooks;
 std::optional<platform::FileDialogSeen> g_dialog; // the one in front
 std::optional<DialogPlace> g_place;               // where the island's layers are
 bool g_cardOpen = false;                          // as of the last settle
-DialogSpot g_spot;        // where the user dragged it (decision 186): kept from dialog to dialog while the app runs
+DialogSpot g_spot;        // where the user dragged it (decision 186): for this dialog only, the next starts at the bottom
 std::optional<Vec2> g_press; // the pill is held: the cursor then, or where the island last changed ends
 DialogSpot g_pressSpot;   // ...and where the island was
 bool g_dragging = false;  // that press has moved far enough to be a drag
@@ -83,6 +83,7 @@ void onDialog(std::optional<platform::FileDialogSeen> seen)
             hide();
             return;
         }
+        if (came) g_spot = {}; // each dialog starts with it at the bottom, in the middle (decision 186)
         g_hooks.setAvailable(g_dialog->reachable);
         if (!g_dialog->reachable && isExpanded(g_hooks.state())) g_hooks.dispatch(EscapePressed{}, "file dialog out of reach");
         place(); // it came, or moved: the island moves with it, as one piece
