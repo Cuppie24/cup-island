@@ -36,16 +36,20 @@ island, and the line looked stuck on.
 - *The outline* (decision 181) is glass's only: solid, the island has no
   rim there, as anywhere (decision 169).
 
+- *What moves how.* The island's layer is a window: it's moved at once,
+  as one piece with the dialog, and sideways with the pointer. Up and down
+  nothing is moved as a window. The layer takes in both of the island's
+  places and a card's height from each (`DialogPlace::height`), and the
+  island's place in it is a line (`DialogPlace::line`) it hangs from or
+  stands on: leaning and changing ends change the line, the scene is laid
+  out again, and the renderer animates it there like any morph, over
+  `pickerLean`, `pickerSettle` (let go) or `pickerMove` (to the other end).
+  First built the other way, the windows stepped along on a timer: that
+  isn't in step with the screen, so it stuttered, and at the change of ends
+  the island showed for a frame where it wasn't (its place in the layer and
+  the layer's place on the screen changed in different frames).
+
 **Consequences.**
 
-- Changing ends is a glide over `pickerMove`: the island is at its new end
-  at once (standing becomes hanging in one step, unseen: the pill is the
-  same round shape either way), pulled back by the whole way it came
-  (`SpotDrag::travel`), and that pull is eased out (`easedOut`), its windows
-  moved a step at a time. The first build jumped, which read as too fast.
-- Let go while leaning, it eases back upright over `pickerSettle`
-  (`easedOut`), its windows moved a step at a time: the first build
-  jumped, and with the lean made stronger at the user's asking
-  (`pickerPullMax` 14 to 40), the jump showed.
-- Rules tested in `tests/file_dialog_tests.cpp`. The pointer handling needs
-  a Windows run.
+- Rules tested in `tests/file_dialog_tests.cpp`. The pointer handling and
+  the look of the glide need a Windows run.

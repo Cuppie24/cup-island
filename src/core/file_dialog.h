@@ -6,15 +6,12 @@
 
 #include "core/geometry.h"
 
-#include <chrono>
 
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace cup {
-
-using Ms = std::chrono::milliseconds;
 
 // --- Which window is one ----------------------------------------------------
 // `windowClass`: the foreground window's own; `inside`: its descendants'.
@@ -31,20 +28,25 @@ bool isFileNameField(const std::vector<std::string>& chain);
 // where a folder's path, entered, takes the dialog without confirming it.
 bool isAddressField(const std::vector<std::string>& chain);
 
-// --- Where its island hangs --------------------------------------------------
-// The island's render layer there: `canvas` big, the island centred along its
-// top edge, as on a screen.
+// --- Where its island is ------------------------------------------------------
+// The island's render layer there, and where in it the island's edge is. The
+// layer is moved as a window, with the dialog, at once; the island moves in
+// it as it does on a screen, animated by the renderer. So what should glide
+// (a lean, a move to the list's other end) is a change of `line` alone.
 struct DialogPlace {
-    Vec2 origin;        // the layer's top left corner, screen pixels, on whole ones
-    // Standing on the dialog's top edge instead of hanging from its bottom
-    // one: the layer's bottom edge is the dialog's top, and the island is
-    // laid out standing on it (layout.h: standingOn), growing upward.
+    Vec2 origin;      // the layer's top left corner, screen pixels, on whole ones
+    float height = 0; // the layer's; as wide as the canvas
+    // The island's fixed edge, px down the layer: its top (it hangs, and
+    // grows down), or with `above` its bottom (it stands, layout.h:
+    // standingOn, and grows upward).
+    float line = 0;
     bool above = false;
     // Inside the dialog, touching none of its edges: a pill round all over,
-    // with no flares (Scene::floating). Standing too: it grows upward.
+    // with no flares (Scene::floating).
     bool floating = false;
     bool operator==(const DialogPlace&) const = default;
 };
+
 // Where in the dialog the user has put its island (decision 186): dragged
 // sideways it stays where it's let go; dragged far enough up or down it's by
 // the other end of the file list.
@@ -64,8 +66,11 @@ struct DialogSpot {
 //     pill pickerFloatGap inside the list's bottom edge (clear of the list's
 //     scrollbar), standing, so its card opens upward over the list; or, at
 //     DialogSpot::top, as far inside its top edge, hanging, its card opening
-//     down. Sideways it's `spot.shift` from the dialog's middle, kept inside
-//     the dialog. The rest is for a dialog whose list wasn't found:
+//     down. The layer takes in both places and a card's room at each, so
+//     going from one to the other, and leaning (`spot.pull`), move the
+//     island in it and never the layer. Sideways it's `spot.shift` from the
+//     dialog's middle, kept inside the dialog. The rest is for a dialog
+//     whose list wasn't found, in a layer the canvas's size:
 //   - It hangs from the dialog's bottom edge. With no room for the pill
 //     between there and the bottom of the work area, it stands on the
 //     dialog's top edge instead, and its card opens upward from there, as
@@ -87,16 +92,7 @@ DialogPlace placeByDialog(Rect dialog, std::optional<Rect> list, Rect workArea, 
 struct SpotDrag {
     DialogSpot spot;
     bool moved = false; // to the list's other end
-    // ...and then how far that is from where it was, leaning: what it has
-    // still to travel, eased out by the caller (easedOut) so it glides there.
-    float travel = 0;
 };
 SpotDrag dragSpot(DialogSpot from, Vec2 drag, Rect dialog, Rect list, Vec2 pill);
-
-// What's left of `distance`, `since` it started easing out over `over`:
-// quick at first, then slowing in; 0 from then on. A lean let go eases
-// upright this way over pickerSettle, and a pill sent to the list's other
-// end glides there over pickerMove, as a pull that shrinks to nothing.
-float easedOut(float distance, Ms since, Ms over);
 
 } // namespace cup

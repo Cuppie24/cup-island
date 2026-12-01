@@ -153,7 +153,7 @@ enum class Seat { Island, Dialog };
 Seat g_seat = Seat::Island; // whose state the globals hold now
 PillRenderer g_dialogRenderer;
 bool g_dialogIsland = false; // built (buildDialogIsland)
-bool g_restand = false;      // its next scene is put in place at once (it changed sides of its dialog)
+std::optional<Ms> g_dialogMove; // its next scene gets there over this long (FilePickerHooks::relayout)
 struct {
     IslandState state;
     app::Surface surface;
@@ -397,13 +397,17 @@ void dispatch(const Event& event, const char* reason)
     if (next.mode != g_island.scene.mode) {
         logLine("%s -> %s (%s) %s", toString(g_island.scene.mode), toString(next.mode), reason, next.label.c_str());
     }
-    // The file dialog's island over the dialog's top edge (decision 181): standing on it, growing upward.
-    if (g_seat == Seat::Dialog && app::filePickerStands()) next = standingOn(std::move(next), tokens().canvas.y);
-    if (g_seat == Seat::Dialog) next.floating = app::filePickerFloats(); // ...or floating inside it, round all over
+    // The file dialog's island is where its dialog puts it in its layer (decisions 181, 186):
+    // hanging from a line or standing on one, and inside the dialog, floating.
+    if (std::optional<DialogPlace> by = g_seat == Seat::Dialog ? app::filePickerPlace() : std::nullopt) {
+        next = by->above ? standingOn(std::move(next), by->line) : hangingFrom(std::move(next), by->line);
+        next.floating = by->floating;
+    }
     // One motion for the renderer and the window that follows it (decisions 001, 080).
     SceneMotion motion = sceneMotion(g_island.scene, next, flingVelocity(g_drag, t, tokens()), tokens());
-    // ...and when it has just changed sides, it's there in one step: no morph the canvas's height across.
-    if (g_seat == Seat::Dialog && std::exchange(g_restand, false)) motion = SceneMotion{ .morph = Motion{ .duration = Ms{ 1 } } };
+    // ...and a move it was told to make there (a lean, a glide to the list's other end, or, on
+    // first being put there, no move at all) takes as long as it was told.
+    if (g_seat == Seat::Dialog && g_dialogMove) motion = SceneMotion{ .morph = Motion{ .duration = *std::exchange(g_dialogMove, std::nullopt) } };
     Applying applying; // until the scene is the shown one, or this is left by an exception
     renderer().apply(next, motion);
     Rect bounds = interactiveBounds(next), was = interactiveBounds(g_island.scene);
@@ -1309,15 +1313,15 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
             Vec2 middle{ dialogFrame.x + dialogFrame.width / 2, dialogFrame.y + dialogFrame.height / 2 };
             return displayAt(middle).value_or(displayFor(g_displayId)).workArea; // between monitors: as if on the island's
         },
-        .moveTo = [](Vec2 origin) {
-            Vec2 size = tokens().canvas;
+        .moveTo = [](Vec2 origin, float height) {
+            Vec2 size{ tokens().canvas.x, height };
             resizeRenderLayer(g_render, size, Rect{ origin.x, origin.y, size.x, size.y });
             setRenderOrigin(g_island.input, g_render.left, g_render.top);
         },
         .layersMoved = [] { renderer().layerChanged(); },
-        .restand = [] {
-            g_restand = true;
-            dispatch(Tick{}, "the dialog's island changed sides");
+        .relayout = [](Ms over) {
+            g_dialogMove = over;
+            dispatch(Tick{}, "the dialog's island moved in its dialog");
         },
         .setVisible = [](bool visible) {
             ShowWindow(g_render.hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);

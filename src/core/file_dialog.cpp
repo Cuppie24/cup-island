@@ -59,16 +59,22 @@ DialogPlace placeByDialog(Rect dialog, std::optional<Rect> list, Rect workArea, 
     float shift = list ? std::clamp(spot.shift, -reach(dialog, pill), reach(dialog, pill)) : 0;
     float left = dialog.x + dialog.width / 2 + shift - canvas.x / 2;
     float room = workArea.x + workArea.width - canvas.x; // the rightmost it may start
-    left = room < workArea.x ? workArea.x : std::clamp(left, workArea.x, room);
-    if (list && spot.top) return { { snapEdge(left), snapEdge(list->y + tokens().pickerFloatGap + spot.pull) }, false, true };
-    if (list) return { { snapEdge(left), snapEdge(list->y + list->height - tokens().pickerFloatGap - canvas.y - spot.pull) }, true, true };
-    // The list not found. Which side, by the resting pill alone: a card opens where its pill is.
+    left = snapEdge(room < workArea.x ? workArea.x : std::clamp(left, workArea.x, room));
+    if (list) {
+        // Its two places: hanging from `high`, standing on `low`. The layer
+        // takes in both, and a card's height from each.
+        float high = snapEdge(list->y + tokens().pickerFloatGap), low = snapEdge(list->y + list->height - tokens().pickerFloatGap);
+        float top = std::min(high, low - canvas.y), end = std::max(low, high + canvas.y);
+        if (spot.top) return { { left, top }, end - top, high - top + spot.pull, false, true };
+        return { { left, top }, end - top, low - top - spot.pull, true, true };
+    }
+    // The list not found, a layer the canvas's size. Which side, by the resting pill alone: a card opens where its pill is.
     bool fitsUnder = bottom + pill.y <= floor;
     bool fitsAbove = dialog.y - pill.y >= workArea.y;
-    if (!fitsUnder && fitsAbove) return { { snapEdge(left), snapEdge(dialog.y - canvas.y) }, true };
-    if (!fitsUnder) return { { snapEdge(left), snapEdge(std::max(dialog.y, workArea.y)) }, false };
+    if (!fitsUnder && fitsAbove) return { { left, snapEdge(dialog.y - canvas.y) }, canvas.y, canvas.y, true };
+    if (!fitsUnder) return { { left, snapEdge(std::max(dialog.y, workArea.y)) }, canvas.y, 0, false };
     float top = cardOpen ? std::max(std::min(bottom, floor - tokens().pickerCardRoom), workArea.y) : bottom;
-    return { { snapEdge(left), snapEdge(top) }, false };
+    return { { left, snapEdge(top) }, canvas.y, 0, false };
 }
 
 SpotDrag dragSpot(DialogSpot from, Vec2 drag, Rect dialog, Rect list, Vec2 pill)
@@ -81,18 +87,10 @@ SpotDrag dragSpot(DialogSpot from, Vec2 drag, Rect dialog, Rect list, Vec2 pill)
     if (toward >= halfway) {
         spot.top = !from.top;
         spot.pull = 0;
-        return { spot, true, 2 * halfway - tokens().pickerPullMax }; // between the two places, less the lean it had
+        return { spot, true };
     }
     spot.pull = tokens().pickerPullMax * std::clamp(toward / halfway, 0.0f, 1.0f);
     return { spot, false };
-}
-
-float easedOut(float distance, Ms since, Ms over)
-{
-    float whole = static_cast<float>(std::max<long long>(over.count(), 1));
-    float t = std::clamp(static_cast<float>(since.count()) / whole, 0.0f, 1.0f);
-    float left = (1 - t) * (1 - t) * (1 - t); // ease-out, cubic
-    return distance * left;
 }
 
 } // namespace cup
