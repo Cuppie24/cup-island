@@ -46,8 +46,11 @@ void runFileDialogTests()
     expect(placeByDialog({ 500, 400, 900, 900 }, work, canvas, pill, false).above, "a dialog going behind the taskbar: on its top");
     expect(placeByDialog({ 500, 405, 900, 600 }, work, canvas, pill, true) == placeByDialog({ 500, 405, 900, 600 }, work, canvas, pill, false),
            "...and its card opens there too, upward: the layer doesn't move");
-    expect(placeByDialog({ 500, 10, 900, 1022 }, work, canvas, pill, false) == DialogPlace{ { 650, 1032 }, false },
-           "no room above either (a dialog as tall as the screen): under it, cut off");
+    const Rect tall{ 500, 10, 900, 1022 };
+    expect(placeByDialog(tall, work, canvas, pill, false) == DialogPlace{ { 650, 10 }, false },
+           "no room above either (a dialog as tall as the screen): inside it, hung from its top edge, over the title bar");
+    expect(placeByDialog(tall, work, canvas, pill, true) == placeByDialog(tall, work, canvas, pill, false), "...where its card opens down, without moving");
+    expect(placeByDialog({ 0, -8, 1920, 1048 }, work, canvas, pill, false).origin == Vec2{ 660, 0 }, "a maximized dialog, its frame past the screen: from the screen's top");
     expect(placeByDialog({ -200, 200, 900, 600 }, work, canvas, pill, false).origin.x == 0, "a dialog half off the left edge: kept on the screen");
     expect(placeByDialog({ 1500, 200, 900, 600 }, work, canvas, pill, false).origin.x == 1320, "...and off the right");
     expect(placeByDialog({ 2100, 200, 900, 600 }, { 1920, 0, 1920, 1032 }, canvas, pill, false).origin.x == 2250, "on whichever monitor the dialog is");

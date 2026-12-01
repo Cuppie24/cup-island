@@ -39,10 +39,13 @@ struct DialogPlace {
 //   - It hangs from the dialog's bottom edge. With no room for the pill
 //     between there and the bottom of the work area, it stands on the
 //     dialog's top edge instead, and its card opens upward from there, as
-//     far as the screen goes. With no room above either (a dialog as tall as
-//     the screen, which isn't handled), under it after all, cut off.
-//   - Hanging, an open card needs pickerCardRoom above the bottom of the work
-//     area: it moves up over the dialog's lower part to have it.
+//     far as the screen goes.
+//   - With no room above either (a dialog as tall as the screen), it hangs
+//     inside the dialog, from its top edge: over the title bar, the one part
+//     of a file dialog with nothing to click in its middle. Its card opens
+//     down from there.
+//   - Hanging under the dialog, an open card needs pickerCardRoom above the
+//     bottom of the work area: it moves up over the dialog's lower part to have it.
 DialogPlace placeByDialog(Rect dialog, Rect workArea, Vec2 canvas, float pillHeight, bool cardOpen);
 
 } // namespace cup

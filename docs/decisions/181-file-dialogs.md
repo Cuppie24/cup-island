@@ -68,7 +68,9 @@ Two builds came first, and both were turned down on a real PC:
   the shape is the other way up, flat and flared along its bottom
   (`Scene::standing`, the blob's `shape.Up`), so it flows into the dialog.
   What's in it is laid out as ever. A dialog as tall as the screen has no
-  side to give: under it, cut off; not handled further. The dialog's frame is taken less the one-pixel
+  side to give: the island hangs inside it, from its top edge, over the
+  title bar (the user's pick: nothing useful is covered there, unlike the
+  bottom of the file list), and its card opens down. The dialog's frame is taken less the one-pixel
   border Windows draws inside it, so no line shows between them.
 - *Its own manners.* It can't be lifted. Its card has no top band that
   closes it (`Content::noTopBand`, decision 108): its top is the dialog's

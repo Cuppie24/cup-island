@@ -48,6 +48,7 @@ DialogPlace placeByDialog(Rect dialog, Rect workArea, Vec2 canvas, float pillHei
     bool fitsUnder = bottom + pillHeight <= floor;
     bool fitsAbove = dialog.y - pillHeight >= workArea.y;
     if (!fitsUnder && fitsAbove) return { { snapEdge(left), snapEdge(dialog.y - canvas.y) }, true };
+    if (!fitsUnder) return { { snapEdge(left), snapEdge(std::max(dialog.y, workArea.y)) }, false }; // no side to give: inside, from its top
     float top = cardOpen ? std::max(std::min(bottom, floor - tokens().pickerCardRoom), workArea.y) : bottom;
     return { { snapEdge(left), snapEdge(top) }, false };
 }
