@@ -161,6 +161,7 @@ const Field kFields[] = {
     { "progressHeight", &Tokens::progressHeight },
     { "progressHitHeight", &Tokens::progressHitHeight },
     { "levelBarWidth", &Tokens::levelBarWidth },
+    { "overTopFade", &Tokens::overTopFade },
     { "openButtonPadding", &Tokens::openButtonPadding },
     { "progressKnobSize", &Tokens::progressKnobSize },
     { "progressWaveLength", &Tokens::progressWaveLength },

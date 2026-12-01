@@ -94,15 +94,16 @@ PathKeyFrameAnimation risingThenRunning(Compositor const& c, const WaveParts& wa
 }
 
 // How far along risingThenRunning the line is: rising, by how far it has risen; risen, by the
-// clock, less the head's distance from where it rose in waves. A head dragged a wave's length
-// to the right shows the phase of a ripple earlier: on the bar, the ripples haven't moved.
+// clock, less how far drags have moved the head, in waves. A head dragged a wave's length to the
+// right shows the phase of a ripple earlier: on the bar, the ripples haven't moved. Not the head
+// itself: played on, it would carry the ripples away as fast as they run on a short track, and
+// they'd stand still against the knob (decision 184).
 ExpressionAnimation shown(Compositor const& c, const WaveParts& wave)
 {
     auto at = c.CreateExpressionAnimation(
-        L"wave.Rise < 1 ? rise * wave.Rise : rise + (1 - rise) * ((wave.Clock - (fill.Size.X - wave.Anchor) / length) - "
-        L"Floor(wave.Clock - (fill.Size.X - wave.Anchor) / length))");
+        L"wave.Rise < 1 ? rise * wave.Rise : rise + (1 - rise) * ((wave.Clock - wave.Shift / length) - "
+        L"Floor(wave.Clock - wave.Shift / length))");
     at.SetReferenceParameter(L"wave", wave.state);
-    at.SetReferenceParameter(L"fill", wave.fill);
     at.SetScalarParameter(L"rise", kRise);
     at.SetScalarParameter(L"length", std::max(tokens().progressWaveLength, 1.0f));
     return at;
@@ -154,12 +155,11 @@ WaveParts createWave(Compositor const& c, ID2D1Factory* factory, Vec2 frame, Com
         wave.state = c.CreatePropertySet();
         wave.state.InsertScalar(L"Rise", 0.0f);
         wave.state.InsertScalar(L"Clock", 0.0f);
-        wave.state.InsertScalar(L"Anchor", 0.0f);
+        wave.state.InsertScalar(L"Shift", 0.0f);
     } catch (winrt::hresult_error const& e) {
         logLine("progress: no wave, a plain bar (0x%08lx %ls)", static_cast<unsigned long>(e.code()), e.message().c_str());
         return {};
     }
-    wave.fill = fill;
     wave.factory = factory;
     wave.frame = frame;
     return wave;
@@ -167,16 +167,16 @@ WaveParts createWave(Compositor const& c, ID2D1Factory* factory, Vec2 frame, Com
 
 namespace {
 
-void rise(Compositor const& c, WaveParts& wave, float head, bool atOnce)
+void rise(Compositor const& c, WaveParts& wave, bool atOnce)
 {
     const Tokens& t = tokens();
     wave.rise = atOnce ? Ms{ 0 } : std::max(t.progressWaveSettle, Ms{ 1 });
     wave.roseAt = std::chrono::steady_clock::now();
     wave.runs = !t.reducedMotion && t.progressWavePeriod > Ms{ 0 }; // reduced motion: it rises, and stays (decision 080)
-    wave.anchor = head;
+    wave.shift = 0;
     wave.state.StopAnimation(L"Rise");
     wave.state.StopAnimation(L"Clock");
-    wave.state.InsertScalar(L"Anchor", head);
+    wave.state.InsertScalar(L"Shift", 0.0f);
     wave.state.InsertScalar(L"Clock", 0.0f);
     wave.state.InsertScalar(L"Rise", atOnce ? 1.0f : 0.0f);
     if (!atOnce) {
@@ -212,7 +212,7 @@ void rise(Compositor const& c, WaveParts& wave, float head, bool atOnce)
     controller.StartAnimation(L"Progress", shown(c, wave));
 }
 
-void lieDown(Compositor const& c, WaveParts& wave, float head, bool atOnce)
+void lieDown(Compositor const& c, WaveParts& wave, bool atOnce)
 {
     const Tokens& t = tokens();
     wave.state.StopAnimation(L"Rise");
@@ -232,9 +232,9 @@ void lieDown(Compositor const& c, WaveParts& wave, float head, bool atOnce)
         phase = settling * risen;
     } else if (wave.runs) {
         float clock = fraction(static_cast<float>((since - wave.rise).count()) / static_cast<float>(t.progressWavePeriod.count()));
-        phase += kTurn * fraction(clock - (head - wave.anchor) / std::max(t.progressWaveLength, 1.0f));
+        phase += kTurn * fraction(clock - wave.shift / std::max(t.progressWaveLength, 1.0f));
     } else {
-        phase += kTurn * fraction(-(head - wave.anchor) / std::max(t.progressWaveLength, 1.0f));
+        phase += kTurn * fraction(-wave.shift / std::max(t.progressWaveLength, 1.0f));
     }
     // From there to flat, both ends given (decision 008): the ripples run on at their speed as
     // the swing dies away, as they did while it rose.
@@ -254,17 +254,32 @@ void lieDown(Compositor const& c, WaveParts& wave, float head, bool atOnce)
 
 } // namespace
 
-void ripple(Compositor const& c, WaveParts& wave, bool playing, float head, bool atOnce)
+void ripple(Compositor const& c, WaveParts& wave, bool playing, bool atOnce)
 {
     if (!wave.geometry || wave.rippling == playing) return;
     try {
-        if (playing) rise(c, wave, head, atOnce);
-        else lieDown(c, wave, head, atOnce);
+        if (playing) rise(c, wave, atOnce);
+        else lieDown(c, wave, atOnce);
     } catch (winrt::hresult_error const& e) {
         logLine("progress: the wave couldn't %s (0x%08lx %ls)", playing ? "rise" : "lie down", static_cast<unsigned long>(e.code()),
                 e.message().c_str());
     }
     wave.rippling = playing;
+}
+
+void dragWave(WaveParts& wave, float moved)
+{
+    // Flat: nothing runs to keep in place. Rising: its phase is the rise's alone (shown()), so
+    // the line goes with the head, and a shift kept from then would jolt it as the rise ends.
+    if (!wave.geometry || wave.rippling != true || moved == 0) return;
+    if (std::chrono::steady_clock::now() - wave.roseAt < wave.rise) return;
+    wave.shift += moved;
+    try {
+        wave.state.InsertScalar(L"Shift", wave.shift);
+    } catch (winrt::hresult_error const& e) {
+        logLine("progress: the wave couldn't hold still under the drag (0x%08lx %ls)", static_cast<unsigned long>(e.code()),
+                e.message().c_str());
+    }
 }
 
 } // namespace cup::platform
