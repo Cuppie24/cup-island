@@ -72,12 +72,13 @@ Rect frameOf(HWND hwnd)
 
 // The file list: Explorer's view, in either kind of dialog. Its rectangle is
 // Windows' own record of it: nothing is asked of the dialog's process.
-std::optional<float> listBottomOf(HWND dialog)
+std::optional<Rect> listOf(HWND dialog)
 {
     for (HWND control : inside(dialog)) {
         if (classOf(control) != "SHELLDLL_DefView" || !IsWindowVisible(control)) continue;
         RECT r{};
-        if (GetWindowRect(control, &r) && r.bottom > r.top) return static_cast<float>(r.bottom);
+        if (GetWindowRect(control, &r) && r.bottom > r.top)
+            return Rect{ static_cast<float>(r.left), static_cast<float>(r.top), static_cast<float>(r.right - r.left), static_cast<float>(r.bottom - r.top) };
     }
     return std::nullopt;
 }
@@ -85,7 +86,7 @@ std::optional<float> listBottomOf(HWND dialog)
 void tell()
 {
     std::optional<FileDialogSeen> now;
-    if (g_dialog) now = FileDialogSeen{ g_dialog, frameOf(g_dialog), listBottomOf(g_dialog), g_reachable };
+    if (g_dialog) now = FileDialogSeen{ g_dialog, frameOf(g_dialog), listOf(g_dialog), g_reachable };
     if (now == g_told) return;
     g_told = now;
     g_onChange(now);

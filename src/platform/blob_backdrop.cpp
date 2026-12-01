@@ -183,11 +183,12 @@ void Blob::fadeGlow(Ms duration)
 }
 
 // Floating inside a window (decision 181) it has no edge of the screen to be
-// seen against, and a dark island on a dark dialog all but vanished: the rim
-// then goes all the way round, top included, in pickerOutlineColor, glass or not.
+// seen against: as glass, its rim goes all the way round, top included, in
+// pickerOutlineColor. Solid it has no rim, as anywhere (decision 169): a file
+// dialog is never as dark as the island, and a line round it looked stuck on.
 void Blob::outlineFloating(Ms duration)
 {
-    if (!floating_ || !rimTop_) return;
+    if (!floating_ || !rimTop_ || !tokens().glass) return;
     fadeColor(rimTop_, tokens().pickerOutlineColor, duration);
     fadeColor(rimBottom_, tokens().pickerOutlineColor, duration);
 }

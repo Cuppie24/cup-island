@@ -17,9 +17,9 @@ namespace cup::platform {
 struct FileDialogSeen {
     HWND hwnd{};
     Rect bounds; // its visible frame, screen pixels
-    // The bottom edge of its file list (Explorer's view, scrollbar included),
-    // screen pixels: what a pill floating inside the dialog stays above. None if it wasn't found.
-    std::optional<float> listBottom;
+    // Its file list (Explorer's view, scrollbar included), screen pixels:
+    // what a pill floating inside the dialog stays within. None if it wasn't found.
+    std::optional<Rect> list;
     // It takes messages and keys from this process. Not an elevated app's,
     // from an island that isn't elevated (UIPI): nothing can be given to it.
     bool reachable = true;

@@ -673,6 +673,11 @@ struct Tokens {
     // yet is looked at again after pickerRecheck; the dialog gets
     // pickerSendTimeout to take a path.
     float pickerCardRoom = 460;
+    float pickerPullMax = 22;  // dragged toward the list's other end, the pill leans this far at most before it goes (decision 186)
+    Ms pickerLean{ 140 };      // ...following the pointer this far behind,
+    Ms pickerSettle{ 320 };    // ...and let go, it's back upright over this
+    Ms pickerMove{ 280 };      // sent to the list's other end, it glides there over this,
+    float pickerMoveSnap = 11; // ...setting off sharply (a spring's settle, as morphSpringSettle: higher does more of its moving early)
     float pickerFloatGap = 24; // floating inside a screen-tall dialog: this far above the file list's bottom, clear of its scrollbar
     Ms pickerFade{ 150 };
     Ms pickerRecheck{ 150 };

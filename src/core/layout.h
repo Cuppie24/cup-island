@@ -170,6 +170,8 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure = {});
 // line whatever its size, so it grows upward; what's in it is laid out as ever.
 // For an island over a window's top edge; a hanging one's offset is its top.
 Scene standingOn(Scene scene, float floor);
+// ...and hanging from the line `top` px down it: where it is by default, 0, moved down.
+Scene hangingFrom(Scene scene, float top);
 
 // What the interaction layer must cover: the pill, plus the bubble at rest in Split, plus a row's open menu (decision 086).
 Rect interactiveBounds(const Scene& scene);
