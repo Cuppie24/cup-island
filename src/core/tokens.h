@@ -223,6 +223,9 @@ struct Tokens {
     float progressHeight = 4;
     float progressHitHeight = 16; // taller than drawn, so it's easy to click
     float progressKnobSize = 12;  // the scrub handle shown on hover
+    // Buttons over a card's list (Content::overTop, decision 180): the list is hidden under each
+    // and fades back in over this far past its edge (InList::holeFade).
+    float overTopFade = 24;
     // A button opened into the control beside it (Row::leadingOpen, decision 180): a level's bar
     // (Progress::level) this wide, the pill under the two reaching this far past the bar.
     float levelBarWidth = 64;
@@ -611,6 +614,7 @@ struct Tokens {
     Color artShadowColor{ 0, 0, 0, 102 };          // under the expanded card's cover (decision 094)
     Color toastShadowColor{ 0, 0, 0, 140 };        // under a toast (decision 151): dark enough to show on a dark page
     Color glassShadowColor{ 0, 0, 0, 51 };         // ...as glass (decision 089): fainter, since it also shows through the island
+    Color pickerOutlineColor{ 255, 255, 255, 89 }; // the file dialog's island's outline, all the way round (decision 181)
     Color glassRimColor{ 255, 255, 255, 46 };      // glass's rim (decision 089), at its brightest along the bottom
     // Glass's brightness (decision 089): the blur takes this colour's
     // lightness, keeping the desktop's hue, this strongly (alpha), as Windows'
@@ -697,6 +701,16 @@ struct Tokens {
     std::size_t searchIconCache = 400; // result icons kept in memory; past it, they're all read again
     float searchVisibleRows = 8.5f;
     Ms launcherRefresh{ 600000 };
+    // By a file dialog (decision 181): its island's card keeps pickerCardRoom
+    // above the taskbar, moving up over the dialog if it must; the island
+    // fades in and out over pickerFade. A dialog whose file view isn't built
+    // yet is looked at again after pickerRecheck; the dialog gets
+    // pickerSendTimeout to take a path.
+    float pickerCardRoom = 460;
+    float pickerFloatGap = 24; // floating inside a screen-tall dialog: this far above the file list's bottom, clear of its scrollbar
+    Ms pickerFade{ 150 };
+    Ms pickerRecheck{ 150 };
+    Ms pickerSendTimeout{ 500 };
 
     // The app themes the Settings card offers, in its order; the first is the
     // default (decision 022). tokens() already has the picked one applied.

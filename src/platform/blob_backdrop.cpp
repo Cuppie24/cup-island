@@ -179,6 +179,17 @@ void Blob::fadeGlow(Ms duration)
     Color rim = t.glass ? glassRimAt(t, true) : clear(t.glassRimColor);
     // Glass only: a solid island has no rim, and a bright line on its edge looked stuck on (decision 169).
     fadeColor(rimBottom_, t.glass && look.edge.a > 0 ? look.edge : rim, duration);
+    outlineFloating(duration);
+}
+
+// Floating inside a window (decision 181) it has no edge of the screen to be
+// seen against, and a dark island on a dark dialog all but vanished: the rim
+// then goes all the way round, top included, in pickerOutlineColor, glass or not.
+void Blob::outlineFloating(Ms duration)
+{
+    if (!floating_ || !rimTop_) return;
+    fadeColor(rimTop_, tokens().pickerOutlineColor, duration);
+    fadeColor(rimBottom_, tokens().pickerOutlineColor, duration);
 }
 
 void Blob::setCard(bool on)
@@ -249,6 +260,7 @@ void Blob::applyGlass(Ms duration)
     rim_.StrokeThickness(t.glassRimWidth);
     fadeColor(rimTop_, clear(t.glassRimColor), duration);
     // rimBottom_: fadeGlow's, right after: a card's edge line may tint it (decision 166).
+    // Floating, both are outlineFloating's, which fadeGlow ends in.
 
     if (t.glass && !glass_ && !glassTried_) buildGlass();
     if (glassLook_ == Look::Even && glassLuminosityAt(t) != luminosityPainted_) paintLuminosity(glassLuminosityAt(t));

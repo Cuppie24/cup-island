@@ -248,7 +248,9 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     scene.bubbleTuck = { scene.offset.x + scene.size.x - tuckInset, scene.offset.y };
     if (scene.mode == Mode::Split && !scene.lifted) scene.bubble = bubbleFor(state, now); // lifted: tucked into the pill
     scene.dropTarget = swapPreview(state);
-    if (scene.mode == Mode::Expanded) scene.collapseZone = Rect{ 0, 0, scene.size.x, std::min(tokens().collapseZoneHeight, scene.size.y) };
+    // Not a card hung from a window (Content::noTopBand, decision 181): its top is that window's edge.
+    const Content* shown = scene.mode == Mode::Expanded ? cardContent(state, state.expandedId) : nullptr;
+    if (scene.mode == Mode::Expanded && !(shown && shown->noTopBand)) scene.collapseZone = Rect{ 0, 0, scene.size.x, std::min(tokens().collapseZoneHeight, scene.size.y) };
 
     if (scene.mode == Mode::Idle) placeClock(state, scene, measureText);
 
@@ -278,19 +280,21 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
                     float m = tokens().itemSpacing / 2;
                     scene.elements[i].hitFrame = { f.x - m, f.y - m, f.width + 2 * m, f.height + 2 * m };
                 }
-                // ...and each button on a solid plate of its own shape, placed just before it (so under
-                // it, over the rows): words scrolling past don't show through it.
-                for (std::size_t i = from; i < scene.elements.size(); ++i) {
-                    if (!std::holds_alternative<Button>(scene.elements[i].item)) continue;
-                    Placed plate;
-                    plate.key = scene.elements[i].key + "/plate";
-                    plate.item = GroupFill{ .solid = true };
-                    plate.frame = scene.elements[i].frame;
-                    plate.cornerRadius = std::min(plate.frame.width, plate.frame.height) / 2;
-                    plate.providerId = source.providerId;
-                    plate.activityId = source.activityId;
-                    scene.elements.insert(scene.elements.begin() + static_cast<std::ptrdiff_t>(i), std::move(plate));
-                    ++i; // past the button it's for
+                // ...and a list under them fades out round each (InList::holes): nothing shows through
+                // a button, and the words between them stay.
+                float fade = tokens().overTopFade;
+                for (std::size_t i = contentFrom; i < from; ++i) {
+                    std::optional<InList>& list = scene.elements[i].list;
+                    if (!list) continue;
+                    const Rect& window = list->viewport;
+                    for (std::size_t b = from; b < scene.elements.size(); ++b) {
+                        if (!std::holds_alternative<Button>(scene.elements[b].item)) continue;
+                        Rect f = scene.elements[b].frame;
+                        bool over = f.x < window.x + window.width + fade && f.x + f.width > window.x - fade &&
+                                    f.y < window.y + window.height + fade && f.y + f.height > window.y - fade;
+                        if (over) list->holes.push_back({ f.x - window.x, f.y - window.y, f.width, f.height });
+                    }
+                    if (!list->holes.empty()) list->holeFade = fade;
                 }
             }
         }
@@ -335,6 +339,13 @@ void moveDown(std::vector<Placed>& elements, std::size_t from, float dy)
 float pillCornerRadius(Vec2 size)
 {
     return std::min(std::min(size.x, size.y) / 2, tokens().maxCornerRadius);
+}
+
+Scene standingOn(Scene scene, float floor)
+{
+    scene.standing = true;
+    scene.offset.y = floor - scene.size.y;
+    return scene;
 }
 
 Rect interactiveBounds(const Scene& scene)

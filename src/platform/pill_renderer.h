@@ -66,7 +66,7 @@ public:
     void setHoveredTab(const std::optional<std::string>& tab) { pill_.elements().setHoveredTab(tab); } // decision 072
     void pressElement(const std::string& key) { elementsFor(key).press(key); }
     void releaseElement(const std::string& key) { elementsFor(key).release(key); }
-    void scrubElement(const std::string& key, float fraction) { elementsFor(key).scrub(key, fraction); }
+    void scrubElement(const std::string& key, float fraction, Ms now) { elementsFor(key).scrub(key, fraction, now); }
     void endScrub(const std::string& key, std::optional<float> seekTo, Ms now) { elementsFor(key).endScrub(key, seekTo, now); }
 
     // Expanded's page-row buttons and list rows: light up the one under the pointer (pill coordinates), or none.

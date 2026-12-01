@@ -38,9 +38,11 @@ void setKeyboardHooks(KeyboardHooks hooks);
 // frame). Nothing: the pointer leads, or no card is open.
 std::optional<Focusable> keyFocus();
 
-// The pointer moved (render-layer point). A real move takes the lead back;
-// Windows repeats one when windows change under a still pointer.
-void pointerMoved(Vec2 canvasPoint);
+// The pointer moved: where the cursor is now, in screen pixels. A real move
+// takes the lead back; Windows repeats one when windows change under a still
+// pointer, and the cursor hasn't moved then (a point in the island has, by a
+// fraction, while its window follows a morph).
+void pointerMoved(Vec2 screenPoint);
 
 // Settings is waiting for a shortcut's new keys (SettingsHooks::captureKeys).
 void captureKeys(bool on);

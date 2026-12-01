@@ -20,6 +20,7 @@
 // Quit any time from the tray icon's right-click menu (Exit). Everything is logged to
 // %LOCALAPPDATA%\CupIsland\logs (platform/log.h); Debug builds also show it in a console.
 
+#include "app/file_picker.h"
 #include "app/keyboard_input.h"
 #include "app/menu_input.h"
 #include "app/provider_windows.h"
@@ -41,6 +42,9 @@
 #include "platform/file_watcher.h"
 #include "platform/hotkeys.h"
 #include "platform/wall_clock.h"
+#include "platform/element_parts.h"
+#include "platform/file_dialog_watcher.h"
+#include "platform/foreground.h"
 #include "platform/fullscreen_watcher.h"
 #include "platform/glass.h"
 #include "platform/log.h"
@@ -138,6 +142,57 @@ UpdateProvider* g_update = nullptr;     // owned by g_providers; Settings' "Chec
 // Providers' windows (decision 104) take their own input, in their own windows.
 app::Surface g_island;
 PointerTrack g_drag; // the pointer's speed while the island or bubble is carried: a fling when let go (decision 080)
+
+// --- Two islands (decision 181) ----------------------------------------------
+// A file dialog has an island of its own: its own state, scene, renderer,
+// windows and providers (one: Search, picking a file). Everything in this
+// file works on "the island" through the globals above, so the other island
+// gets the same code by standing in their place: At swaps the two sets for
+// as long as it lives, and whatever runs meanwhile (a click's handler, a
+// dispatch, a provider's call) is on that island. With no dialog in front
+// nothing is ever swapped.
+enum class Seat { Island, Dialog };
+Seat g_seat = Seat::Island; // whose state the globals hold now
+PillRenderer g_dialogRenderer;
+bool g_dialogIsland = false; // built (buildDialogIsland)
+bool g_restand = false;      // its next scene is put in place at once (it changed sides of its dialog)
+struct {
+    IslandState state;
+    app::Surface surface;
+    RenderLayer render;
+    HWND input{};
+    std::unique_ptr<ProviderRegistry> providers;
+    PointerTrack drag;
+} g_other; // the island that isn't in the globals
+
+void swapIslands()
+{
+    std::swap(g_state, g_other.state);
+    std::swap(g_island, g_other.surface);
+    std::swap(g_render, g_other.render);
+    std::swap(g_inputHwnd, g_other.input);
+    std::swap(g_providers, g_other.providers);
+    std::swap(g_drag, g_other.drag);
+    g_seat = g_seat == Seat::Island ? Seat::Dialog : Seat::Island;
+}
+
+// On `seat`'s island until the end of the scope; then on whichever it was before.
+struct At {
+    explicit At(Seat seat) : was(g_seat)
+    {
+        if (seat != g_seat) swapIslands();
+    }
+    ~At()
+    {
+        if (was != g_seat) swapIslands();
+    }
+    At(const At&) = delete;
+    At& operator=(const At&) = delete;
+    Seat was;
+};
+
+// The renderer of the island in the globals.
+PillRenderer& renderer() { return g_island.renderer ? *g_island.renderer : g_renderer; }
 
 Ms now()
 {
@@ -289,6 +344,10 @@ void armDeadline(Ms t)
 {
     auto deadline = earliest(earliest(nextDeadline(g_state), sceneDeadline(g_island.scene)), tintDeadline(g_tint));
     if (g_providers) deadline = earliest(deadline, g_providers->nextWake());
+    if (g_dialogIsland) { // the one timer is for both islands (decision 181)
+        deadline = earliest(deadline, earliest(nextDeadline(g_other.state), sceneDeadline(g_other.surface.scene)));
+        if (g_other.providers) deadline = earliest(deadline, g_other.providers->nextWake());
+    }
     setTimer(TimerId::Deadline, deadline ? std::optional<Ms>(std::max(*deadline - t, Ms{ 0 })) : std::nullopt);
 }
 
@@ -304,8 +363,11 @@ void dispatch(const Event& event, const char* reason)
         // A provider's coroutine left on a pool thread (after sleep, decision 060).
         // Composition used from there froze the island: run it on the UI thread instead.
         logLine("dispatch (%s) came from a background thread: moved to the UI thread", reason);
-        g_uiQueue.TryEnqueue([event, why = std::string(reason)] {
-            guardedTask("in a moved dispatch", [&] { dispatch(event, why.c_str()); });
+        g_uiQueue.TryEnqueue([event, why = std::string(reason), seat = g_seat] {
+            guardedTask("in a moved dispatch", [&] {
+                At at(seat); // the island it was meant for (decision 181)
+                dispatch(event, why.c_str());
+            });
         });
         return;
     }
@@ -316,8 +378,11 @@ void dispatch(const Event& event, const char* reason)
         // Carried on from here, the outer dispatch would then put its older
         // scene over this one. So: after it.
         logLine("dispatch (%s) came in the middle of another: after it", reason);
-        g_uiQueue.TryEnqueue([event, why = std::string(reason)] {
-            guardedTask("in a put-off dispatch", [&] { dispatch(event, why.c_str()); });
+        g_uiQueue.TryEnqueue([event, why = std::string(reason), seat = g_seat] {
+            guardedTask("in a put-off dispatch", [&] {
+                At at(seat);
+                dispatch(event, why.c_str());
+            });
         });
         return;
     }
@@ -327,35 +392,45 @@ void dispatch(const Event& event, const char* reason)
     std::optional<ShownCard> wasCard = shownCard(g_state);
     std::optional<Draft> wasDraft = g_state.draft;
     g_state = reduce(g_state, event, t);
-    Scene next = layout(g_state, t, [](const Text& text) { return g_renderer.measure(text); });
+    Scene next = layout(g_state, t, [](const Text& text) { return renderer().measure(text); });
     // A bar being dragged: its times show where the pointer is, not where playback is (decision 167).
     if (g_island.pointer.scrub) next = scrubbedTimes(std::move(next), g_island.pointer.scrub->key, g_island.pointer.scrubFraction);
 
     if (next.mode != g_island.scene.mode) {
         logLine("%s -> %s (%s) %s", toString(g_island.scene.mode), toString(next.mode), reason, next.label.c_str());
     }
+    // The file dialog's island over the dialog's top edge (decision 181): standing on it, growing upward.
+    if (g_seat == Seat::Dialog && app::filePickerStands()) next = standingOn(std::move(next), tokens().canvas.y);
+    if (g_seat == Seat::Dialog) next.floating = app::filePickerFloats(); // ...or floating inside it, round all over
     // One motion for the renderer and the window that follows it (decisions 001, 080).
     SceneMotion motion = sceneMotion(g_island.scene, next, flingVelocity(g_drag, t, tokens()), tokens());
+    // ...and when it has just changed sides, it's there in one step: no morph the canvas's height across.
+    if (g_seat == Seat::Dialog && std::exchange(g_restand, false)) motion = SceneMotion{ .morph = Motion{ .duration = Ms{ 1 } } };
     Applying applying; // until the scene is the shown one, or this is left by an exception
-    g_renderer.apply(next, motion);
+    renderer().apply(next, motion);
     Rect bounds = interactiveBounds(next), was = interactiveBounds(g_island.scene);
     // Lifted, the window stays where the press went down: it has capture, so
     // every move arrives anyway. Let go, it's over the drop point at once and
     // follows the glide to where the island lands (decision 026).
-    if (g_island.scene.lifted && !next.lifted) jumpTo({ was.width, was.height }, { was.x, was.y });
-    if (!next.lifted && (bounds != was || g_island.scene.lifted)) followMorph({ bounds.width, bounds.height }, { bounds.x, bounds.y }, motion);
+    if (g_island.scene.lifted && !next.lifted) jumpTo(g_island.input, { was.width, was.height }, { was.x, was.y });
+    if (!next.lifted && (bounds != was || g_island.scene.lifted))
+        followMorph(g_island.input, { bounds.width, bounds.height }, { bounds.x, bounds.y }, motion);
     bool lifted = next.lifted && !g_island.scene.lifted;
     g_island.scene = next;
     g_applying = false; // from here a dispatch inside this one is meant (tokensChanged, Settings)
     if (lifted) onLifted();
-    if (g_state.spot != spot) saveSpot();
+    bool island = g_seat == Seat::Island; // what follows about its place, colours and shortcuts is the island's alone
+    if (island && g_state.spot != spot) saveSpot();
     if (shownCard(g_state) != wasCard) pointerStill(g_island); // a card opened or switched under the pointer (decision 087)
     updateHover(g_island);
 
     // The island in the playing cover's colours, or the theme's (decision 051).
-    IslandTint tint = nextTint(g_tint, g_coverColours ? wantedTint(g_state) : WantedTint{}, t);
-    bool recolour = tint.shown != g_tint.shown;
-    g_tint = tint;
+    bool recolour = false;
+    if (island) {
+        IslandTint tint = nextTint(g_tint, g_coverColours ? wantedTint(g_state) : WantedTint{}, t);
+        recolour = tint.shown != g_tint.shown;
+        g_tint = tint;
+    }
 
     armDeadline(t);
 
@@ -373,13 +448,15 @@ void dispatch(const Event& event, const char* reason)
 
     // Hidden (a fullscreen app, decision 032): the shortcuts let go of their keys, so that app gets them.
     // Last: Settings republishes, which dispatches again.
-    if (g_state.hidden != wasHidden && g_settings) g_settings->setHotkeysActive(!g_state.hidden);
+    if (island && g_state.hidden != wasHidden && g_settings) g_settings->setHotkeysActive(!g_state.hidden);
     // A card went: its provider may reset it (Settings opens at its list again).
     // ...and one came: what's on it is seen now (Settings' "New" tags, decision 048).
     std::optional<ShownCard> nowCard = shownCard(g_state);
-    if (nowCard == wasCard || !g_providers) return;
-    if (wasCard) g_providers->cardClosed(*wasCard);
-    if (nowCard) g_providers->cardShown(*nowCard);
+    if (nowCard != wasCard && g_providers) {
+        if (wasCard) g_providers->cardClosed(*wasCard);
+        if (nowCard) g_providers->cardShown(*nowCard);
+    }
+    if (!island) app::settleFilePicker(); // the dialog's island: its card opening or closing changes where it hangs (decision 181)
 }
 
 void toggleProvider(const char* id)
@@ -432,7 +509,9 @@ void onWheel(app::Surface& s, Vec2 canvasPoint, float notches)
     s.pointer.still = false; // the wheel is the pointer at work: what scrolls under it lights (decision 087)
     const Placed* p = listAt(s.scene, toLocal(s, canvasPoint));
     if (!p) return;
-    dispatch(ListScrolled{ p->activityId, p->list->id, p->list->offset, notches * tokens().scrollStep, p->list->max }, "scroll");
+    std::string provider = p->providerId, activity = p->activityId, list = p->list->id; // the scene is laid out again below
+    dispatch(ListScrolled{ activity, list, p->list->offset, notches * tokens().scrollStep, p->list->max }, "scroll");
+    if (g_providers) g_providers->listScrolled(provider, activity, list); // it may have been following a row (decision 180)
 }
 
 // An edit button (Button::editsText): its row's text becomes a field holding it (decision 029).
@@ -506,11 +585,14 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
 {
     s.pointer.still = false; // pressed: the pointer is in use (decision 087)
     if (app::menuPress(toLocal(s, canvasPoint))) return; // an open menu takes the press (decision 086)
+    s.pointer.held = true;
+    s.pointer.left = false;
     g_drag = trackPointer({}, canvasPoint, now(), tokens());
     if (!onBubble(s, canvasPoint)) {
         // Held still, the island lifts (decision 026). Core ignores it where
         // it can't (Expanded), and then the press is only what it always was.
-        dispatch(IslandPressed{}, "press");
+        // The dialog's island stays with its dialog (decision 181).
+        if (g_seat == Seat::Island) dispatch(IslandPressed{}, "press");
         if (g_state.pressedAt) s.pointer.islandPress = canvasPoint;
     }
     if (onBubble(s, canvasPoint)) {
@@ -545,7 +627,7 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
     if (element && std::holds_alternative<Progress>(element->item)) {
         s.pointer.scrub = *element;
         s.pointer.scrubFraction = hit->action.value;
-        s.renderer->scrubElement(hit->key, s.pointer.scrubFraction);
+        s.renderer->scrubElement(hit->key, s.pointer.scrubFraction, now());
         routeLevel(*s.pointer.scrub, s.pointer.scrubFraction); // a volume: set from the press on
     } else if (element) {
         s.pointer.pressedKey = hit->key;
@@ -562,17 +644,55 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
     updateHover(s);
 }
 
+// Whether the held pointer is still on what it went down on: the button, the
+// top band, the page-row button, else the pill's empty space (not a disabled
+// control: a click there does nothing). The same test the release makes.
+bool onPressed(const app::Surface& s, Vec2 canvasPoint, bool inside)
+{
+    if (!inside || !onShape(s, canvasPoint)) return false;
+    Vec2 point = toLocal(s, canvasPoint);
+    if (!s.pointer.pressedKey.empty()) {
+        auto hit = hitTest(s.scene, point);
+        return hit && hit->key == s.pointer.pressedKey;
+    }
+    if (s.pointer.topPress) return inCollapseZone(s.scene, point);
+    if (s.pointer.tabPress) {
+        const Tab* tab = tabUnder(s, point);
+        return tab && tab->id == *s.pointer.tabPress;
+    }
+    return !hitTest(s.scene, point) && !onDisabledControl(s.scene, point);
+}
+
+// The held pointer left what it went down on: that gives up its press
+// feedback now, and the release clicks nothing, back on it or not (decision
+// 185). Moving within it changes nothing. Drags, a scrub and a selection
+// aren't clicks: they go on.
+void pressLeft(app::Surface& s)
+{
+    s.pointer.left = true;
+    if (!s.pointer.pressedKey.empty()) s.renderer->releaseElement(std::exchange(s.pointer.pressedKey, std::string{}));
+    else if (!s.pointer.scrub) s.renderer->pressRelease(false); // the top band's squash, empty space's
+}
+
 void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
 {
     // Lifted and past its monitor's edge: onto the next one first, so the rest is in its coordinates (decision 178).
     if (s.pointer.islandPress && g_state.lift) canvasPoint = carriedAcross(canvasPoint);
-    app::pointerMoved(canvasPoint); // a real move takes the lead back from the keyboard
-    // Windows repeats a move, at the same point, when windows change under a
-    // still pointer: only a real one lets it light things (decision 087).
-    bool moved = s.pointer.lastMove != canvasPoint;
-    s.pointer.lastMove = canvasPoint;
+    // Windows repeats a move when windows change under a still pointer: only a
+    // real one takes the lead back from the keyboard and lets the pointer light
+    // things (decision 087). Told by where the cursor is on the screen, not by
+    // the point in the island: that one shifts by a fraction of a pixel while
+    // the island's window follows a morph (a row's menu opening from the keys
+    // grows it), and read as a move, it lit the row under the mouse.
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    Vec2 onScreen{ static_cast<float>(cursor.x), static_cast<float>(cursor.y) };
+    app::pointerMoved(onScreen);
+    bool moved = s.pointer.lastMove != onScreen;
+    s.pointer.lastMove = onScreen;
     if (moved) s.pointer.still = false;
     if (moved) app::menuPointerMoved(toLocal(s, canvasPoint)); // lights the menu's item under it (decision 086)
+    app::menuPressMoved(toLocal(s, canvasPoint));
     if (s.pointer.islandPress || s.pointer.bubblePress) g_drag = trackPointer(g_drag, canvasPoint, now(), tokens());
     if (s.pointer.islandPress) {
         Vec2 start = *s.pointer.islandPress;
@@ -590,6 +710,7 @@ void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
     }
     Vec2 point = toLocal(s, canvasPoint);
     s.pointer.at = inside && onShape(s, canvasPoint) ? std::optional<Vec2>(point) : std::nullopt;
+    if (s.pointer.held && !s.pointer.left && !onPressed(s, canvasPoint, inside)) pressLeft(s);
     if (const Placed* field = s.pointer.selecting.empty() || !g_state.draft ? nullptr : findElement(s, s.pointer.selecting)) {
         std::size_t at = s.renderer->caretAt(*field, point); // off either end: its first or last character
         if (at != g_state.draft->caret) dispatch(CaretPlaced{ at, true }, "select");
@@ -608,7 +729,7 @@ void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
     }
     if (s.pointer.scrub) {
         s.pointer.scrubFraction = seekFraction(*s.pointer.scrub, point.x);
-        s.renderer->scrubElement(s.pointer.scrub->key, s.pointer.scrubFraction);
+        s.renderer->scrubElement(s.pointer.scrub->key, s.pointer.scrubFraction, now());
         // A level (a volume) is heard as it's dragged, not only when it's let go (decision 180).
         routeLevel(*s.pointer.scrub, s.pointer.scrubFraction);
     }
@@ -658,6 +779,8 @@ void clickElement(app::Surface& s, const Hit& hit, std::optional<Vec2> at = std:
 
 void onPressRelease(app::Surface& s, Vec2 canvasPoint, Release how)
 {
+    s.pointer.held = false;
+    bool left = std::exchange(s.pointer.left, false); // not a click, even let go back on what was pressed (decision 185)
     if (app::menuRelease(toLocal(s, canvasPoint))) { // ...and its release (decision 086)
         updateHover(s);
         return;
@@ -674,13 +797,13 @@ void onPressRelease(app::Surface& s, Vec2 canvasPoint, Release how)
     }
     if (std::exchange(s.pointer.topPress, false)) {
         s.renderer->pressRelease(false);
-        if (how == Release::Inside && onShape(s, canvasPoint) && inCollapseZone(s.scene, toLocal(s, canvasPoint)))
+        if (!left && how == Release::Inside && onShape(s, canvasPoint) && inCollapseZone(s.scene, toLocal(s, canvasPoint)))
             dispatch(TopClicked{}, "top click");
         return;
     }
     if (s.pointer.tabPress) {
         std::string id = *std::exchange(s.pointer.tabPress, std::nullopt);
-        const Tab* tab = how == Release::Inside && onShape(s, canvasPoint) ? tabUnder(s, toLocal(s, canvasPoint)) : nullptr;
+        const Tab* tab = !left && how == Release::Inside && onShape(s, canvasPoint) ? tabUnder(s, toLocal(s, canvasPoint)) : nullptr;
         if (tab && tab->id == id && !isCurrent(s, *tab)) clickTab(id);
         return;
     }
@@ -709,14 +832,14 @@ void onPressRelease(app::Surface& s, Vec2 canvasPoint, Release how)
     if (!s.pointer.pressedKey.empty()) {
         std::string key = std::exchange(s.pointer.pressedKey, std::string{});
         s.renderer->releaseElement(key);
-        // Only a release on the same button counts: sliding off cancels, like any button.
+        // Only a release on the same button counts; a press that left it isn't here at all (pressLeft).
         auto hit = how == Release::Inside && onShape(s, canvasPoint) ? hitTest(s.scene, point) : std::nullopt;
         if (hit && hit->key == key) clickElement(s, *hit, s.pointer.textPress);
         return;
     }
     s.renderer->pressRelease(false);
     // A click on a disabled control does nothing, as it does nothing there: it doesn't close the card either.
-    if (how == Release::Inside && onShape(s, canvasPoint) && !hitTest(s.scene, point) && !onDisabledControl(s.scene, point))
+    if (!left && how == Release::Inside && onShape(s, canvasPoint) && !hitTest(s.scene, point) && !onDisabledControl(s.scene, point))
         dispatch(PillClicked{}, "click");
 }
 
@@ -891,7 +1014,9 @@ void onKey(WPARAM key)
 // monitor (decision 178): it goes on from under the pointer, still lifted.
 void positionLayers(std::optional<Vec2> carriedAt = std::nullopt)
 {
-    g_displayBounds = displayFor(g_displayId).bounds;
+    At island(Seat::Island); // the island's layers, whoever asks
+    Display display = displayFor(g_displayId);
+    g_displayBounds = display.bounds;
     resizeRenderLayer(g_render, tokens().canvas, g_displayBounds);
     std::optional<Vec2> window;
     if (carriedAt) {
@@ -902,8 +1027,8 @@ void positionLayers(std::optional<Vec2> carriedAt = std::nullopt)
         float room = std::max(static_cast<float>(g_render.width) - was.width, 0.0f);
         window = Vec2{ std::clamp(carriedAt->x - static_cast<float>(g_render.left) - was.width / 2, 0.0f, room), was.y };
     }
-    setRenderOrigin(g_render.left, g_render.top, window);
-    g_renderer.layerChanged(); // liquid glass draws at the layer's size, from its monitor's picture (decision 165)
+    setRenderOrigin(g_island.input, g_render.left, g_render.top, window);
+    renderer().layerChanged(); // liquid glass draws at the layer's size, from its monitor's picture (decision 165)
     float width = static_cast<float>(g_render.width);
     if (carriedAt) dispatch(IslandCarried{ width, carriedAt->x - static_cast<float>(g_render.left) }, "carried to another monitor");
     else dispatch(ScreenResized{ width }, "screen");
@@ -913,9 +1038,9 @@ void positionLayers(std::optional<Vec2> carriedAt = std::nullopt)
 // button isn't clicked, a scrub doesn't seek) and the pill un-squashes.
 void onLifted()
 {
-    if (!g_island.pointer.pressedKey.empty()) g_renderer.releaseElement(std::exchange(g_island.pointer.pressedKey, std::string{}));
-    if (g_island.pointer.scrub) g_renderer.endScrub(std::exchange(g_island.pointer.scrub, std::nullopt)->key, std::nullopt, now());
-    g_renderer.pressRelease(false);
+    if (!g_island.pointer.pressedKey.empty()) renderer().releaseElement(std::exchange(g_island.pointer.pressedKey, std::string{}));
+    if (g_island.pointer.scrub) renderer().endScrub(std::exchange(g_island.pointer.scrub, std::nullopt)->key, std::nullopt, now());
+    renderer().pressRelease(false);
     g_island.pointer.at.reset();
     updateHover(g_island);
 }
@@ -960,10 +1085,17 @@ void applyWindowTheme()
 
 void tokensChanged(Vec2 oldCanvas, const char* reason)
 {
+    At island(Seat::Island);
     if (tokens().canvas != oldCanvas) positionLayers();
-    g_renderer.refreshAnimations(); // also drops content visuals, so they're redrawn at the new sizes
+    renderer().refreshAnimations(); // also drops content visuals, so they're redrawn at the new sizes
     app::refreshWindows();          // providers' windows too: a theme recolours them (decision 104)
     dispatch(Tick{}, reason);
+    if (!g_dialogIsland) return;
+    // The file dialog's island too (decision 181): its layer is the canvas's size.
+    At dialog(Seat::Dialog);
+    renderer().refreshAnimations();
+    dispatch(ScreenResized{ tokens().canvas.x }, reason);
+    app::refitFilePicker();
 }
 
 // Display scale changed (Settings, or the primary display was swapped): every
@@ -977,6 +1109,11 @@ void onDpiChanged(float scale)
 void onTimer(TimerId id)
 {
     if (id == TimerId::Deadline) {
+        if (g_dialogIsland) { // the file dialog's island shares the timer (decision 181)
+            At dialog(Seat::Dialog);
+            g_providers->wakeDue(now());
+            dispatch(Tick{}, "timer");
+        }
         g_providers->wakeDue(now());
         // Re-read the wall clock every time: it also does Tick's work, and a
         // clock or time-zone change shows within a minute (decision 009).
@@ -1056,6 +1193,141 @@ void applyTheme(const std::string& name)
 
 } // namespace
 
+// What an island's window does with the pointer and the keys: the same for
+// both (decision 181), each on its own island, whichever is being worked on
+// when the message comes.
+InteractionCallbacks pointerAndKeys(Seat seat)
+{
+    InteractionCallbacks callbacks;
+    // The dialog's island by an elevated app's dialog is only a note (decision 181): it takes no clicks or keys.
+    auto note = [seat] { return seat == Seat::Dialog && !app::filePickerAvailable(); };
+    callbacks.onPressDown = [seat, note](Vec2 point) {
+        if (note()) return;
+        At at(seat);
+        onPressDown(g_island, point);
+    };
+    callbacks.onPressRelease = [seat, note](Vec2 point, Release how) {
+        if (note()) return;
+        At at(seat);
+        onPressRelease(g_island, point, how);
+    };
+    callbacks.onClickOutside = [seat] {
+        At at(seat);
+        if (g_state.card.menu) dispatch(MenuClosed{}, "click outside"); // pinned, the card stays; its menu doesn't
+        finishEditing("edit kept"); // the card closes: what was typed into a to-do stays
+        dispatch(ClickedOutside{}, "click outside");
+    };
+    callbacks.onPointerMoved = [seat](Vec2 point, bool inside) {
+        At at(seat);
+        onPointerMoved(g_island, point, inside);
+    };
+    callbacks.onRightClick = [seat, note](Vec2 point) { // a row's menu (decision 086)
+        if (note()) return;
+        At at(seat);
+        app::menuRightClick(toLocal(g_island, point));
+    };
+    callbacks.onPointerLeft = [seat] {
+        At at(seat);
+        g_island.pointer.at.reset();
+        updateHover(g_island);
+    };
+    callbacks.onKeyDown = [seat, note](WPARAM key) {
+        if (note()) return;
+        At at(seat);
+        onKey(key);
+    };
+    callbacks.onChar = [seat, note](wchar_t c) {
+        if (note()) return;
+        At at(seat);
+        onChar(c);
+    };
+    callbacks.onWheel = [seat](Vec2 point, float notches) {
+        At at(seat);
+        onWheel(g_island, point, notches);
+    };
+    return callbacks;
+}
+
+// The file dialog's island (decision 181): a second island, hidden until a
+// dialog is in front (app/file_picker shows it and keeps it by the dialog).
+// Its layer is the canvas's size, with the island centred along its top, so
+// it moves with the dialog as one piece. One provider: a Search of its own
+// that picks a file, kept in memory only (no history on disk).
+void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller services, SearchHooks search)
+{
+    At dialog(Seat::Dialog); // from here to the end, the globals are its
+    Vec2 canvas = tokens().canvas;
+    g_render = createRenderLayer(instance, canvas, Rect{ 0, 0, canvas.x, canvas.y });
+    if (!g_render.hwnd) {
+        logLine("failed to create the file dialog island's render window (0x%08lx)", GetLastError());
+        return;
+    }
+    g_state = reduce(IslandState{}, ScreenResized{ static_cast<float>(g_render.width) }, now());
+    g_island = app::Surface{};
+    g_island.scene = layout(g_state, now());
+    g_island.renderer = &g_dialogRenderer;
+    g_dialogRenderer.setWindow(g_render.hwnd);
+    g_dialogRenderer.build(g_render.compositor, g_render.root, g_island.scene);
+    Rect bounds = interactiveBounds(g_island.scene);
+    g_inputHwnd = createInteractionLayer(instance, g_render.left, g_render.top, { bounds.width, bounds.height }, { bounds.x, bounds.y },
+                                         pointerAndKeys(Seat::Dialog));
+    if (!g_inputHwnd) {
+        logLine("failed to create the file dialog island's interaction window (0x%08lx)", GetLastError());
+        return;
+    }
+    g_island.input = g_inputHwnd;
+    g_providers = std::make_unique<ProviderRegistry>(
+        [](const Event& event, const char* reason) {
+            At at(Seat::Dialog);
+            dispatch(event, reason);
+        },
+        now);
+    g_providers->setServiceCaller(std::move(services));
+    auto picker = std::make_unique<SearchProvider>(std::move(search));
+    SearchProvider* dialogSearch = picker.get(); // owned by this island's registry, for as long as the app runs
+    g_providers->add(std::move(picker));
+    g_providers->grant(SearchProvider::kId, "index");
+    g_dialogIsland = true; // before its provider's first dispatch: the timer is for both from here
+    g_providers->start(SearchProvider::kId);
+
+    app::watchFilePicker({
+        .onIsland = [](const std::function<void()>& work) {
+            At at(Seat::Dialog);
+            work();
+        },
+        .state = []() -> const IslandState& { return g_state; },
+        .dispatch = dispatch,
+        .workAreaOf = [](Rect dialogFrame) {
+            Vec2 middle{ dialogFrame.x + dialogFrame.width / 2, dialogFrame.y + dialogFrame.height / 2 };
+            return displayAt(middle).value_or(displayFor(g_displayId)).workArea; // between monitors: as if on the island's
+        },
+        .moveTo = [](Vec2 origin) {
+            Vec2 size = tokens().canvas;
+            resizeRenderLayer(g_render, size, Rect{ origin.x, origin.y, size.x, size.y });
+            setRenderOrigin(g_island.input, g_render.left, g_render.top);
+        },
+        .layersMoved = [] { renderer().layerChanged(); },
+        .restand = [] {
+            g_restand = true;
+            dispatch(Tick{}, "the dialog's island changed sides");
+        },
+        .setVisible = [](bool visible) {
+            ShowWindow(g_render.hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
+            ShowWindow(g_inputHwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
+        },
+        .fade = [](bool in) {
+            if (in) {
+                g_render.root.StopAnimation(L"Opacity");
+                g_render.root.Opacity(0.0f);
+            }
+            fadeTo(g_render.compositor, g_render.root, in ? 1.0f : 0.0f, tokens().pickerFade);
+        },
+        .focus = [] { bringToFront(g_inputHwnd); },
+        .hasKeys = [] { return GetForegroundWindow() == g_inputHwnd; },
+        .setAvailable = [dialogSearch](bool available) { dialogSearch->setAvailable(available); },
+    });
+}
+
 int main()
 {
     // First, before the log: a turned-away second copy must not touch the
@@ -1102,26 +1374,16 @@ int main()
     g_renderer.setWindow(render.hwnd); // liquid glass captures its monitor (decision 165)
     g_renderer.build(render.compositor, render.root, g_island.scene);
 
-    InteractionCallbacks callbacks;
-    callbacks.onPressDown = [](Vec2 point) { onPressDown(g_island, point); };
-    callbacks.onPressRelease = [](Vec2 point, Release how) { onPressRelease(g_island, point, how); };
-    callbacks.onClickOutside = [] {
-        if (g_state.card.menu) dispatch(MenuClosed{}, "click outside"); // pinned, the card stays; its menu doesn't
-        finishEditing("edit kept"); // the card closes: what was typed into a to-do stays
-        dispatch(ClickedOutside{}, "click outside");
+    InteractionCallbacks callbacks = pointerAndKeys(Seat::Island);
+    callbacks.onHotkey = [](WPARAM id) {
+        At island(Seat::Island);
+        app::hotkeyPressed(id);
     };
-    callbacks.onPointerMoved = [](Vec2 point, bool inside) { onPointerMoved(g_island, point, inside); };
-    callbacks.onRightClick = [](Vec2 point) { app::menuRightClick(toLocal(g_island, point)); }; // a row's menu (decision 086)
-    callbacks.onPointerLeft = [] {
-        g_island.pointer.at.reset();
-        updateHover(g_island);
-    };
-    callbacks.onKeyDown = onKey;
-    callbacks.onHotkey = app::hotkeyPressed;
-    callbacks.onChar = onChar;
     callbacks.onDpiChanged = onDpiChanged;
-    callbacks.onWheel = [](Vec2 point, float notches) { onWheel(g_island, point, notches); };
-    callbacks.onTimer = onTimer;
+    callbacks.onTimer = [](TimerId id) {
+        At island(Seat::Island);
+        onTimer(id);
+    };
     callbacks.onDisplaysChanged = [] {
         // Re-lists the monitors and puts the island back where it was picked.
         if (g_settings) g_settings->refreshDisplays();
@@ -1160,7 +1422,12 @@ int main()
         uiQueue.TryEnqueue([work = std::move(work)] { guardedTask("in a provider's posted work", work); });
     };
 
-    g_providers = std::make_unique<ProviderRegistry>(dispatch, now, ProviderRegistry::Store{
+    // Its providers' events are the island's, whichever island is being worked on when they come (decision 181).
+    auto toIsland = [](const Event& event, const char* reason) {
+        At island(Seat::Island);
+        dispatch(event, reason);
+    };
+    g_providers = std::make_unique<ProviderRegistry>(toIsland, now, ProviderRegistry::Store{
         .load = [](const std::string& provider, const std::string& key) { return store().load(provider, key); },
         .save = [](const std::string& provider, const std::string& key, const std::string& text) { store().save(provider, key, text); },
         .wallClock = wallClock,
@@ -1314,7 +1581,7 @@ int main()
                                              std::function<void(ServiceReply)> done) { services->call(method, params, std::move(done)); });
     g_providers->add(std::move(serviceHost));
     // Search (decisions 077, 079): apps, Settings and files; files through the host's service.
-    g_providers->add(std::make_unique<SearchProvider>(SearchHooks{
+    auto search = std::make_unique<SearchProvider>(SearchHooks{
         .loadApps = loadWindowsApps,
         .launch = launchItem,
         .openFile = openPath,
@@ -1333,7 +1600,8 @@ int main()
         .home = userFolder(),
         .windowsBuild = windowsBuild(),
         .russian = russianUi(),
-    }));
+    });
+    g_providers->add(std::move(search));
     g_providers->grant(SearchProvider::kId, "index");
     g_providers->grant(SearchProvider::kId, ProviderRegistry::kCommandsGrant); // providers' commands among its results (decision 160)
     // The page row's icons follow the order panels first appear: media, Pomodoro, then statistics (decision 165).
@@ -1348,7 +1616,30 @@ int main()
     dispatch(readWallClock(), "clock");
 
     // TR §9.2: hide over borderless/exclusive fullscreen apps on this monitor.
-    watchFullscreen(render.hwnd, [](bool fullscreen) { dispatch(HiddenChanged{ fullscreen }, "fullscreen"); });
+    watchFullscreen(render.hwnd, [](bool fullscreen) {
+        At island(Seat::Island);
+        dispatch(HiddenChanged{ fullscreen }, "fullscreen");
+    });
+
+    // A file dialog in front (decision 181): an island of its own hangs from it, with one
+    // activity, a second Search that picks the dialog's file. It keeps nothing between runs.
+    buildDialogIsland(instance,
+                      [services](const std::string& method, const std::string& params, std::function<void(ServiceReply)> done) {
+                          services->call(method, params, std::move(done));
+                      },
+                      SearchHooks{
+                          .exists = pathExists,
+                          .copyText = [](const std::string& text) { return writeClipboardText(g_inputHwnd, text); },
+                          .giveToDialog = giveToFileDialog,
+                          .forDialog = true,
+                          .loadIcon = [](const std::string& target, std::function<void(std::shared_ptr<const ImageData>)> done) {
+                              loadIcon(target, static_cast<int>(std::lround(2 * tokens().resultIconSize)), std::move(done));
+                          },
+                          .variable = environmentVariable,
+                          .home = userFolder(),
+                          .windowsBuild = windowsBuild(),
+                          .russian = russianUi(),
+                      });
 
     // Debounced: one save fires several notifications; reload once it settles.
     watchDirectoryOf(g_tokensFile, [] { setTimerFromAnyThread(TimerId::TokensReload, Ms{ 50 }); });

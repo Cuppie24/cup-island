@@ -161,6 +161,7 @@ const Field kFields[] = {
     { "progressHeight", &Tokens::progressHeight },
     { "progressHitHeight", &Tokens::progressHitHeight },
     { "levelBarWidth", &Tokens::levelBarWidth },
+    { "overTopFade", &Tokens::overTopFade },
     { "openButtonPadding", &Tokens::openButtonPadding },
     { "progressKnobSize", &Tokens::progressKnobSize },
     { "progressWaveLength", &Tokens::progressWaveLength },
@@ -395,6 +396,7 @@ const Field kFields[] = {
     { "toastShadowColor", &Tokens::toastShadowColor },
     { "glassShadowColor", &Tokens::glassShadowColor },
     { "glassRimColor", &Tokens::glassRimColor },
+    { "pickerOutlineColor", &Tokens::pickerOutlineColor },
     { "glassLuminosityColor", &Tokens::glassLuminosityColor },
     { "pomodoroFocusColor", &Tokens::pomodoroFocusColor },
     { "pomodoroBreakColor", &Tokens::pomodoroBreakColor },
@@ -444,6 +446,11 @@ const Field kFields[] = {
     { "searchIconCache", &Tokens::searchIconCache },
     { "searchVisibleRows", &Tokens::searchVisibleRows },
     { "launcherRefreshMs", &Tokens::launcherRefresh },
+    { "pickerCardRoom", &Tokens::pickerCardRoom, true }, // by a file dialog (decision 181)
+    { "pickerFloatGap", &Tokens::pickerFloatGap },
+    { "pickerFadeMs", &Tokens::pickerFade },
+    { "pickerRecheckMs", &Tokens::pickerRecheck },
+    { "pickerSendTimeoutMs", &Tokens::pickerSendTimeout },
 };
 
 const Field* findField(std::string_view name)

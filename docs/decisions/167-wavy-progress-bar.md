@@ -1,7 +1,8 @@
 # 167: A progress bar can be wavy
 
-Status: Accepted. Needs a Windows build and run: the platform code is
-uncompiled.
+Status: Accepted; amended by 184 (the ripples run past the knob at their
+own speed; only the pointer's moves keep them in place on the bar). Needs a
+Windows build and run: the platform code is uncompiled.
 
 **Context.** Media's bar was the one part of its card that looked the same
 playing and paused. A wave along the played part, moving while music plays,
@@ -41,10 +42,12 @@ it.
   ripple, each straightening into the head, in one `PathKeyFrameAnimation`.
 - **Which of them shows** isn't the animation's own time. The animation is
   held still (its `AnimationController` paused) and its progress is an
-  expression: a clock (a scalar looping 0 to 1 once a ripple) less the
-  head's distance, in waves, from where it was when the wave rose. So
-  while the head is dragged the ripples stay where they are on the bar and
-  keep running, and only the straightening follows the head.
+  expression: a clock (a scalar looping 0 to 1 once a ripple) less how far,
+  in waves, the pointer has moved the head since the wave rose (decision
+  184; it was the head's own distance, which on a short track stilled the
+  ripples against the knob). So while the head is dragged the ripples stay
+  where they are on the bar and keep running, and only the straightening
+  follows the head.
 - **Rising** is the first stretch of the same animation: ten paths whose
   swing grows (eased at both ends) while their phase already advances at
   the ripples' speed, played steadily over `progressWaveSettle` (900 ms);
@@ -54,7 +57,7 @@ it.
   (decision 008): from the line as it is at that moment, through ten paths
   that run on as their swing dies away, to flat. Composition can't be asked
   what it's showing (decision 001), so `ripple()` works that line out as
-  the expression does, from when the wave rose and where the head is.
+  the expression does, from when the wave rose and how far it was dragged.
 `ripple()` remembers what it was told, so the card's once-a-second layout
 doesn't restart anything. The points are core's (`wavePoints`), tested
 there. Its start shows through a window with round ends (a geometric

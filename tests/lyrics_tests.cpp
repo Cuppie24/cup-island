@@ -14,6 +14,8 @@
 #include "providers/media/media_presenter.h"
 #include "providers/media/now_playing.h"
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace cup::test {
@@ -275,6 +277,12 @@ void pageAndPillTests()
     auto* back = heading.leading.size() == 1 ? std::get_if<Button>(&heading.leading[0]) : nullptr;
     auto* sync = heading.trailing.size() == 1 ? std::get_if<Button>(&heading.trailing[0]) : nullptr;
     expect(heading.items.empty(), "no song's name over the words: only the two buttons");
+    expect(back && sync && back->on == false && sync->on == true, "both toggles (a circle, and on liquid glass a shiny edge); the sync button lit while the page follows the song");
+    {
+        NowPlaying adrift = m;
+        adrift.lyricsSynced = false;
+        expect(std::get<Button>(nowPlayingContent(adrift).overTop[0].trailing[0]).on == false, "...and not once the user has scrolled away");
+    }
     expect(back && back->glyph == Glyph::ChevronLeft && back->actionId == media_action::kLyricsBack && sync && sync->glyph == Glyph::Sync &&
                sync->actionId == media_action::kLyricsSync && heading.list.empty(),
            "its back arrow and its sync button over the page's top corners, not in a row of their own");
@@ -325,15 +333,35 @@ void pageAndPillTests()
     expect(syncHit && syncHit->action.actionId == media_action::kLyricsSync && backHit && backHit->action.actionId == media_action::kLyricsBack,
            "each takes its click");
     expect(!hitTest(shown, { shown.size.x / 2, syncAt->frame.y + syncAt->frame.height / 2 }), "the strip between them takes none: it's the words'");
-    // Each on a solid plate of its own shape, right under it: words scrolling past don't show through.
+    // Under them the list itself fades out round each button, so nothing shows through one,
+    // and back in over overTopFade past its edge; between them the words stay. Nothing is drawn under the buttons.
     {
-        const Placed *plate = nullptr, *after = nullptr;
-        for (std::size_t i = 0; i + 1 < shown.elements.size(); ++i)
-            if (shown.elements[i].key == "overTop/heading/0/plate") plate = &shown.elements[i], after = &shown.elements[i + 1];
-        auto* fill = plate ? std::get_if<GroupFill>(&plate->item) : nullptr;
-        expect(fill && fill->solid && plate->frame == syncAt->frame && plate->cornerRadius == plate->frame.height / 2 && after == syncAt &&
-                   find(shown, "overTop/heading/1/plate"),
-               "a round, solid plate under each button, placed just before it");
+        bool holed = true;
+        for (const Placed& p : shown.elements) {
+            if (!p.list) continue;
+            const Rect& w = p.list->viewport;
+            auto at = [&](const Placed* b) { return Rect{ b->frame.x - w.x, b->frame.y - w.y, b->frame.width, b->frame.height }; };
+            holed = holed && p.list->holes.size() == 2 && p.list->holeFade == t.overTopFade &&
+                    std::find(p.list->holes.begin(), p.list->holes.end(), at(syncAt)) != p.list->holes.end() &&
+                    std::find(p.list->holes.begin(), p.list->holes.end(), at(backAt)) != p.list->holes.end();
+        }
+        bool plain = true;
+        for (const Placed& p : shown.elements) plain = plain && !std::holds_alternative<GroupFill>(p.item);
+        expect(first->list && holed && plain, "the list fades out round each button, in the list's own coordinates: no plate or veil of a colour under them");
+        const InList& in = *first->list;
+        float gap = in.holes[0].x < in.holes[1].x ? in.holes[1].x - (in.holes[0].x + in.holes[0].width) : in.holes[0].x - (in.holes[1].x + in.holes[1].width);
+        expect(gap > 2 * in.holeFade, "...and only round them: the top's middle, between the two, stays whole");
+        Content listed;
+        listed.card = CardLayout::Centred;
+        for (int i = 0; i < 12; ++i) {
+            Row r = row({ Text{ .value = "row " + std::to_string(i) } });
+            r.list = "rows";
+            listed.expandedCenter.push_back(r);
+        }
+        bool unfaded = true, anyListed = false;
+        for (const Placed& p : layout(expandedWith(listed), Ms{ 0 }).elements)
+            if (p.list) anyListed = true, unfaded = unfaded && p.list->holes.empty() && p.list->holeFade == 0;
+        expect(anyListed && unfaded, "...a list with nothing over it doesn't fade");
     }
     // What's kept in the page's middle: the line being sung.
     expect(lyricsPageRow(m) == kLyricsPageMargin + 2, "kept in the middle: the one being sung, past the empty rows");
@@ -630,8 +658,20 @@ void presenterTests()
     expect(lit.expandedCenter.size() == 1 + 2 * kLyricsPageMargin && std::get<Text>(lit.expandedCenter[kLyricsPageMargin].items[0]).style == TextStyle::LyricSung && host.followed.size() == 1 &&
                host.followed.back() == "lyrics:" + std::to_string(kLyricsPageMargin) && !host.wake,
            "its line's start: lit, followed; nothing more to wait for after the last line");
+    // The sync button is lit while the page follows the song; the user's own scrolling puts it out, a click lights it again.
+    auto syncLit = [&] { return std::get<Button>(host.started.back().content.overTop[0].trailing[0]).on == true; };
+    expect(syncLit(), "opened: following, its sync button lit");
+    std::size_t before = host.started.size();
+    presenter.lyricsScrolled();
+    expect(!syncLit() && host.started.size() == before + 1, "the user scrolls: no longer following, the button out");
+    presenter.lyricsScrolled();
+    expect(host.started.size() == before + 1, "scrolling on changes nothing more");
     presenter.syncLyricsPage();
-    expect(host.centred.size() == 2, "the sync button: the line being sung in the middle again");
+    expect(host.centred.size() == 2 && syncLit(), "the sync button: the line being sung in the middle again, and lit");
+    presenter.lyricsScrolled();
+    presenter.showLyricsPage(false);
+    presenter.showLyricsPage(true);
+    expect(syncLit() && host.centred.size() == 3, "left and opened again: on the line being sung, following");
     presenter.show(song("Two", "Spotify.exe"));
     expect(host.started.back().content.card == CardLayout::Standard, "a song with none: the card");
     presenter.show(song("One", "Spotify.exe"));
