@@ -37,9 +37,9 @@ void CALLBACK onMovedTimer(HWND, UINT, UINT_PTR id, DWORD)
 // By the dialog, as core places it. On the dialog's island.
 // The layer is moved as a window, at once: it's one piece with the dialog.
 // The island's own place in it (which end, a lean) is the renderer's to
-// animate, over `over`: moved by windows on a timer, as first built, it
+// animate, along `motion`: moved by windows on a timer, as first built, it
 // stuttered and showed for a frame where it wasn't.
-void place(Ms over = Ms{ 1 })
+void place(Motion motion = Motion{ .duration = Ms{ 1 } })
 {
     if (!g_dialog) return;
     DialogPlace want = placeByDialog(g_dialog->bounds, g_dialog->list, g_hooks.workAreaOf(g_dialog->bounds), tokens().canvas,
@@ -50,7 +50,7 @@ void place(Ms over = Ms{ 1 })
     bool fresh = !g_place;
     g_place = want;
     if (layerMoves) g_hooks.moveTo(want.origin, want.height);
-    if (islandMoves) g_hooks.relayout(fresh ? Ms{ 1 } : over); // dispatches, and so comes back here: by then it's where it is
+    if (islandMoves) g_hooks.relayout(fresh ? Motion{ .duration = Ms{ 1 } } : motion); // dispatches, and so comes back here: by then it's where it is
     if (!layerMoves) return;
     // A dragged dialog moves many times a second: liquid glass, which starts
     // a new capture of the screen each time, waits until it rests. An open
@@ -126,6 +126,9 @@ void refitFilePicker()
     place();
 }
 
+// A move of the island in its layer over `over`, as its morphs go.
+static Motion eased(Ms over) { return Motion{ .duration = over, .settle = tokens().morphSpringSettle }; }
+
 void filePickerPress(Vec2 cursor)
 {
     g_spot.pull = 0;
@@ -151,7 +154,10 @@ bool filePickerMove(Vec2 cursor)
     auto now = std::chrono::steady_clock::now();
     if (dragged.moved) g_glideEnds = now + tokens().pickerMove;
     Ms left = std::chrono::duration_cast<Ms>(g_glideEnds - now);
-    place(std::max(left, tokens().pickerLean));
+    // Sent to the other end it sets off sharply (pickerMoveSnap): the moment
+    // the pointer crosses the middle is the moment it's seen to go.
+    if (dragged.moved) place(Motion{ .duration = tokens().pickerMove, .settle = tokens().pickerMoveSnap });
+    else place(eased(std::max(left, tokens().pickerLean)));
     return true;
 }
 
@@ -161,7 +167,7 @@ bool filePickerRelease()
     if (!std::exchange(g_dragging, false)) return false;
     g_spot.pull = 0; // let go: back upright where it is
     Ms left = std::chrono::duration_cast<Ms>(g_glideEnds - std::chrono::steady_clock::now()); // let go mid-glide: not rushed there
-    if (g_dialog) place(std::max(left, tokens().pickerSettle));
+    if (g_dialog) place(eased(std::max(left, tokens().pickerSettle)));
     return true;
 }
 

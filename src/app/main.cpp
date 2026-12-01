@@ -153,7 +153,7 @@ enum class Seat { Island, Dialog };
 Seat g_seat = Seat::Island; // whose state the globals hold now
 PillRenderer g_dialogRenderer;
 bool g_dialogIsland = false; // built (buildDialogIsland)
-std::optional<Ms> g_dialogMove; // its next scene gets there over this long (FilePickerHooks::relayout)
+std::optional<Motion> g_dialogMove; // its next scene gets there along this (FilePickerHooks::relayout)
 struct {
     IslandState state;
     app::Surface surface;
@@ -407,7 +407,7 @@ void dispatch(const Event& event, const char* reason)
     SceneMotion motion = sceneMotion(g_island.scene, next, flingVelocity(g_drag, t, tokens()), tokens());
     // ...and a move it was told to make there (a lean, a glide to the list's other end, or, on
     // first being put there, no move at all) takes as long as it was told.
-    if (g_seat == Seat::Dialog && g_dialogMove) motion = SceneMotion{ .morph = Motion{ .duration = *std::exchange(g_dialogMove, std::nullopt) } };
+    if (g_seat == Seat::Dialog && g_dialogMove) motion = SceneMotion{ .morph = *std::exchange(g_dialogMove, std::nullopt) };
     Applying applying; // until the scene is the shown one, or this is left by an exception
     renderer().apply(next, motion);
     Rect bounds = interactiveBounds(next), was = interactiveBounds(g_island.scene);
@@ -1319,8 +1319,8 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
             setRenderOrigin(g_island.input, g_render.left, g_render.top);
         },
         .layersMoved = [] { renderer().layerChanged(); },
-        .relayout = [](Ms over) {
-            g_dialogMove = over;
+        .relayout = [](Motion motion) {
+            g_dialogMove = motion;
             dispatch(Tick{}, "the dialog's island moved in its dialog");
         },
         .setVisible = [](bool visible) {

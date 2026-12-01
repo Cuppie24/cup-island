@@ -46,7 +46,9 @@ island, and the line looked stuck on.
   island's place in it is a line (`DialogPlace::line`) it hangs from or
   stands on: leaning and changing ends change the line, the scene is laid
   out again, and the renderer animates it there like any morph, over
-  `pickerLean`, `pickerSettle` (let go) or `pickerMove` (to the other end).
+  `pickerLean`, `pickerSettle` (let go) or `pickerMove` (to the other end:
+  a spring that does more of its moving early, `pickerMoveSnap`, so it's
+  seen to set off the moment the pointer crosses the middle).
   First built the other way, the windows stepped along on a timer: that
   isn't in step with the screen, so it stuttered, and at the change of ends
   the island showed for a frame where it wasn't (its place in the layer and

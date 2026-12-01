@@ -7,6 +7,7 @@
 
 #include "core/file_dialog.h"
 #include "core/island.h"
+#include "core/motion.h"
 
 #include <functional>
 #include <optional>
@@ -25,8 +26,8 @@ struct FilePickerHooks {
     // ...and, once they're where they'll stay, what's drawn from a picture of
     // the screen behind them (liquid glass) starts over from there.
     std::function<void()> layersMoved;
-    // Its place in its layer changed (filePickerPlace): laid out again, and it moves there over `over`.
-    std::function<void(Ms over)> relayout;
+    // Its place in its layer changed (filePickerPlace): laid out again, and it moves there along `motion`.
+    std::function<void(Motion motion)> relayout;
     std::function<void(bool visible)> setVisible; // its windows shown (without taking the keys) or hidden
     std::function<void(bool in)> fade;            // ...fading in from nothing, or out, over pickerFade
     std::function<void()> focus;                  // it takes the keys: its card's field is typed in
