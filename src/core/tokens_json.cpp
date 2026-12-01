@@ -423,6 +423,7 @@ const Field kFields[] = {
     { "pickerFloatGap", &Tokens::pickerFloatGap },
     { "pickerPullMax", &Tokens::pickerPullMax },
     { "pickerSettleMs", &Tokens::pickerSettle },
+    { "pickerMoveMs", &Tokens::pickerMove },
     { "pickerFadeMs", &Tokens::pickerFade },
     { "pickerRecheckMs", &Tokens::pickerRecheck },
     { "pickerSendTimeoutMs", &Tokens::pickerSendTimeout },

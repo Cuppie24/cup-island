@@ -81,18 +81,18 @@ SpotDrag dragSpot(DialogSpot from, Vec2 drag, Rect dialog, Rect list, Vec2 pill)
     if (toward >= halfway) {
         spot.top = !from.top;
         spot.pull = 0;
-        return { spot, true };
+        return { spot, true, 2 * halfway - tokens().pickerPullMax }; // between the two places, less the lean it had
     }
     spot.pull = tokens().pickerPullMax * std::clamp(toward / halfway, 0.0f, 1.0f);
     return { spot, false };
 }
 
-float settlingPull(float pull, Ms since)
+float easedOut(float distance, Ms since, Ms over)
 {
-    float whole = static_cast<float>(std::max<long long>(tokens().pickerSettle.count(), 1));
+    float whole = static_cast<float>(std::max<long long>(over.count(), 1));
     float t = std::clamp(static_cast<float>(since.count()) / whole, 0.0f, 1.0f);
     float left = (1 - t) * (1 - t) * (1 - t); // ease-out, cubic
-    return pull * left;
+    return distance * left;
 }
 
 } // namespace cup

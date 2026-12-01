@@ -69,14 +69,20 @@ void runFileDialogTests()
     expect(dragSpot({}, { 0, 60 }, dialog, list, pill).spot.pull == 0, "away from the other end: not at all");
     d = dragSpot({}, { 30, -halfway }, dialog, list, pill);
     expect(d.moved && d.spot == DialogSpot{ .shift = 30, .top = true }, "carried half the way up: it's at the top, where it is sideways");
+    // ...and glides there: pulled back by `travel`, it's exactly where it was, leaning.
+    float before = placeByDialog(dialog, list, work, canvas, pill, false, { .pull = lean }).origin.y + (canvas.y - pill.y); // its top, standing
+    expect(placeByDialog(dialog, list, work, canvas, pill, false, { .top = true, .pull = d.travel }).origin.y == before,
+           "its travel is the way from where it leaned to its new place");
     d = dragSpot({ .top = true }, { 0, halfway - 1 }, dialog, list, pill);
     expect(!d.moved && d.spot.top && d.spot.pull > lean * 0.9f, "from the top, down: a pixel short it still only leans");
     expect(dragSpot({ .top = true }, { 0, halfway }, dialog, list, pill).moved, "...and at half the way it's back at the bottom");
 
     // Let go while leaning: back upright over pickerSettle, most of the way early.
-    const Ms settle = tokens().pickerSettle;
-    expect(settlingPull(40, Ms{ 0 }) == 40 && settlingPull(40, settle) == 0 && settlingPull(40, settle * 3) == 0, "from all of the lean to none, and none after");
-    expect(settlingPull(40, settle / 2) == 5 && settlingPull(40, settle / 4) < 20, "eased out: half the time, an eighth of the lean left");
+    const Ms settle{ 320 };
+    expect(easedOut(40, Ms{ 0 }, settle) == 40 && easedOut(40, settle, settle) == 0 && easedOut(40, settle * 3, settle) == 0,
+           "from all of the way to none, and none after");
+    expect(easedOut(40, settle / 2, settle) == 5 && easedOut(40, settle / 4, settle) < 20, "eased out: half the time, an eighth of the way left");
+    expect(easedOut(40, Ms{ 100 }, Ms{ 0 }) == 0, "over no time: there at once");
 
     // The file list not found: by the room around the dialog.
     expect(placeByDialog(dialog, none, work, canvas, pill, false) == DialogPlace{ { 650, 800 }, false }, "from the dialog's bottom edge, centred on it");

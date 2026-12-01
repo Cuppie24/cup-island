@@ -38,10 +38,13 @@ island, and the line looked stuck on.
 
 **Consequences.**
 
-- Changing ends is a jump, not a glide: the island's layer is moved as one
-  piece, as when it follows the dialog.
+- Changing ends is a glide over `pickerMove`: the island is at its new end
+  at once (standing becomes hanging in one step, unseen: the pill is the
+  same round shape either way), pulled back by the whole way it came
+  (`SpotDrag::travel`), and that pull is eased out (`easedOut`), its windows
+  moved a step at a time. The first build jumped, which read as too fast.
 - Let go while leaning, it eases back upright over `pickerSettle`
-  (`settlingPull`), its windows moved a step at a time: the first build
+  (`easedOut`), its windows moved a step at a time: the first build
   jumped, and with the lean made stronger at the user's asking
   (`pickerPullMax` 14 to 40), the jump showed.
 - Rules tested in `tests/file_dialog_tests.cpp`. The pointer handling needs

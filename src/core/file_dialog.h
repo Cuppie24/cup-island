@@ -87,12 +87,16 @@ DialogPlace placeByDialog(Rect dialog, std::optional<Rect> list, Rect workArea, 
 struct SpotDrag {
     DialogSpot spot;
     bool moved = false; // to the list's other end
+    // ...and then how far that is from where it was, leaning: what it has
+    // still to travel, eased out by the caller (easedOut) so it glides there.
+    float travel = 0;
 };
 SpotDrag dragSpot(DialogSpot from, Vec2 drag, Rect dialog, Rect list, Vec2 pill);
 
-// Let go while leaning by `pull`: how much of the lean is left `since` the
-// release. It eases back upright over pickerSettle, quick at first, then
-// slowing in; 0 from then on.
-float settlingPull(float pull, Ms since);
+// What's left of `distance`, `since` it started easing out over `over`:
+// quick at first, then slowing in; 0 from then on. A lean let go eases
+// upright this way over pickerSettle, and a pill sent to the list's other
+// end glides there over pickerMove, as a pull that shrinks to nothing.
+float easedOut(float distance, Ms since, Ms over);
 
 } // namespace cup

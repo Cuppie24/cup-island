@@ -675,6 +675,7 @@ struct Tokens {
     float pickerCardRoom = 460;
     float pickerPullMax = 40;  // dragged toward the list's other end, the pill leans this far at most before it goes (decision 186)
     Ms pickerSettle{ 320 };    // ...and let go, it eases back upright over this
+    Ms pickerMove{ 450 };      // sent to the list's other end, it glides there over this
     float pickerFloatGap = 24; // floating inside a screen-tall dialog: this far above the file list's bottom, clear of its scrollbar
     Ms pickerFade{ 150 };
     Ms pickerRecheck{ 150 };
