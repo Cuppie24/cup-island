@@ -43,20 +43,53 @@ bool isAddressField(const std::vector<std::string>& chain)
     return !chain.empty() && chain.back() == "Edit" && has(chain, "Address Band Root");
 }
 
-DialogPlace placeByDialog(Rect dialog, std::optional<float> listBottom, Rect workArea, Vec2 canvas, float pillHeight, bool cardOpen)
+namespace {
+
+// How far from the dialog's middle the pill may be: inside the dialog, a gap from its edge.
+float reach(Rect dialog, Vec2 pill)
+{
+    return std::max(dialog.width / 2 - pill.x / 2 - tokens().pickerFloatGap, 0.0f);
+}
+
+} // namespace
+
+DialogPlace placeByDialog(Rect dialog, std::optional<Rect> list, Rect workArea, Vec2 canvas, Vec2 pill, bool cardOpen, DialogSpot spot)
 {
     float bottom = dialog.y + dialog.height, floor = workArea.y + workArea.height;
-    float left = dialog.x + dialog.width / 2 - canvas.x / 2;
+    float shift = list ? std::clamp(spot.shift, -reach(dialog, pill), reach(dialog, pill)) : 0;
+    float left = dialog.x + dialog.width / 2 + shift - canvas.x / 2;
     float room = workArea.x + workArea.width - canvas.x; // the rightmost it may start
-    left = room < workArea.x ? workArea.x : std::clamp(left, workArea.x, room);
-    if (listBottom) return { { snapEdge(left), snapEdge(*listBottom - tokens().pickerFloatGap - canvas.y) }, true, true };
-    // The list not found. Which side, by the resting pill alone: a card opens where its pill is.
-    bool fitsUnder = bottom + pillHeight <= floor;
-    bool fitsAbove = dialog.y - pillHeight >= workArea.y;
-    if (!fitsUnder && fitsAbove) return { { snapEdge(left), snapEdge(dialog.y - canvas.y) }, true };
-    if (!fitsUnder) return { { snapEdge(left), snapEdge(std::max(dialog.y, workArea.y)) }, false };
+    left = snapEdge(room < workArea.x ? workArea.x : std::clamp(left, workArea.x, room));
+    if (list) {
+        // Its two places: hanging from `high`, standing on `low`. The layer
+        // takes in both, and a card's height from each.
+        float high = snapEdge(list->y + tokens().pickerFloatGap), low = snapEdge(list->y + list->height - tokens().pickerFloatGap);
+        float top = std::min(high, low - canvas.y), end = std::max(low, high + canvas.y);
+        if (spot.top) return { { left, top }, end - top, high - top + spot.pull, false, true };
+        return { { left, top }, end - top, low - top - spot.pull, true, true };
+    }
+    // The list not found, a layer the canvas's size. Which side, by the resting pill alone: a card opens where its pill is.
+    bool fitsUnder = bottom + pill.y <= floor;
+    bool fitsAbove = dialog.y - pill.y >= workArea.y;
+    if (!fitsUnder && fitsAbove) return { { left, snapEdge(dialog.y - canvas.y) }, canvas.y, canvas.y, true };
+    if (!fitsUnder) return { { left, snapEdge(std::max(dialog.y, workArea.y)) }, canvas.y, 0, false };
     float top = cardOpen ? std::max(std::min(bottom, floor - tokens().pickerCardRoom), workArea.y) : bottom;
-    return { { snapEdge(left), snapEdge(top) }, false };
+    return { { left, snapEdge(top) }, canvas.y, 0, false };
+}
+
+SpotDrag dragSpot(DialogSpot was, float shift, float cursorY, Rect dialog, Rect list, Vec2 pill)
+{
+    DialogSpot spot = was;
+    spot.shift = std::clamp(shift, -reach(dialog, pill), reach(dialog, pill));
+    // The pill's middle at each end, and the middle of the way between them.
+    float high = list.y + tokens().pickerFloatGap + pill.y / 2, low = list.y + list.height - tokens().pickerFloatGap - pill.y / 2;
+    if (low - high < 2) return { spot, false }; // a list no taller than the pill: one place only
+    float middle = (high + low) / 2, slack = std::min(tokens().dragStartDistance, (low - high) / 4);
+    spot.top = cursorY < (was.top ? middle + slack : middle - slack);
+    float own = spot.top ? high : low; // its own end
+    float toward = spot.top ? cursorY - own : own - cursorY;
+    spot.pull = tokens().pickerPullMax * std::clamp(toward / (middle - high), 0.0f, 1.0f);
+    return { spot, spot.top != was.top };
 }
 
 } // namespace cup

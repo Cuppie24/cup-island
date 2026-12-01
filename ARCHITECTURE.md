@@ -49,7 +49,7 @@ src/core/       pure logic: island.h (state machine), alert_queue.h, content.h (
                 menu.h (a row's context menu: when it opens, its keys, where it goes, decision 086)
                 groups.h (grouped rows: a quiet label, one background, a name over its description, decision 090)
                 keycaps.h (Keys drawn as key caps, decision 092), segments.h (a few options picked in place, decision 093)
-                file_dialog.h (a file dialog in front: which window is one, where the island of its own hangs from it, decision 181)
+                file_dialog.h (a file dialog in front: which window is one, where the island of its own is in it, decision 181; dragged about it, decision 186)
                 stat_items.h (measurement tiles: a reading with its level, devices' batteries) + stat_parts.h (where their parts go, decision 174)
 src/platform/   Win32 + C++/WinRT + Composition: render (monitor-wide)/interaction layers, pill_renderer (two blobs:
                 pill + Split bubble, and the liquid_bridge between them;

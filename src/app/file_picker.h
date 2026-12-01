@@ -5,9 +5,12 @@
 // placeByDialog), moved with the dialog, hidden when it goes. The rules are
 // core's; this makes the calls.
 
+#include "core/file_dialog.h"
 #include "core/island.h"
+#include "core/motion.h"
 
 #include <functional>
+#include <optional>
 
 namespace cup::app {
 
@@ -19,12 +22,12 @@ struct FilePickerHooks {
     std::function<const IslandState&()> state;
     std::function<void(const Event&, const char* reason)> dispatch;
     std::function<Rect(Rect dialog)> workAreaOf;  // the dialog's monitor less its taskbar, screen pixels
-    std::function<void(Vec2 origin)> moveTo;      // its layers' top left corner there (screen pixels), at once
+    std::function<void(Vec2 origin, float height)> moveTo; // its layers there (screen pixels), this tall, at once
     // ...and, once they're where they'll stay, what's drawn from a picture of
     // the screen behind them (liquid glass) starts over from there.
     std::function<void()> layersMoved;
-    // It changed sides (filePickerStands): laid out again and put there in one step, with no morph across.
-    std::function<void()> restand;
+    // Its place in its layer changed (filePickerPlace): laid out again, and it moves there along `motion`.
+    std::function<void(Motion motion)> relayout;
     std::function<void(bool visible)> setVisible; // its windows shown (without taking the keys) or hidden
     std::function<void(bool in)> fade;            // ...fading in from nothing, or out, over pickerFade
     std::function<void()> focus;                  // it takes the keys: its card's field is typed in
@@ -32,6 +35,10 @@ struct FilePickerHooks {
     // The dialog in front can be given a file, or (an elevated app's) it
     // can't: its Search's pill says which (SearchProvider::setAvailable).
     std::function<void(bool available)> setAvailable;
+    // How far sideways the user left it, px from a dialog's middle (decision
+    // 186): kept between runs. Unset: only while the app runs.
+    std::function<float()> loadShift;
+    std::function<void(float shift)> saveShift;
 };
 
 // Starts watching for file dialogs. After the dialog's island is built.
@@ -44,15 +51,22 @@ void settleFilePicker();
 // Its layer changed size (new tokens, called on the dialog's island): put by the dialog again.
 void refitFilePicker();
 
+// A press on the dialog's island, the pointer moving with it held, and its
+// release, each with the cursor's place on the screen (decision 186): the
+// resting pill can be dragged, sideways freely and to the list's other end.
+// Called on the dialog's island. Move and release answer whether it's a drag:
+// then the island's own handlers don't see it, and the release is no click.
+void filePickerPress(Vec2 cursor);
+bool filePickerMove(Vec2 cursor);
+bool filePickerRelease();
+
 // The dialog in front can be given a file. False for an elevated app's: its
 // island is only a note saying so, and takes no clicks or keys.
 bool filePickerAvailable();
 
-// The dialog's island stands on the dialog's top edge (no room under it):
-// its scenes are laid out standing (layout.h: standingOn).
-bool filePickerStands();
-// ...or floats inside a dialog as tall as the screen (Scene::floating), standing too.
-bool filePickerFloats();
+// Where the dialog's island is in its layer (core/file_dialog.h): its scenes
+// are laid out hanging from, or standing on, DialogPlace::line. None: no dialog.
+std::optional<DialogPlace> filePickerPlace();
 
 // Search's shortcut was pressed. With a file dialog in front it opens the
 // dialog's island's card, and pressed again closes it; true then. False: no

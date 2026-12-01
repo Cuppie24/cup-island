@@ -341,6 +341,12 @@ float pillCornerRadius(Vec2 size)
     return std::min(std::min(size.x, size.y) / 2, tokens().maxCornerRadius);
 }
 
+Scene hangingFrom(Scene scene, float top)
+{
+    scene.offset.y = top;
+    return scene;
+}
+
 Scene standingOn(Scene scene, float floor)
 {
     scene.standing = true;
