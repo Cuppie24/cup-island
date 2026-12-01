@@ -93,7 +93,7 @@ Two builds came first, and both were turned down on a real PC:
 - An alert there is its own: "Path copied" shows on the dialog's island.
 - By a dialog of an app running as administrator the island is only a
   note, from an island that isn't elevated: a warning glyph and "Not
-  available in admin apps", taking no clicks or keys. Windows lets nothing
+  for admin apps" (any longer and the pill cut it off), taking no clicks or keys. Windows lets nothing
   through to such a dialog (UIPI): no text, no simulated keys, and Double
   Ctrl isn't heard while it has the keys (a low-level keyboard hook gets
   none of an elevated window's). Copying the path and saying "paste it
