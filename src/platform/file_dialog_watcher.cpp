@@ -11,6 +11,7 @@
 
 #include <initializer_list>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -267,6 +268,40 @@ void CALLBACK onArrived(HWND, UINT, UINT_PTR id, DWORD)
     if (HWND dialog = targetStill(id)) fillName(dialog, g_name);
 }
 
+// How far a process is trusted (its integrity level: 0x2000 for an ordinary
+// app, 0x3000 for one run as administrator); none if Windows won't say, which
+// it won't to a process trusted less.
+std::optional<DWORD> integrityOf(HANDLE process)
+{
+    HANDLE token{};
+    if (!OpenProcessToken(process, TOKEN_QUERY, &token)) return std::nullopt;
+    std::optional<DWORD> level;
+    BYTE buffer[sizeof(TOKEN_MANDATORY_LABEL) + SECURITY_MAX_SID_SIZE]{};
+    DWORD size = 0;
+    if (GetTokenInformation(token, TokenIntegrityLevel, buffer, sizeof buffer, &size)) {
+        PSID sid = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(buffer)->Label.Sid;
+        level = *GetSidSubAuthority(sid, static_cast<DWORD>(*GetSidSubAuthorityCount(sid) - 1));
+    }
+    CloseHandle(token);
+    return level;
+}
+
+// Will the window take messages and keys from this process? Not if its
+// process is trusted more (UIPI). Asked of Windows, not tried: a message to
+// such a window is dropped without a word, and reads as sent.
+bool reachable(HWND window)
+{
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    std::optional<DWORD> ours = integrityOf(GetCurrentProcess()), theirs;
+    if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        theirs = integrityOf(process);
+        CloseHandle(process);
+    }
+    if (!ours) return true;  // can't tell: as before, try
+    return theirs && *theirs <= *ours; // not telling is itself the sign of one trusted more
+}
+
 // A control of the dialog's by class, the first visible one.
 HWND childOfClass(HWND dialog, const char* className)
 {
@@ -369,9 +404,8 @@ bool giveToFileDialog(const std::string& folder, const std::string& name)
     }
     // Can it be reached at all? An elevated app's dialog takes no message
     // from an island that isn't (UIPI), and no keys either.
-    DWORD_PTR length = 0;
-    if (!SendMessageTimeoutW(field, WM_GETTEXTLENGTH, 0, 0, SMTO_ABORTIFHUNG, sendWait(), &length)) {
-        logLine("file dialog: can't be reached (error %lu); an elevated app's can't", GetLastError());
+    if (!reachable(g_dialog)) {
+        logLine("file dialog: an elevated app's, which takes nothing from here: %ls", describeWindow(g_dialog).c_str());
         SetForegroundWindow(g_dialog); // in front all the same: the path is pasted there by hand
         return false;
     }

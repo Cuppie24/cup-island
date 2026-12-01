@@ -93,6 +93,9 @@ Two builds came first, and both were turned down on a real PC:
 - An alert there is its own: "Path copied" shows on the dialog's island.
 - A dialog of an app running as administrator doesn't take the path from an
   island that isn't: Windows blocks the message, simulated keys too (UIPI).
+  Whether a dialog is one is asked of Windows (its process's integrity
+  level against ours): a message to such a window is dropped without a word
+  and reads as sent, so trying told nothing, and the user got no note.
   The clipboard is shared, so the path is copied instead, the dialog comes
   in front and its island says "Path copied / Paste it into the File name
   box". Focus is wherever the user left it in the dialog. Double Ctrl isn't
