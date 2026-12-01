@@ -29,6 +29,7 @@
 #include "app/surface.h"
 #include "core/card_overlays.h"
 #include "core/dialog.h"
+#include "core/display_settle.h"
 #include "core/hit_test.h"
 #include "core/island.h"
 #include "core/island_tint.h"
@@ -79,6 +80,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -132,6 +134,7 @@ std::filesystem::path g_tokensFile;
 RenderLayer g_render;
 std::string g_displayId; // the monitor the island is on (decision 023); "" = the main display
 Rect g_displayBounds;    // ...in screen pixels: a lifted island carried past them changes monitor (decision 178)
+DisplaySettle g_displays; // display changes noted, acted on once they settle (decision 187)
 std::filesystem::path g_spotsFile;     // where the island rests on each monitor (decision 026)
 std::map<std::string, Spot> g_spots;   // ...as last saved, by display id
 std::unique_ptr<ProviderRegistry> g_providers;
@@ -352,6 +355,12 @@ void armDeadline(Ms t)
     setTimer(TimerId::Deadline, deadline ? std::optional<Ms>(std::max(*deadline - t, Ms{ 0 })) : std::nullopt);
 }
 
+// The timer for display changes (decision 187): when they'll have settled, or none while nothing waits.
+void armDisplays()
+{
+    setTimer(TimerId::Displays, g_displays.due ? std::optional<Ms>(std::max(*g_displays.due - now(), Ms{ 0 })) : std::nullopt);
+}
+
 void saveSpot();
 
 void onLifted();
@@ -451,6 +460,11 @@ void dispatch(const Event& event, const char* reason)
         g_providers->route(*change);
     }
 
+    // Hidden or shown again: display changes noted under a fullscreen app wait until it's gone (decision 187).
+    if (island && g_state.hidden != wasHidden) {
+        g_displays = hiddenChanged(g_displays, t, g_state.hidden, tokens());
+        armDisplays();
+    }
     // Hidden (a fullscreen app, decision 032): the shortcuts let go of their keys, so that app gets them.
     // Last: Settings republishes, which dispatches again.
     if (island && g_state.hidden != wasHidden && g_settings) g_settings->setHotkeysActive(!g_state.hidden);
@@ -1111,6 +1125,48 @@ void onDpiChanged(float scale)
     if (app::rescaleTokens(g_tokensFile, scale)) tokensChanged(oldCanvas, "display scale");
 }
 
+// Where Windows really has the island's two windows. After a wake the log then says
+// if one was moved, hidden or pushed down behind the app's back (decision 187).
+void logWindows(const char* when)
+{
+    auto where = [](HWND window) {
+        RECT r{};
+        GetWindowRect(window, &r);
+        char text[96];
+        std::snprintf(text, sizeof text, "%ldx%ld at (%ld, %ld)%s%s", r.right - r.left, r.bottom - r.top, r.left, r.top,
+                      IsWindowVisible(window) ? "" : ", not visible",
+                      (GetWindowLongW(window, GWL_EXSTYLE) & WS_EX_TOPMOST) ? "" : ", not topmost");
+        return std::string(text);
+    };
+    logLine("%s: the layer is %s; the island's window %s", when, where(g_render.hwnd).c_str(), where(g_inputHwnd).c_str());
+}
+
+// The displays have been quiet for displaySettle (decision 187): the island is
+// put back on its monitor, once for the whole burst of changes. After the
+// screen was off, everything is drawn again as well: what's shown was last
+// drawn for a screen that wasn't there.
+void displaysSettled()
+{
+    At island(Seat::Island);
+    Settled what = takeSettled(g_displays, now());
+    if (!what.place) {
+        armDisplays(); // fired early, or the island hid meanwhile
+        return;
+    }
+    // Re-lists the monitors and puts the island back where it was picked.
+    if (g_settings) g_settings->refreshDisplays();
+    if (!what.redraw) return;
+    raiseIsland(); // nothing came to the front to raise it while the screen was off
+    renderer().refreshAnimations(/* everything */ true);
+    dispatch(Tick{}, "screen back");
+    if (g_dialogIsland) { // the file dialog's island too (decision 181)
+        At dialog(Seat::Dialog);
+        renderer().refreshAnimations(/* everything */ true);
+        dispatch(Tick{}, "screen back");
+    }
+    logWindows("screen back, drawn again");
+}
+
 void onTimer(TimerId id)
 {
     if (id == TimerId::Deadline) {
@@ -1128,12 +1184,14 @@ void onTimer(TimerId id)
         if (!app::loadTokens(g_tokensFile, /* startup */ false)) return;
         tokensChanged(oldCanvas, "tokens.json");
         g_settings->refresh(); // the themes may have changed
+    } else if (id == TimerId::Displays) {
+        displaysSettled();
     }
 }
 
 // Put the island on this monitor ("" = the main display, also the fallback
 // for one that isn't connected), at that monitor's scaling (decisions 017, 023).
-// Also re-run on any display change: the same monitor may have moved or resized.
+// Also re-run once display changes settle (decision 187): the same monitor may have moved or resized.
 // `carriedAt`: lifted, it was carried there by the pointer (screen pixels,
 // decision 178): it stays lifted and lands where it's let go, so its saved
 // spot on that monitor isn't restored.
@@ -1146,7 +1204,8 @@ void placeIsland(const std::string& displayId, std::optional<Vec2> carriedAt)
     if (!carriedAt) dispatch(SpotRestored{ savedSpot(displayId) }, "display"); // each monitor keeps its own (decision 026)
     positionLayers(carriedAt);
     if (rescaled) tokensChanged(oldCanvas, "display");
-    logLine("island on %s (%.0f%%)%s", display.name.c_str(), display.scale * 100, carriedAt ? ", carried there" : "");
+    logLine("island on %s (%.0f%%), %.0fx%.0f at (%.0f, %.0f)%s", display.name.c_str(), display.scale * 100, display.bounds.width,
+            display.bounds.height, display.bounds.x, display.bounds.y, carriedAt ? ", carried there" : "");
 }
 
 // A lifted island carried past its monitor's edge is on the monitor under the
@@ -1408,8 +1467,15 @@ int main()
         onTimer(id);
     };
     callbacks.onDisplaysChanged = [] {
-        // Re-lists the monitors and puts the island back where it was picked.
-        if (g_settings) g_settings->refreshDisplays();
+        // Only noted: Windows reports changes in bursts, and the island is put back once they settle (decision 187).
+        At island(Seat::Island);
+        g_displays = displaysChanged(g_displays, now(), g_state.hidden, tokens());
+        armDisplays();
+    };
+    callbacks.onScreenBack = [] {
+        At island(Seat::Island);
+        g_displays = screenBack(g_displays, now(), g_state.hidden, tokens());
+        armDisplays();
     };
     callbacks.onAnimationSettingChanged = [] {
         Vec2 oldCanvas = tokens().canvas;

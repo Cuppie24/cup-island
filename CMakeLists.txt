@@ -29,6 +29,7 @@ add_library(cup_core STATIC
     src/core/content.cpp
     src/core/cover_palette.cpp
     src/core/dialog.cpp
+    src/core/display_settle.cpp
     src/core/double_tap.cpp
     src/core/toast.cpp
     src/core/easing.cpp
@@ -140,6 +141,7 @@ if(CUP_BUILD_TESTS)
         tests/command_tests.cpp
         tests/content_tests.cpp
         tests/cover_tests.cpp
+        tests/display_settle_tests.cpp
         tests/double_tap_tests.cpp
         tests/file_dialog_tests.cpp
         tests/fullscreen_tests.cpp

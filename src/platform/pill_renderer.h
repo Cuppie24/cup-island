@@ -38,7 +38,8 @@ public:
     // Rebuilds the implicit animations from the current tokens() (after a
     // reload, a theme, a cover's colours). Colours fade; if only colours
     // changed, content is recoloured in place instead of rebuilt.
-    void refreshAnimations();
+    // `everything`: rebuilt whatever changed (the screen came back, decision 187).
+    void refreshAnimations(bool everything = false);
 
     // A Text's width with the real font, for layout() (core's MeasureText).
     // Cached per string and style; a tokens reload clears it (font sizes).

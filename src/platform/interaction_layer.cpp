@@ -317,15 +317,20 @@ try {
         if (lParam && std::wcscmp(reinterpret_cast<const wchar_t*>(lParam), L"ImmersiveColorSet") == 0) call(layer.callbacks.onColourSettingChanged);
         break;
 
-    case WM_POWERBROADCAST: // only logged: a user's log then shows what happened around a sleep (decisions 060, 144)
+    case WM_POWERBROADCAST: // logged: a user's log then shows what happened around a sleep (decisions 060, 144)
+        // ...and the app hears when the screen is back: the island is put back and drawn again (decision 187).
         if (wParam == PBT_APMSUSPEND) logLine("going to sleep");
-        else if (wParam == PBT_APMRESUMEAUTOMATIC) logLine("woke from sleep");
-        else if (wParam == PBT_POWERSETTINGCHANGE && lParam) {
+        else if (wParam == PBT_APMRESUMEAUTOMATIC) {
+            logLine("woke from sleep");
+            call(layer.callbacks.onScreenBack);
+        } else if (wParam == PBT_POWERSETTINGCHANGE && lParam) {
             const auto* setting = reinterpret_cast<const POWERBROADCAST_SETTING*>(lParam);
             if (setting->PowerSetting == kConsoleDisplayState && setting->DataLength >= sizeof(DWORD)) {
                 DWORD state = *reinterpret_cast<const DWORD*>(setting->Data); // 0 off, 1 on, 2 dimmed
                 if (state != g_screenState) logLine("screen %s", state == 0 ? "off" : state == 1 ? "on" : "dimmed");
+                bool back = g_screenState == 0 && state != 0; // from off; dimmed and back was never off
                 g_screenState = state;
+                if (back) call(layer.callbacks.onScreenBack);
             }
         }
         return TRUE;

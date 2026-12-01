@@ -334,6 +334,7 @@ const Field kFields[] = {
     { "mediaArtRecheckMs", &Tokens::mediaArtRecheck },
     { "mediaReadStuckMs", &Tokens::mediaReadStuck },
     { "fullscreenRecheckMs", &Tokens::fullscreenRecheck },
+    { "displaySettleMs", &Tokens::displaySettle },
     { "mediaReadRetries", &Tokens::mediaReadRetries },
     { "mediaArtRechecks", &Tokens::mediaArtRechecks },
     { "coverTintLingerMs", &Tokens::coverTintLinger, true },
