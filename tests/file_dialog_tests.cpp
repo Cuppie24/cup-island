@@ -64,19 +64,25 @@ void runFileDialogTests()
     expect(placeByDialog(dialog, list, work, canvas, pill, false, { .shift = 1000 }).origin.x == 650 + (450 - 130 - gap), "...kept inside the dialog");
     expect(placeByDialog(dialog, list, work, canvas, pill, false, { .shift = -1000 }).origin.x == 650 - (450 - 130 - gap), "...on either side");
 
-    // A drag of it.
-    const float halfway = (400 - 2 * gap - 28) / 2, lean = tokens().pickerPullMax;
-    SpotDrag d = dragSpot({}, { 80, 0 }, dialog, list, pill);
+    // A drag of it. The pill's middle is at 310 + gap at the top and 690 - gap at the bottom; half way is 500.
+    const float lean = tokens().pickerPullMax, slack = tokens().dragStartDistance;
+    const float lowY = 700 - gap - 14, highY = 300 + gap + 14, middle = 500;
+    SpotDrag d = dragSpot({}, 80, lowY, dialog, list, pill);
     expect(d.spot == DialogSpot{ .shift = 80 } && !d.moved, "sideways it follows the pointer");
-    expect(dragSpot({ .shift = 80 }, { 5000, 0 }, dialog, list, pill).spot.shift == 450 - 130 - gap, "...as far as the dialog's edge");
-    d = dragSpot({}, { 0, -halfway / 2 }, dialog, list, pill);
+    expect(dragSpot({}, 5000, lowY, dialog, list, pill).spot.shift == 450 - 130 - gap, "...as far as the dialog's edge");
+    d = dragSpot({}, 0, (lowY + middle) / 2, dialog, list, pill);
     expect(!d.moved && !d.spot.top && d.spot.pull == lean / 2, "upward it only leans, the further the more");
-    expect(dragSpot({}, { 0, 60 }, dialog, list, pill).spot.pull == 0, "away from the other end: not at all");
-    d = dragSpot({}, { 30, -halfway }, dialog, list, pill);
-    expect(d.moved && d.spot == DialogSpot{ .shift = 30, .top = true }, "carried half the way up: it's at the top, where it is sideways");
-    d = dragSpot({ .top = true }, { 0, halfway - 1 }, dialog, list, pill);
-    expect(!d.moved && d.spot.top && d.spot.pull > lean * 0.9f, "from the top, down: a pixel short it still only leans");
-    expect(dragSpot({ .top = true }, { 0, halfway }, dialog, list, pill).moved, "...and at half the way it's back at the bottom");
+    expect(dragSpot({}, 0, lowY + 60, dialog, list, pill).spot.pull == 0, "away from the other end: not at all");
+    d = dragSpot({}, 30, middle - slack - 1, dialog, list, pill);
+    expect(d.moved && d.spot.top && d.spot.shift == 30, "the pointer over the middle of the way: it's at the top, where it is sideways");
+    expect(d.spot.pull > lean * 0.9f, "...leaning back toward the bottom: the pointer is still near the middle");
+    // Back over the middle, it comes back: no further than it went (the first build measured the way back from where it crossed).
+    d = dragSpot({ .top = true }, 0, middle + slack + 1, dialog, list, pill);
+    expect(d.moved && !d.spot.top, "the pointer back under the middle: it's at the bottom again");
+    expect(!dragSpot({ .top = true }, 0, middle + slack - 1, dialog, list, pill).moved && !dragSpot({}, 0, middle - slack + 1, dialog, list, pill).moved,
+           "on the line itself nothing changes: it doesn't go to and fro");
+    expect(dragSpot({ .top = true }, 0, highY, dialog, list, pill).spot == DialogSpot{ .top = true }, "the pointer at the top: upright there");
+    expect(!dragSpot({}, 0, 0, dialog, { 700, 300, 680, 2 * gap + 28 }, pill).moved, "a list no taller than the pill: nowhere to go");
 
     // The file list not found: by the room around the dialog, in a layer the canvas's size.
     const Rect tall{ 500, 10, 900, 1022 };

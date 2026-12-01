@@ -6,6 +6,8 @@
 #include "platform/file_dialog_watcher.h"
 #include "platform/watchdog.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -18,9 +20,10 @@ std::optional<platform::FileDialogSeen> g_dialog; // the one in front
 std::optional<DialogPlace> g_place;               // where the island's layers are
 bool g_cardOpen = false;                          // as of the last settle
 DialogSpot g_spot;        // where the user dragged it (decision 186): for this dialog only, the next starts at the bottom
-std::optional<Vec2> g_press; // the pill is held: the cursor then, or where the island last changed ends
+std::optional<Vec2> g_press; // the pill is held: where the cursor was then
 DialogSpot g_pressSpot;   // ...and where the island was
 bool g_dragging = false;  // that press has moved far enough to be a drag
+std::chrono::steady_clock::time_point g_glideEnds; // sent to the list's other end, it's on its way until then
 UINT_PTR g_hideTimer = 0;                         // faded out, its windows hide when this fires
 UINT_PTR g_movedTimer = 0;                        // moved with the dialog: layersMoved when it has come to rest
 
@@ -140,14 +143,15 @@ bool filePickerMove(Vec2 cursor)
     Vec2 drag{ cursor.x - g_press->x, cursor.y - g_press->y };
     if (!g_dragging && std::hypot(drag.x, drag.y) < tokens().dragStartDistance) return false; // still a click
     g_dragging = true;
-    SpotDrag dragged = dragSpot(g_pressSpot, drag, g_dialog->bounds, *g_dialog->list, modeSize(Mode::Compact));
+    SpotDrag dragged = dragSpot(g_spot, g_pressSpot.shift + drag.x, cursor.y, g_dialog->bounds, *g_dialog->list, modeSize(Mode::Compact));
     g_spot = dragged.spot;
-    if (dragged.moved) { // at the list's other end: the way back is measured from here
-        g_press = cursor;
-        g_pressSpot = g_spot;
-    }
-    // It glides to the other end; leaning, it trails the pointer a little.
-    place(dragged.moved ? tokens().pickerMove : tokens().pickerLean);
+    // It glides to the other end; leaning, it trails the pointer a little. A
+    // lean while it's still gliding takes what's left of the glide: a new
+    // move replaces the old one, and the shorter time would rush it there.
+    auto now = std::chrono::steady_clock::now();
+    if (dragged.moved) g_glideEnds = now + tokens().pickerMove;
+    Ms left = std::chrono::duration_cast<Ms>(g_glideEnds - now);
+    place(std::max(left, tokens().pickerLean));
     return true;
 }
 
@@ -156,7 +160,8 @@ bool filePickerRelease()
     g_press.reset();
     if (!std::exchange(g_dragging, false)) return false;
     g_spot.pull = 0; // let go: back upright where it is
-    if (g_dialog) place(tokens().pickerSettle);
+    Ms left = std::chrono::duration_cast<Ms>(g_glideEnds - std::chrono::steady_clock::now()); // let go mid-glide: not rushed there
+    if (g_dialog) place(std::max(left, tokens().pickerSettle));
     return true;
 }
 

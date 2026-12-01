@@ -20,8 +20,11 @@ island, and the line looked stuck on.
   `dragStartDistance` it's a drag and the release is no click. Sideways it
   follows the pointer. Up or down it only leans toward the list's other
   end, up to `pickerPullMax`, the further the more: a hint, not a move.
-  Carried half the way there, it's there at once, and the way back is
-  measured from that point. Rubber-banding with a snap, in the words of
+  Which end it's at is which side of the middle of the way the pointer is
+  on: over it, the island goes there; back over it, it comes back
+  (`dragStartDistance` either side of the line changes nothing). First the
+  way back was measured from where the pointer had crossed, so a pointer
+  just past the middle had as far again to go to undo it. Rubber-banding with a snap, in the words of
   other systems; "sticky dragging" names it as well.
 - *Why not follow the mouse up and down.* Between the two ends the pill
   would sit in the middle of the list, covering rows whichever way: only

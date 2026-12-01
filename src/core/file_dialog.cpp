@@ -77,20 +77,19 @@ DialogPlace placeByDialog(Rect dialog, std::optional<Rect> list, Rect workArea, 
     return { { left, snapEdge(top) }, canvas.y, 0, false };
 }
 
-SpotDrag dragSpot(DialogSpot from, Vec2 drag, Rect dialog, Rect list, Vec2 pill)
+SpotDrag dragSpot(DialogSpot was, float shift, float cursorY, Rect dialog, Rect list, Vec2 pill)
 {
-    DialogSpot spot = from;
-    spot.shift = std::clamp(from.shift + drag.x, -reach(dialog, pill), reach(dialog, pill));
-    // Toward the list's other end: up from its bottom, down from its top.
-    float toward = from.top ? drag.y : -drag.y;
-    float halfway = std::max(list.height - 2 * tokens().pickerFloatGap - pill.y, 2.0f) / 2;
-    if (toward >= halfway) {
-        spot.top = !from.top;
-        spot.pull = 0;
-        return { spot, true };
-    }
-    spot.pull = tokens().pickerPullMax * std::clamp(toward / halfway, 0.0f, 1.0f);
-    return { spot, false };
+    DialogSpot spot = was;
+    spot.shift = std::clamp(shift, -reach(dialog, pill), reach(dialog, pill));
+    // The pill's middle at each end, and the middle of the way between them.
+    float high = list.y + tokens().pickerFloatGap + pill.y / 2, low = list.y + list.height - tokens().pickerFloatGap - pill.y / 2;
+    if (low - high < 2) return { spot, false }; // a list no taller than the pill: one place only
+    float middle = (high + low) / 2, slack = std::min(tokens().dragStartDistance, (low - high) / 4);
+    spot.top = cursorY < (was.top ? middle + slack : middle - slack);
+    float own = spot.top ? high : low; // its own end
+    float toward = spot.top ? cursorY - own : own - cursorY;
+    spot.pull = tokens().pickerPullMax * std::clamp(toward / (middle - high), 0.0f, 1.0f);
+    return { spot, spot.top != was.top };
 }
 
 } // namespace cup

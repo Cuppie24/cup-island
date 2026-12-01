@@ -82,17 +82,22 @@ struct DialogSpot {
 // Always kept on the screen sideways.
 DialogPlace placeByDialog(Rect dialog, std::optional<Rect> list, Rect workArea, Vec2 canvas, Vec2 pill, bool cardOpen, DialogSpot spot = {});
 
-// A drag of the floating pill, `drag` from where it was pressed with the
-// island at `from` (decision 186).
+// The floating pill being dragged (decision 186): `was` is where the island
+// is now, `shift` where the drag has taken it sideways (its shift when
+// pressed, plus how far the pointer has gone), `cursorY` where the pointer is
+// on the screen.
 //   - Sideways it follows the pointer, as far as the dialog's edges.
-//   - Up or down it doesn't: it only leans, up to pickerPullMax, the further
-//     the more, to say there's somewhere to go. Carried half the way to the
-//     list's other end, it's there (`moved`): the caller measures the drag
-//     from that point on, so carried half the way back, it's back.
+//   - Up or down it doesn't: it only leans toward the list's other end, up
+//     to pickerPullMax, the nearer the pointer is to the middle of the way
+//     the more, to say there's somewhere to go.
+//   - Which end it's at is which side of that middle the pointer is on: over
+//     it, the island goes to the other end (`moved`); back over it, it comes
+//     back. (dragStartDistance either side of the middle changes nothing, so
+//     a pointer resting on the line doesn't send it to and fro.)
 struct SpotDrag {
     DialogSpot spot;
     bool moved = false; // to the list's other end
 };
-SpotDrag dragSpot(DialogSpot from, Vec2 drag, Rect dialog, Rect list, Vec2 pill);
+SpotDrag dragSpot(DialogSpot was, float shift, float cursorY, Rect dialog, Rect list, Vec2 pill);
 
 } // namespace cup
