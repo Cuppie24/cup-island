@@ -104,6 +104,10 @@ public:
     void onCardShown(const std::string& activityId) override;
     void onCardClosed(const std::string& activityId) override;
 
+    // A file dialog's (forDialog): the dialog in front can be given a file,
+    // or it can't (an elevated app's, decision 181) and the pill only says so.
+    void setAvailable(bool available);
+
     // One result as the card lists it, in its order (for tests).
     struct Result {
         Launchable::Kind kind = Launchable::Kind::App;
@@ -144,6 +148,7 @@ private:
     LaunchHistory opened_; // files, by recentKey
     std::string query_;
     bool picking_ = false;                   // hooks_.forDialog: a file dialog's (decision 181)
+    bool available_ = true;                  // ...and its dialog can be given a file
     std::vector<const Launchable*> shown_;   // apps, then Settings and Control Panel
     std::vector<indexer::ResultRow> files_;  // then files
     std::string filesNote_;                  // why there are no files ("isn't set up")

@@ -78,6 +78,8 @@ void onDialog(std::optional<platform::FileDialogSeen> seen)
             hide();
             return;
         }
+        g_hooks.setAvailable(g_dialog->reachable);
+        if (!g_dialog->reachable && isExpanded(g_hooks.state())) g_hooks.dispatch(EscapePressed{}, "file dialog out of reach");
         place(); // it came, or moved: the island moves with it, as one piece
         if (came) show();
     });
@@ -108,12 +110,15 @@ void refitFilePicker()
     place();
 }
 
+bool filePickerAvailable() { return g_dialog && g_dialog->reachable; }
+
 bool filePickerStands() { return g_place && g_place->above; }
 bool filePickerFloats() { return g_place && g_place->floating; }
 
 bool filePickerShortcut()
 {
     if (!g_dialog || !g_hooks.state) return false;
+    if (!g_dialog->reachable) return true; // its island only says it can't help: nothing to open, and not Search's own either
     g_hooks.onIsland([] {
         if (isExpanded(g_hooks.state())) {
             g_hooks.dispatch(EscapePressed{}, "shortcut"); // again: it closes, as Search's does

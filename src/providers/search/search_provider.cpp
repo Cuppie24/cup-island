@@ -99,6 +99,13 @@ void SearchProvider::onCardClosed(const std::string& activityId)
     searchNow();
 }
 
+void SearchProvider::setAvailable(bool available)
+{
+    if (available == available_) return;
+    available_ = available;
+    if (host_) publish();
+}
+
 void SearchProvider::onAction(const Action& action)
 {
     if (action.actionId == A::kTyped) {
@@ -361,11 +368,14 @@ void SearchProvider::publish()
         // A file dialog's island (decision 181): its one activity, so its pill
         // says what it's for and a click opens the card. Hung from the dialog,
         // the card has no top band to click.
-        c.label = "Fast search";
+        // An elevated app's dialog can't be given anything: the pill says so, and the app opens no card.
+        const char* says = available_ ? "Fast search" : "Not available in admin apps";
+        Glyph glyph = available_ ? Glyph::Search : Glyph::Warning;
+        c.label = says;
         c.noTopBand = true;
-        c.compactLeading = { row({ Icon{ Glyph::Search } }, Align::Center) };
-        c.compactCenter = { row({ Text{ .value = "Fast search", .style = TextStyle::Body } }, Align::Center) };
-        c.minimal = { row({ Icon{ Glyph::Search } }, Align::Center) };
+        c.compactLeading = { row({ Icon{ glyph } }, Align::Center) };
+        c.compactCenter = { row({ Text{ .value = says, .style = TextStyle::Body } }, Align::Center) };
+        c.minimal = { row({ Icon{ glyph } }, Align::Center) };
         host_->startActivity({ .id = kPanelId, .content = std::move(c) });
         return;
     }

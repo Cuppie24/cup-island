@@ -1197,11 +1197,15 @@ void applyTheme(const std::string& name)
 InteractionCallbacks pointerAndKeys(Seat seat)
 {
     InteractionCallbacks callbacks;
-    callbacks.onPressDown = [seat](Vec2 point) {
+    // The dialog's island by an elevated app's dialog is only a note (decision 181): it takes no clicks or keys.
+    auto note = [seat] { return seat == Seat::Dialog && !app::filePickerAvailable(); };
+    callbacks.onPressDown = [seat, note](Vec2 point) {
+        if (note()) return;
         At at(seat);
         onPressDown(g_island, point);
     };
-    callbacks.onPressRelease = [seat](Vec2 point, Release how) {
+    callbacks.onPressRelease = [seat, note](Vec2 point, Release how) {
+        if (note()) return;
         At at(seat);
         onPressRelease(g_island, point, how);
     };
@@ -1215,7 +1219,8 @@ InteractionCallbacks pointerAndKeys(Seat seat)
         At at(seat);
         onPointerMoved(g_island, point, inside);
     };
-    callbacks.onRightClick = [seat](Vec2 point) { // a row's menu (decision 086)
+    callbacks.onRightClick = [seat, note](Vec2 point) { // a row's menu (decision 086)
+        if (note()) return;
         At at(seat);
         app::menuRightClick(toLocal(g_island, point));
     };
@@ -1224,11 +1229,13 @@ InteractionCallbacks pointerAndKeys(Seat seat)
         g_island.pointer.at.reset();
         updateHover(g_island);
     };
-    callbacks.onKeyDown = [seat](WPARAM key) {
+    callbacks.onKeyDown = [seat, note](WPARAM key) {
+        if (note()) return;
         At at(seat);
         onKey(key);
     };
-    callbacks.onChar = [seat](wchar_t c) {
+    callbacks.onChar = [seat, note](wchar_t c) {
+        if (note()) return;
         At at(seat);
         onChar(c);
     };
@@ -1274,7 +1281,9 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
         },
         now);
     g_providers->setServiceCaller(std::move(services));
-    g_providers->add(std::make_unique<SearchProvider>(std::move(search)));
+    auto picker = std::make_unique<SearchProvider>(std::move(search));
+    SearchProvider* dialogSearch = picker.get(); // owned by this island's registry, for as long as the app runs
+    g_providers->add(std::move(picker));
     g_providers->grant(SearchProvider::kId, "index");
     g_dialogIsland = true; // before its provider's first dispatch: the timer is for both from here
     g_providers->start(SearchProvider::kId);
@@ -1313,6 +1322,7 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
         },
         .focus = [] { bringToFront(g_inputHwnd); },
         .hasKeys = [] { return GetForegroundWindow() == g_inputHwnd; },
+        .setAvailable = [dialogSearch](bool available) { dialogSearch->setAvailable(available); },
     });
 }
 

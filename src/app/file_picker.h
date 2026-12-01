@@ -29,6 +29,9 @@ struct FilePickerHooks {
     std::function<void(bool in)> fade;            // ...fading in from nothing, or out, over pickerFade
     std::function<void()> focus;                  // it takes the keys: its card's field is typed in
     std::function<bool()> hasKeys;                // it has them now
+    // The dialog in front can be given a file, or (an elevated app's) it
+    // can't: its Search's pill says which (SearchProvider::setAvailable).
+    std::function<void(bool available)> setAvailable;
 };
 
 // Starts watching for file dialogs. After the dialog's island is built.
@@ -40,6 +43,10 @@ void settleFilePicker();
 
 // Its layer changed size (new tokens, called on the dialog's island): put by the dialog again.
 void refitFilePicker();
+
+// The dialog in front can be given a file. False for an elevated app's: its
+// island is only a note saying so, and takes no clicks or keys.
+bool filePickerAvailable();
 
 // The dialog's island stands on the dialog's top edge (no room under it):
 // its scenes are laid out standing (layout.h: standingOn).

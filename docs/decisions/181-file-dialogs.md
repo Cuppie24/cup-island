@@ -91,13 +91,15 @@ Two builds came first, and both were turned down on a real PC:
 **Consequences.**
 
 - An alert there is its own: "Path copied" shows on the dialog's island.
-- A dialog of an app running as administrator gets no island at all, from
-  an island that isn't elevated. Windows lets nothing through to it (UIPI):
-  no text, no simulated keys, and Double Ctrl isn't heard while it has the
-  keys (a low-level keyboard hook gets none of an elevated window's). What
-  was left, copying the path and saying "paste it yourself", the user
-  turned down for no island there. It's told by the process's integrity
-  level against ours, asked of Windows: a message to such a window is
+- By a dialog of an app running as administrator the island is only a
+  note, from an island that isn't elevated: a warning glyph and "Not
+  available in admin apps", taking no clicks or keys. Windows lets nothing
+  through to such a dialog (UIPI): no text, no simulated keys, and Double
+  Ctrl isn't heard while it has the keys (a low-level keyboard hook gets
+  none of an elevated window's). Copying the path and saying "paste it
+  yourself" was built and turned down; so was showing nothing, which looked
+  like the island had broken. Which dialog is one is asked of Windows (its
+  process's integrity level against ours): a message to such a window is
   dropped without a word and reads as sent. Listary has the same limits.
   Getting past them means a signed `uiAccess` build; not done here. (The
   provider still copies the path and says so if a dialog gives it no "File

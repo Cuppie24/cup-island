@@ -1,8 +1,6 @@
 #pragma once
 // Notices when a file dialog (Windows' Open or Save) of another app is in
-// front, follows it as it moves, and gives it a path (decision 181). Not an
-// elevated app's, from an island that isn't elevated: Windows lets nothing
-// through to it (UIPI), so it's as if it weren't a file dialog. Windows
+// front, follows it as it moves, and gives it a path (decision 181). Windows
 // has no event for it: a WinEvent hook on foreground changes finds a dialog
 // with Explorer's file view in it (core/file_dialog.h decides which window
 // is one). Event-driven, no polling. Every API here is Windows Vista or
@@ -22,6 +20,9 @@ struct FileDialogSeen {
     // The bottom edge of its file list (Explorer's view, scrollbar included),
     // screen pixels: what a pill floating inside the dialog stays above. None if it wasn't found.
     std::optional<float> listBottom;
+    // It takes messages and keys from this process. Not an elevated app's,
+    // from an island that isn't elevated (UIPI): nothing can be given to it.
+    bool reachable = true;
     bool operator==(const FileDialogSeen&) const = default;
 };
 
@@ -37,8 +38,8 @@ void watchFileDialogs(std::function<void(std::optional<FileDialogSeen>)> onChang
 // field, the path put in it, Enter), a step every pickerRecheck; then the
 // name goes in, the keys with it. The dialog is never confirmed: that chooses, and closes it, which is
 // the user's to do. An old-style dialog, with no such bar, gets the whole
-// path in "File name" instead. False if there's no dialog, or no "File
-// name" field was found in it.
+// path in "File name" instead. False if there's no dialog, it's out of
+// reach, or no "File name" field was found in it.
 bool giveToFileDialog(const std::string& folder, const std::string& name);
 
 // The dialog being watched gets the keys back: the island's card closed

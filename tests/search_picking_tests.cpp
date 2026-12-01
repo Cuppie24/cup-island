@@ -109,6 +109,13 @@ void runSearchPickingTests()
     act(search_action::kOpen + std::string("1"));
     expect(given.back() == "C:\\Docs\\Reports | ", "a folder: the dialog opens it, nothing in File name");
 
+    // An elevated app's dialog: the pill says it can't help.
+    search.setAvailable(false);
+    expect(card().label == "Not available in admin apps" && std::get<Icon>(card().compactLeading[0].items[0]).glyph == Glyph::Warning,
+           "out of reach: the pill says so, with a warning glyph");
+    search.setAvailable(true);
+    expect(card().label == "Fast search", "...and is itself again for the next dialog");
+
     // The island's own Search is the search it always was.
     PickingHost island;
     SearchProvider own({ .openFile = [&](const std::string& p) { opened.push_back(p); return true; }, .windowsBuild = 22621 });

@@ -25,6 +25,7 @@ std::function<void(std::optional<FileDialogSeen>)> g_onChange;
 HWND g_dialog{};                         // the one in front, or behind the island's own card
 std::optional<FileDialogSeen> g_told;    // what onChange last heard
 HWINEVENTHOOK g_lifeHook{}, g_moveHook{}; // on the dialog's thread only: other apps never wake us
+bool g_reachable = true; // g_dialog takes messages and keys from this process
 UINT_PTR g_recheck = 0;
 UINT_PTR g_settled = 0; // after its last move: looked at once more (a maximize is reported mid-way)
 
@@ -84,7 +85,7 @@ std::optional<float> listBottomOf(HWND dialog)
 void tell()
 {
     std::optional<FileDialogSeen> now;
-    if (g_dialog) now = FileDialogSeen{ g_dialog, frameOf(g_dialog), listBottomOf(g_dialog) };
+    if (g_dialog) now = FileDialogSeen{ g_dialog, frameOf(g_dialog), listBottomOf(g_dialog), g_reachable };
     if (now == g_told) return;
     g_told = now;
     g_onChange(now);
@@ -97,39 +98,6 @@ void unhook()
 }
 
 void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, LONG child, DWORD, DWORD);
-
-void attach(HWND hwnd)
-{
-    if (hwnd != g_dialog) {
-        unhook();
-        g_dialog = hwnd;
-        DWORD process = 0, thread = GetWindowThreadProcessId(hwnd, &process);
-        // Closing (destroyed or hidden) and moving, of that thread's windows only.
-        g_lifeHook = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr, onWinEvent, process, thread, WINEVENT_OUTOFCONTEXT);
-        g_moveHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, onWinEvent, process, thread, WINEVENT_OUTOFCONTEXT);
-        logLine("file dialog in front: %ls", describeWindow(hwnd).c_str());
-    }
-    tell();
-}
-
-void detach()
-{
-    if (!g_dialog) return;
-    unhook();
-    g_dialog = nullptr;
-    logLine("file dialog gone");
-    tell();
-}
-
-// A window the dialog opened: its own question ("Replace the file?"), a drop-down.
-bool ownedByDialog(HWND hwnd)
-{
-    for (int depth = 0; hwnd && depth < 4; ++depth) {
-        hwnd = GetWindow(hwnd, GW_OWNER);
-        if (hwnd == g_dialog) return true;
-    }
-    return false;
-}
 
 // How far a process is trusted (its integrity level: 0x2000 for an ordinary
 // app, 0x3000 for one run as administrator); none if Windows won't say, which
@@ -165,6 +133,42 @@ bool reachable(HWND window)
     return theirs && *theirs <= *ours; // not telling is itself the sign of one trusted more
 }
 
+void attach(HWND hwnd)
+{
+    if (hwnd != g_dialog) {
+        unhook();
+        g_dialog = hwnd;
+        // An elevated app's dialog takes nothing from an island that isn't: no
+        // path, no keys. Its island only says so (FileDialogSeen::reachable).
+        g_reachable = reachable(hwnd);
+        DWORD process = 0, thread = GetWindowThreadProcessId(hwnd, &process);
+        // Closing (destroyed or hidden) and moving, of that thread's windows only.
+        g_lifeHook = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr, onWinEvent, process, thread, WINEVENT_OUTOFCONTEXT);
+        g_moveHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, onWinEvent, process, thread, WINEVENT_OUTOFCONTEXT);
+        logLine("file dialog in front%s: %ls", g_reachable ? "" : " (an elevated app's: out of reach)", describeWindow(hwnd).c_str());
+    }
+    tell();
+}
+
+void detach()
+{
+    if (!g_dialog) return;
+    unhook();
+    g_dialog = nullptr;
+    logLine("file dialog gone");
+    tell();
+}
+
+// A window the dialog opened: its own question ("Replace the file?"), a drop-down.
+bool ownedByDialog(HWND hwnd)
+{
+    for (int depth = 0; hwnd && depth < 4; ++depth) {
+        hwnd = GetWindow(hwnd, GW_OWNER);
+        if (hwnd == g_dialog) return true;
+    }
+    return false;
+}
+
 void CALLBACK onRecheck(HWND, UINT, UINT_PTR, DWORD);
 
 void evaluate(bool mayRecheck)
@@ -182,16 +186,7 @@ void evaluate(bool mayRecheck)
     std::string cls = classOf(front);
     std::vector<std::string> classes = classesInside(front);
     if (isFileDialog(cls, classes)) {
-        // An elevated app's dialog takes nothing from an island that isn't:
-        // no path, no keys, and the island's shortcut isn't heard over it.
-        // An island that could only say "paste it yourself" isn't shown at all.
-        if (reachable(front)) {
-            attach(front);
-        } else {
-            static HWND said{};
-            if (std::exchange(said, front) != front) logLine("file dialog of an elevated app: no island for it (%ls)", describeWindow(front).c_str());
-            detach();
-        }
+        attach(front);
         return;
     }
     detach();
@@ -405,7 +400,7 @@ void CALLBACK onAddressAsked(HWND, UINT, UINT_PTR id, DWORD)
 
 bool giveToFileDialog(const std::string& folder, const std::string& name)
 {
-    if (!g_dialog || !IsWindow(g_dialog)) return false;
+    if (!g_dialog || !IsWindow(g_dialog) || !g_reachable) return false;
     HWND field = findField(g_dialog, isFileNameField);
     if (!field) {
         logLine("file dialog: no File name field found in %ls", describeWindow(g_dialog).c_str());
