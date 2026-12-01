@@ -1,5 +1,7 @@
 #include "platform/file_dialog_watcher.h"
 
+#include "platform/file_dialog_select.h"
+
 #include "platform/log.h"
 #include "platform/text_format.h"
 #include "platform/window_name.h"
@@ -301,10 +303,16 @@ void fillName(HWND dialog, const std::wstring& text)
     SendMessageTimeoutW(field, EM_SETSEL, static_cast<WPARAM>(text.size()), static_cast<LPARAM>(text.size()), SMTO_ABORTIFHUNG, sendWait(), &ignored);
 }
 
+HWND childOfClass(HWND dialog, const char* className);
+
 // Last: the dialog is in the folder; the file's name goes in.
 void CALLBACK onArrived(HWND, UINT, UINT_PTR id, DWORD)
 {
-    if (HWND dialog = targetStill(id)) fillName(dialog, g_name);
+    HWND dialog = targetStill(id);
+    if (!dialog) return;
+    fillName(dialog, g_name);
+    // ...and is selected in the list, so the dialog shows which file that is (decision 188).
+    if (!g_name.empty()) selectInFileDialog(childOfClass(dialog, "SHELLDLL_DefView"), g_name);
 }
 
 // A control of the dialog's by class, the first visible one.
