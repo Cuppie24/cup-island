@@ -9,6 +9,7 @@
 #include "platform/element_painting.h"
 #include "platform/element_parts.h"
 #include "platform/field_painting.h"
+#include "platform/watchdog.h"
 
 #include <algorithm>
 #include <chrono>
@@ -146,11 +147,16 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
     // Lifted (decision 026): it follows the pointer sideways at once, no
     // morph; let go, it glides to where it lands, snapping. Placed first, so
     // the glide knows where that is.
+    auto start = std::chrono::steady_clock::now();
     pill_.place(scene.size, scene.offset, motion.morph);
     pill_.lift(scene.lifted ? std::optional<float>(scene.offset.x + scene.size.x / 2) : std::nullopt, motion.fling);
     placeLiquid(scene, motion.morph);
     cardOpen_ = scene.mode == Mode::Expanded;
-    activateLiquid();
+    // Collapsing: the frosted glass back at once. The capture itself is switched
+    // with the queued content, below: starting or stopping it waits on another
+    // process, and done here that wait came before the morph's first frame, at
+    // every open and every close (decision 186).
+    if (liquid_.running() && !liquidDrawn(tokens(), cardOpen_)) pill_.showLiquid(false);
     if (motion.pulse) pill_.pulse();
     if (motion.reveal > Ms{ 0 }) revealAt_ = std::chrono::steady_clock::now() + motion.reveal;
     // A side flush with the screen's edge has no ear: it would hang off the
@@ -198,7 +204,12 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
         } catch (std::exception const& e) {
             logLine("Exception building content: %s", e.what()); // bad_alloc and co.: also fatal if let out
         }
+        // After the content, which is what's seen first: liquid glass fades in over the frosted anyway (decision 172).
+        guardedTask("switching liquid glass's capture", [this] { activateLiquid(); });
     };
+    // Everything above is between the click and the morph's first frame (decision 012): said when it's a frame or more.
+    auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+    if (took.count() > 8) logLine("scene took %lld ms to apply: its morph starts that late", static_cast<long long>(took.count()));
     if (!queued && !queue_.TryEnqueue(winrt::Windows::System::DispatcherQueuePriority::Low, run))
         run(); // queue shutting down: do it now
 }

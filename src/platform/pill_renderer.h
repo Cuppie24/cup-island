@@ -90,7 +90,9 @@ private:
     LiquidGlass liquid_;
     bool liquidFailed_ = false;
     bool cardOpen_ = false; // the scene shown is an open card: liquid glass is drawn (decision 172)
-    void activateLiquid();  // drawn or paused, by cardOpen_
+    // Drawn or paused, by cardOpen_: starts or stops the capture, which waits on
+    // another process. After a scene's morph has started, never before it (decision 186).
+    void activateLiquid();
 
     GraphicsDevice device_;
     Blob pill_;
