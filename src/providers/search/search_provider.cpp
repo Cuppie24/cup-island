@@ -369,7 +369,7 @@ void SearchProvider::publish()
         // says what it's for and a click opens the card. Hung from the dialog,
         // the card has no top band to click.
         // An elevated app's dialog can't be given anything: the pill says so, and the app opens no card.
-        const char* says = available_ ? "Fast search" : "Not available in admin apps";
+        const char* says = available_ ? "Fast search" : "Not for admin apps";
         Glyph glyph = available_ ? Glyph::Search : Glyph::Warning;
         c.label = says;
         c.noTopBand = true;

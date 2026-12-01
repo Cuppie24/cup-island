@@ -111,7 +111,7 @@ void runSearchPickingTests()
 
     // An elevated app's dialog: the pill says it can't help.
     search.setAvailable(false);
-    expect(card().label == "Not available in admin apps" && std::get<Icon>(card().compactLeading[0].items[0]).glyph == Glyph::Warning,
+    expect(card().label == "Not for admin apps" && std::get<Icon>(card().compactLeading[0].items[0]).glyph == Glyph::Warning,
            "out of reach: the pill says so, with a warning glyph");
     search.setAvailable(true);
     expect(card().label == "Fast search", "...and is itself again for the next dialog");
