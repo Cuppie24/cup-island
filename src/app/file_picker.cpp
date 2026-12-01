@@ -19,7 +19,8 @@ FilePickerHooks g_hooks;
 std::optional<platform::FileDialogSeen> g_dialog; // the one in front
 std::optional<DialogPlace> g_place;               // where the island's layers are
 bool g_cardOpen = false;                          // as of the last settle
-DialogSpot g_spot;        // where the user dragged it (decision 186): for this dialog only, the next starts at the bottom
+DialogSpot g_spot;        // where the user dragged it (decision 186)
+float g_keptShift = 0;    // ...sideways: where the next dialog's starts too, at the bottom (its end isn't kept)
 std::optional<Vec2> g_press; // the pill is held: where the cursor was then
 DialogSpot g_pressSpot;   // ...and where the island was
 bool g_dragging = false;  // that press has moved far enough to be a drag
@@ -93,7 +94,7 @@ void onDialog(std::optional<platform::FileDialogSeen> seen)
             hide();
             return;
         }
-        if (came) g_spot = {}; // each dialog starts with it at the bottom, in the middle (decision 186)
+        if (came) g_spot = { .shift = g_keptShift }; // each dialog starts with it at the bottom, as far sideways as it was left (decision 186)
         g_hooks.setAvailable(g_dialog->reachable);
         if (!g_dialog->reachable && isExpanded(g_hooks.state())) g_hooks.dispatch(EscapePressed{}, "file dialog out of reach");
         place(); // it came, or moved: the island moves with it, as one piece
@@ -106,6 +107,7 @@ void onDialog(std::optional<platform::FileDialogSeen> seen)
 void watchFilePicker(FilePickerHooks hooks)
 {
     g_hooks = std::move(hooks);
+    if (g_hooks.loadShift) g_keptShift = g_hooks.loadShift();
     platform::watchFileDialogs(onDialog);
 }
 
@@ -166,6 +168,10 @@ bool filePickerRelease()
     g_press.reset();
     if (!std::exchange(g_dragging, false)) return false;
     g_spot.pull = 0; // let go: back upright where it is
+    if (g_spot.shift != g_keptShift) { // where it was left sideways is where the next dialog's starts, and the next run's
+        g_keptShift = g_spot.shift;
+        if (g_hooks.saveShift) g_hooks.saveShift(g_keptShift);
+    }
     Ms left = std::chrono::duration_cast<Ms>(g_glideEnds - std::chrono::steady_clock::now()); // let go mid-glide: not rushed there
     if (g_dialog) place(eased(std::max(left, tokens().pickerSettle)));
     return true;

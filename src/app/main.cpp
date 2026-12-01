@@ -78,6 +78,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -1337,6 +1338,14 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
         .focus = [] { bringToFront(g_inputHwnd); },
         .hasKeys = [] { return GetForegroundWindow() == g_inputHwnd; },
         .setAvailable = [dialogSearch](bool available) { dialogSearch->setAvailable(available); },
+        // Where the user left it sideways (decision 186), with what else the app keeps between runs (decision 028).
+        .loadShift = [] {
+            std::string kept = store().load("file-dialog-island", "shift");
+            char* end = nullptr;
+            float shift = std::strtof(kept.c_str(), &end);
+            return end != kept.c_str() && std::isfinite(shift) ? shift : 0.0f;
+        },
+        .saveShift = [](float shift) { store().save("file-dialog-island", "shift", std::to_string(std::lround(shift))); },
     });
 }
 

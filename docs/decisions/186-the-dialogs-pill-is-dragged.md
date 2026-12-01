@@ -32,10 +32,12 @@ island, and the line looked stuck on.
 - *By the cursor's place on the screen*, not the point in the island: the
   island's own windows move with the drag. An open card isn't dragged. The
   note by an elevated app's dialog is: it covers rows as well.
-- *For that dialog only.* Each dialog starts with the pill at the bottom,
-  in the middle (kept from dialog to dialog, as first built, the user turned
-  down): it's moved out of the way of something, and the next dialog's
-  something is elsewhere.
+- *What's kept.* Where it was left sideways: the next dialog's starts
+  there, and the next run's (`file-dialog-island/shift` in the store,
+  decision 028). Not which end: every dialog starts with it at the bottom.
+  (Both kept, as first built, and then neither, the user turned down in
+  turn: the top is for getting out of the way of this dialog's last rows;
+  left or right is where they like it.)
 - *The outline* (decision 181) is glass's only: solid, the island has no
   rim there, as anywhere (decision 169).
 
