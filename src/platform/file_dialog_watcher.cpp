@@ -131,6 +131,40 @@ bool ownedByDialog(HWND hwnd)
     return false;
 }
 
+// How far a process is trusted (its integrity level: 0x2000 for an ordinary
+// app, 0x3000 for one run as administrator); none if Windows won't say, which
+// it won't to a process trusted less.
+std::optional<DWORD> integrityOf(HANDLE process)
+{
+    HANDLE token{};
+    if (!OpenProcessToken(process, TOKEN_QUERY, &token)) return std::nullopt;
+    std::optional<DWORD> level;
+    BYTE buffer[sizeof(TOKEN_MANDATORY_LABEL) + SECURITY_MAX_SID_SIZE]{};
+    DWORD size = 0;
+    if (GetTokenInformation(token, TokenIntegrityLevel, buffer, sizeof buffer, &size)) {
+        PSID sid = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(buffer)->Label.Sid;
+        level = *GetSidSubAuthority(sid, static_cast<DWORD>(*GetSidSubAuthorityCount(sid) - 1));
+    }
+    CloseHandle(token);
+    return level;
+}
+
+// Will the window take messages and keys from this process? Not if its
+// process is trusted more (UIPI). Asked of Windows, not tried: a message to
+// such a window is dropped without a word, and reads as sent.
+bool reachable(HWND window)
+{
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    std::optional<DWORD> ours = integrityOf(GetCurrentProcess()), theirs;
+    if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        theirs = integrityOf(process);
+        CloseHandle(process);
+    }
+    if (!ours) return true;  // can't tell: as before, try
+    return theirs && *theirs <= *ours; // not telling is itself the sign of one trusted more
+}
+
 void CALLBACK onRecheck(HWND, UINT, UINT_PTR, DWORD);
 
 void evaluate(bool mayRecheck)
@@ -148,7 +182,16 @@ void evaluate(bool mayRecheck)
     std::string cls = classOf(front);
     std::vector<std::string> classes = classesInside(front);
     if (isFileDialog(cls, classes)) {
-        attach(front);
+        // An elevated app's dialog takes nothing from an island that isn't:
+        // no path, no keys, and the island's shortcut isn't heard over it.
+        // An island that could only say "paste it yourself" isn't shown at all.
+        if (reachable(front)) {
+            attach(front);
+        } else {
+            static HWND said{};
+            if (std::exchange(said, front) != front) logLine("file dialog of an elevated app: no island for it (%ls)", describeWindow(front).c_str());
+            detach();
+        }
         return;
     }
     detach();
@@ -268,40 +311,6 @@ void CALLBACK onArrived(HWND, UINT, UINT_PTR id, DWORD)
     if (HWND dialog = targetStill(id)) fillName(dialog, g_name);
 }
 
-// How far a process is trusted (its integrity level: 0x2000 for an ordinary
-// app, 0x3000 for one run as administrator); none if Windows won't say, which
-// it won't to a process trusted less.
-std::optional<DWORD> integrityOf(HANDLE process)
-{
-    HANDLE token{};
-    if (!OpenProcessToken(process, TOKEN_QUERY, &token)) return std::nullopt;
-    std::optional<DWORD> level;
-    BYTE buffer[sizeof(TOKEN_MANDATORY_LABEL) + SECURITY_MAX_SID_SIZE]{};
-    DWORD size = 0;
-    if (GetTokenInformation(token, TokenIntegrityLevel, buffer, sizeof buffer, &size)) {
-        PSID sid = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(buffer)->Label.Sid;
-        level = *GetSidSubAuthority(sid, static_cast<DWORD>(*GetSidSubAuthorityCount(sid) - 1));
-    }
-    CloseHandle(token);
-    return level;
-}
-
-// Will the window take messages and keys from this process? Not if its
-// process is trusted more (UIPI). Asked of Windows, not tried: a message to
-// such a window is dropped without a word, and reads as sent.
-bool reachable(HWND window)
-{
-    DWORD pid = 0;
-    GetWindowThreadProcessId(window, &pid);
-    std::optional<DWORD> ours = integrityOf(GetCurrentProcess()), theirs;
-    if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
-        theirs = integrityOf(process);
-        CloseHandle(process);
-    }
-    if (!ours) return true;  // can't tell: as before, try
-    return theirs && *theirs <= *ours; // not telling is itself the sign of one trusted more
-}
-
 // A control of the dialog's by class, the first visible one.
 HWND childOfClass(HWND dialog, const char* className)
 {
@@ -400,13 +409,6 @@ bool giveToFileDialog(const std::string& folder, const std::string& name)
     HWND field = findField(g_dialog, isFileNameField);
     if (!field) {
         logLine("file dialog: no File name field found in %ls", describeWindow(g_dialog).c_str());
-        return false;
-    }
-    // Can it be reached at all? An elevated app's dialog takes no message
-    // from an island that isn't (UIPI), and no keys either.
-    if (!reachable(g_dialog)) {
-        logLine("file dialog: an elevated app's, which takes nothing from here: %ls", describeWindow(g_dialog).c_str());
-        SetForegroundWindow(g_dialog); // in front all the same: the path is pasted there by hand
         return false;
     }
     // Never by confirming the dialog: a folder in "File name", confirmed,

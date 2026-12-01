@@ -1,6 +1,8 @@
 #pragma once
 // Notices when a file dialog (Windows' Open or Save) of another app is in
-// front, follows it as it moves, and gives it a path (decision 181). Windows
+// front, follows it as it moves, and gives it a path (decision 181). Not an
+// elevated app's, from an island that isn't elevated: Windows lets nothing
+// through to it (UIPI), so it's as if it weren't a file dialog. Windows
 // has no event for it: a WinEvent hook on foreground changes finds a dialog
 // with Explorer's file view in it (core/file_dialog.h decides which window
 // is one). Event-driven, no polling. Every API here is Windows Vista or
@@ -35,10 +37,8 @@ void watchFileDialogs(std::function<void(std::optional<FileDialogSeen>)> onChang
 // field, the path put in it, Enter), a step every pickerRecheck; then the
 // name goes in, the keys with it. The dialog is never confirmed: that chooses, and closes it, which is
 // the user's to do. An old-style dialog, with no such bar, gets the whole
-// path in "File name" instead. False if there's no dialog or it can't be
-// reached (an elevated app's, from an island that isn't): that dialog is
-// brought in front all the same, so the caller can leave the path on the
-// clipboard for it.
+// path in "File name" instead. False if there's no dialog, or no "File
+// name" field was found in it.
 bool giveToFileDialog(const std::string& folder, const std::string& name);
 
 // The dialog being watched gets the keys back: the island's card closed

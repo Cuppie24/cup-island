@@ -91,17 +91,17 @@ Two builds came first, and both were turned down on a real PC:
 **Consequences.**
 
 - An alert there is its own: "Path copied" shows on the dialog's island.
-- A dialog of an app running as administrator doesn't take the path from an
-  island that isn't: Windows blocks the message, simulated keys too (UIPI).
-  Whether a dialog is one is asked of Windows (its process's integrity
-  level against ours): a message to such a window is dropped without a word
-  and reads as sent, so trying told nothing, and the user got no note.
-  The clipboard is shared, so the path is copied instead, the dialog comes
-  in front and its island says "Path copied / Paste it into the File name
-  box". Focus is wherever the user left it in the dialog. Double Ctrl isn't
-  heard there either: Windows gives a low-level keyboard hook none of an
-  elevated window's keys. Listary has the same limits. Getting past them
-  means a signed `uiAccess` build; not done here.
+- A dialog of an app running as administrator gets no island at all, from
+  an island that isn't elevated. Windows lets nothing through to it (UIPI):
+  no text, no simulated keys, and Double Ctrl isn't heard while it has the
+  keys (a low-level keyboard hook gets none of an elevated window's). What
+  was left, copying the path and saying "paste it yourself", the user
+  turned down for no island there. It's told by the process's integrity
+  level against ours, asked of Windows: a message to such a window is
+  dropped without a word and reads as sent. Listary has the same limits.
+  Getting past them means a signed `uiAccess` build; not done here. (The
+  provider still copies the path and says so if a dialog gives it no "File
+  name" field to use.)
 - A card taller than the room above the pill is cut off by the screen's
   top, and a press still squashes the island toward its top.
 - The outline is light: a light theme's island on a light dialog has only
