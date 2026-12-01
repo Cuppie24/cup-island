@@ -399,6 +399,7 @@ void dispatch(const Event& event, const char* reason)
     }
     // The file dialog's island over the dialog's top edge (decision 181): standing on it, growing upward.
     if (g_seat == Seat::Dialog && app::filePickerStands()) next = standingOn(std::move(next), tokens().canvas.y);
+    if (g_seat == Seat::Dialog) next.floating = app::filePickerFloats(); // ...or floating inside it, round all over
     // One motion for the renderer and the window that follows it (decisions 001, 080).
     SceneMotion motion = sceneMotion(g_island.scene, next, flingVelocity(g_drag, t, tokens()), tokens());
     // ...and when it has just changed sides, it's there in one step: no morph the canvas's height across.

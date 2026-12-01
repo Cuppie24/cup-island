@@ -6,6 +6,7 @@
 
 #include "core/geometry.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -32,20 +33,26 @@ struct DialogPlace {
     // one: the layer's bottom edge is the dialog's top, and the island is
     // laid out standing on it (layout.h: standingOn), growing upward.
     bool above = false;
+    // Inside the dialog, touching none of its edges: a pill round all over,
+    // with no flares (Scene::floating). Standing too: it grows upward.
+    bool floating = false;
     bool operator==(const DialogPlace&) const = default;
 };
-// `dialog`: its frame; `workArea`: its monitor less the taskbar; `pillHeight`: the resting island's.
+// `dialog`: its frame; `listBottom`: the bottom edge of its file list (screen
+// pixels), if the platform found it; `workArea`: its monitor less the
+// taskbar; `pillHeight`: the resting island's.
 //   - Centred on the dialog, and kept on the screen sideways.
 //   - It hangs from the dialog's bottom edge. With no room for the pill
 //     between there and the bottom of the work area, it stands on the
 //     dialog's top edge instead, and its card opens upward from there, as
 //     far as the screen goes.
-//   - With no room above either (a dialog as tall as the screen), it hangs
-//     inside the dialog, from its top edge: over the title bar, the one part
-//     of a file dialog with nothing to click in its middle. Its card opens
-//     down from there.
+//   - With no room above either (a dialog as tall as the screen), it floats
+//     inside the dialog: a round pill pickerFloatGap above the bottom of the
+//     file list (clear of the list's scrollbar), its card opening upward
+//     over the list. With the list not found: hung from the dialog's top
+//     edge, over the title bar, opening down.
 //   - Hanging under the dialog, an open card needs pickerCardRoom above the
 //     bottom of the work area: it moves up over the dialog's lower part to have it.
-DialogPlace placeByDialog(Rect dialog, Rect workArea, Vec2 canvas, float pillHeight, bool cardOpen);
+DialogPlace placeByDialog(Rect dialog, std::optional<float> listBottom, Rect workArea, Vec2 canvas, float pillHeight, bool cardOpen);
 
 } // namespace cup

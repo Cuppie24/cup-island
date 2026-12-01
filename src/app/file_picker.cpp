@@ -30,10 +30,10 @@ void CALLBACK onMovedTimer(HWND, UINT, UINT_PTR id, DWORD)
 void place()
 {
     if (!g_dialog) return;
-    DialogPlace want = placeByDialog(g_dialog->bounds, g_hooks.workAreaOf(g_dialog->bounds), tokens().canvas, modeSize(Mode::Compact).y,
-                                     isExpanded(g_hooks.state()));
+    DialogPlace want = placeByDialog(g_dialog->bounds, g_dialog->listBottom, g_hooks.workAreaOf(g_dialog->bounds), tokens().canvas,
+                                     modeSize(Mode::Compact).y, isExpanded(g_hooks.state()));
     if (g_place == want) return; // where it is: a move would start liquid glass over
-    bool turned = !g_place || g_place->above != want.above;
+    bool turned = !g_place || g_place->above != want.above || g_place->floating != want.floating;
     g_place = want;
     g_hooks.moveTo(want.origin);
     if (turned) g_hooks.restand(); // dispatches, and so comes back here: by then it's where it is
@@ -109,6 +109,7 @@ void refitFilePicker()
 }
 
 bool filePickerStands() { return g_place && g_place->above; }
+bool filePickerFloats() { return g_place && g_place->floating; }
 
 bool filePickerShortcut()
 {

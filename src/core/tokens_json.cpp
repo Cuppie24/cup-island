@@ -419,6 +419,7 @@ const Field kFields[] = {
     { "searchVisibleRows", &Tokens::searchVisibleRows },
     { "launcherRefreshMs", &Tokens::launcherRefresh },
     { "pickerCardRoom", &Tokens::pickerCardRoom, true }, // by a file dialog (decision 181)
+    { "pickerFloatGap", &Tokens::pickerFloatGap },
     { "pickerFadeMs", &Tokens::pickerFade },
     { "pickerRecheckMs", &Tokens::pickerRecheck },
     { "pickerSendTimeoutMs", &Tokens::pickerSendTimeout },

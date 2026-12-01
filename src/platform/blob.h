@@ -52,6 +52,9 @@ public:
     // Standing on a window's top edge (Scene::standing, decision 181): the
     // same shape the other way up, flat and flared along its bottom. At once.
     void setStanding(bool on);
+    // On no edge at all (Scene::floating, decision 181): round all over and
+    // without flares, as when it's lifted, but placed as ever.
+    void setFloating(bool on);
     void setHighlighted(bool on);            // drop target: the background lightens (decision 007)
     void setCard(bool on);                   // an open card: its glow lighter, a line of it along the bottom edge (decision 166)
     // `reveal`: new content waits this long (the morph's, decision 080).
@@ -195,6 +198,7 @@ private:
     bool lifted_ = false;    // ...the lift's (top at liftDrop), not follow()'s (centred on the cursor)
     bool leftEar_ = true, rightEar_ = true;
     bool standing_ = false;
+    bool floating_ = false;
     bool highlighted_ = false;
 };
 

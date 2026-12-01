@@ -672,6 +672,7 @@ struct Tokens {
     // yet is looked at again after pickerRecheck; the dialog gets
     // pickerSendTimeout to take a path.
     float pickerCardRoom = 460;
+    float pickerFloatGap = 24; // floating inside a screen-tall dialog: this far above the file list's bottom, clear of its scrollbar
     Ms pickerFade{ 150 };
     Ms pickerRecheck{ 150 };
     Ms pickerSendTimeout{ 500 };

@@ -17,6 +17,9 @@ namespace cup::platform {
 struct FileDialogSeen {
     HWND hwnd{};
     Rect bounds; // its visible frame, screen pixels
+    // The bottom edge of its file list (Explorer's view, scrollbar included),
+    // screen pixels: what a pill floating inside the dialog stays above. None if it wasn't found.
+    std::optional<float> listBottom;
     bool operator==(const FileDialogSeen&) const = default;
 };
 

@@ -44,6 +44,8 @@ void refitFilePicker();
 // The dialog's island stands on the dialog's top edge (no room under it):
 // its scenes are laid out standing (layout.h: standingOn).
 bool filePickerStands();
+// ...or floats inside a dialog as tall as the screen (Scene::floating), standing too.
+bool filePickerFloats();
 
 // Search's shortcut was pressed. With a file dialog in front it opens the
 // dialog's island's card, and pressed again closes it; true then. False: no

@@ -68,10 +68,15 @@ Two builds came first, and both were turned down on a real PC:
   the shape is the other way up, flat and flared along its bottom
   (`Scene::standing`, the blob's `shape.Up`), so it flows into the dialog.
   What's in it is laid out as ever. A dialog as tall as the screen has no
-  side to give: the island hangs inside it, from its top edge, over the
-  title bar (the user's pick: nothing useful is covered there, unlike the
-  bottom of the file list), and its card opens down. The dialog's frame is taken less the one-pixel
-  border Windows draws inside it, so no line shows between them.
+  side to give, so the island floats inside it: a pill round all over, with
+  no flares (`Scene::floating`), `pickerFloatGap` above the bottom of the
+  file list (the `SHELLDLL_DefView` child's rectangle), which keeps the
+  list's scrollbar in sight, and standing, so its card opens upward over the
+  list. Hung from the dialog's top over the title bar, as tried first, it
+  showed every pixel the frame was off by. The dialog's frame is read once
+  more `pickerRecheck` after its last move: a maximize is reported mid-way.
+  It's taken less the one-pixel border Windows draws inside it, so no line
+  shows between the dialog and its island.
 - *Its own manners.* It can't be lifted. Its card has no top band that
   closes it (`Content::noTopBand`, decision 108): its top is the dialog's
   edge. It fades in and out over `pickerFade`. Search's shortcut, with a

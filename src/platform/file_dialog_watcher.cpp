@@ -23,6 +23,7 @@ HWND g_dialog{};                         // the one in front, or behind the isla
 std::optional<FileDialogSeen> g_told;    // what onChange last heard
 HWINEVENTHOOK g_lifeHook{}, g_moveHook{}; // on the dialog's thread only: other apps never wake us
 UINT_PTR g_recheck = 0;
+UINT_PTR g_settled = 0; // after its last move: looked at once more (a maximize is reported mid-way)
 
 std::string classOf(HWND hwnd)
 {
@@ -65,10 +66,22 @@ Rect frameOf(HWND hwnd)
              static_cast<float>(r.bottom - r.top - 2 * kBorder) };
 }
 
+// The file list: Explorer's view, in either kind of dialog. Its rectangle is
+// Windows' own record of it: nothing is asked of the dialog's process.
+std::optional<float> listBottomOf(HWND dialog)
+{
+    for (HWND control : inside(dialog)) {
+        if (classOf(control) != "SHELLDLL_DefView" || !IsWindowVisible(control)) continue;
+        RECT r{};
+        if (GetWindowRect(control, &r) && r.bottom > r.top) return static_cast<float>(r.bottom);
+    }
+    return std::nullopt;
+}
+
 void tell()
 {
     std::optional<FileDialogSeen> now;
-    if (g_dialog) now = FileDialogSeen{ g_dialog, frameOf(g_dialog) };
+    if (g_dialog) now = FileDialogSeen{ g_dialog, frameOf(g_dialog), listBottomOf(g_dialog) };
     if (now == g_told) return;
     g_told = now;
     g_onChange(now);
@@ -148,6 +161,13 @@ void CALLBACK onRecheck(HWND, UINT, UINT_PTR id, DWORD)
     evaluate(false);
 }
 
+void CALLBACK onSettled(HWND, UINT, UINT_PTR id, DWORD)
+{
+    KillTimer(nullptr, id);
+    g_settled = 0;
+    if (g_dialog && IsWindow(g_dialog)) tell();
+}
+
 void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, LONG child, DWORD, DWORD)
 {
     if (event == EVENT_SYSTEM_FOREGROUND) {
@@ -156,8 +176,16 @@ void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, LON
     }
     // The dialog itself, not its controls, carets or the cursor.
     if (hwnd != g_dialog || object != OBJID_WINDOW || child != CHILDID_SELF) return;
-    if (event == EVENT_OBJECT_DESTROY || event == EVENT_OBJECT_HIDE) detach();
-    else if (event == EVENT_OBJECT_LOCATIONCHANGE) tell();
+    if (event == EVENT_OBJECT_DESTROY || event == EVENT_OBJECT_HIDE) {
+        detach();
+    } else if (event == EVENT_OBJECT_LOCATIONCHANGE) {
+        tell();
+        // Maximized (a double-click on its title), the last move Windows
+        // reports is still on the way there, and its controls are laid out
+        // after: what hung from it was left a little off. Once more, when it rests.
+        if (g_settled) KillTimer(nullptr, g_settled);
+        g_settled = SetTimer(nullptr, 0, static_cast<UINT>(tokens().pickerRecheck.count()), onSettled);
+    }
 }
 
 // Its "File name" field: the first visible Edit that core says is one.

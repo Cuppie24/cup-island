@@ -134,6 +134,7 @@ struct Scene {
     // Standing on a window's top edge, not hanging from an edge above it
     // (decision 181, standingOn): its flat side and flares are its bottom.
     bool standing = false;
+    bool floating = false;         // on no edge at all (inside a window, decision 181): all corners round, no flares
     bool lifted = false;           // held and dragged: floats liftDrop below the edge, all corners round, no flares
     bool flushLeft = false;        // the pill touches the screen's left edge: no flare on that side (decision 026)
     bool flushRight = false;       // the rightmost shape (the bubble in Split) touches the right edge
