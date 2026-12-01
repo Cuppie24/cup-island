@@ -600,6 +600,7 @@ struct Tokens {
     Color artShadowColor{ 0, 0, 0, 102 };          // under the expanded card's cover (decision 094)
     Color toastShadowColor{ 0, 0, 0, 140 };        // under a toast (decision 151): dark enough to show on a dark page
     Color glassShadowColor{ 0, 0, 0, 51 };         // ...as glass (decision 089): fainter, since it also shows through the island
+    Color pickerOutlineColor{ 255, 255, 255, 89 }; // the file dialog's island's outline, all the way round (decision 181)
     Color glassRimColor{ 255, 255, 255, 46 };      // glass's rim (decision 089), at its brightest along the bottom
     // Glass's brightness (decision 089): the blur takes this colour's
     // lightness, keeping the desktop's hue, this strongly (alpha), as Windows'

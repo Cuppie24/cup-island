@@ -87,6 +87,13 @@ void Blob::setFloating(bool on)
     if (on == floating_) return;
     floating_ = on;
     if (!following_) setAttached(!on); // lifted or dragged, it's off the edge already, and lands attached or not below
+    // Its outline: all the way round while it floats, the rim it had when it doesn't.
+    if (on) {
+        outlineFloating(tokens().morphDuration);
+    } else {
+        applyGlass(tokens().morphDuration);
+        fadeGlow(tokens().morphDuration);
+    }
 }
 
 void Blob::setStanding(bool on)

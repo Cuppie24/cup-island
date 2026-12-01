@@ -188,14 +188,14 @@ void CALLBACK onWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, LON
     }
 }
 
-// Its "File name" field: the first visible Edit that core says is one.
-HWND fileNameField(HWND dialog)
+// The first visible control core says is the one: its "File name" field, or its address bar's.
+HWND findField(HWND dialog, bool (*isIt)(const std::vector<std::string>&))
 {
     for (HWND control : inside(dialog)) {
         if (!IsWindowVisible(control)) continue;
         std::vector<std::string> chain; // from the dialog's child down to the control
         for (HWND at = control; at && at != dialog; at = GetAncestor(at, GA_PARENT)) chain.insert(chain.begin(), classOf(at));
-        if (isFileNameField(chain)) return control;
+        if (isIt(chain)) return control;
     }
     return nullptr;
 }
@@ -217,34 +217,96 @@ void focusFileDialog()
 
 namespace {
 
-UINT_PTR g_nameTimer = 0;
-HWND g_nameDialog{};   // the dialog told to go to a folder...
-std::wstring g_name;   // ...and what goes in its "File name" once it has
+// A pick on its way into a dialog, a step at a time (each waits pickerRecheck for the dialog to act).
+UINT_PTR g_stepTimer = 0;
+HWND g_target{};        // the dialog
+std::wstring g_folder;  // where it's taken...
+std::wstring g_name;    // ...and what goes in its "File name" once it's there
 
+UINT sendWait() { return static_cast<UINT>(tokens().pickerSendTimeout.count()); }
+
+// Into another process, which may hang (decision 144): it gets
+// pickerSendTimeout, and a hung one is given up on at once.
 bool setText(HWND field, const std::wstring& text)
 {
-    // Into another process, which may hang (decision 144): it gets
-    // pickerSendTimeout, and a hung one is given up on at once.
     DWORD_PTR taken = 0;
-    UINT wait = static_cast<UINT>(tokens().pickerSendTimeout.count());
-    return SendMessageTimeoutW(field, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(text.c_str()), SMTO_ABORTIFHUNG, wait, &taken) && taken;
+    return SendMessageTimeoutW(field, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(text.c_str()), SMTO_ABORTIFHUNG, sendWait(), &taken) && taken;
 }
 
-// The dialog has gone to the folder: the file's name in "File name", the keys
-// there, the caret after it. Open or Save is the user's to press.
-void CALLBACK onNameTimer(HWND, UINT, UINT_PTR id, DWORD)
+void after(TIMERPROC step)
 {
-    KillTimer(nullptr, id);
-    g_nameTimer = 0;
-    HWND dialog = std::exchange(g_nameDialog, nullptr);
-    if (!dialog || dialog != g_dialog || !IsWindow(dialog)) return; // it closed, or another is in front
-    HWND field = fileNameField(dialog);
+    if (g_stepTimer) KillTimer(nullptr, g_stepTimer);
+    g_stepTimer = SetTimer(nullptr, 0, static_cast<UINT>(tokens().pickerRecheck.count()), step);
+}
+
+// The dialog the pick is for, if it's still the one in front.
+HWND targetStill(UINT_PTR timer)
+{
+    KillTimer(nullptr, timer);
+    g_stepTimer = 0;
+    HWND dialog = std::exchange(g_target, nullptr);
+    return dialog && dialog == g_dialog && IsWindow(dialog) ? dialog : nullptr;
+}
+
+// `text` in "File name", the keys there, the caret after it. Open or Save is the user's to press.
+void fillName(HWND dialog, const std::wstring& text)
+{
+    HWND field = findField(dialog, isFileNameField);
     if (!field) return;
-    setText(field, g_name);
+    setText(field, text);
     DWORD_PTR ignored = 0;
-    UINT wait = static_cast<UINT>(tokens().pickerSendTimeout.count());
-    SendMessageTimeoutW(dialog, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(field), TRUE, SMTO_ABORTIFHUNG, wait, &ignored);
-    SendMessageTimeoutW(field, EM_SETSEL, static_cast<WPARAM>(g_name.size()), static_cast<LPARAM>(g_name.size()), SMTO_ABORTIFHUNG, wait, &ignored);
+    SendMessageTimeoutW(dialog, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(field), TRUE, SMTO_ABORTIFHUNG, sendWait(), &ignored);
+    SendMessageTimeoutW(field, EM_SETSEL, static_cast<WPARAM>(text.size()), static_cast<LPARAM>(text.size()), SMTO_ABORTIFHUNG, sendWait(), &ignored);
+}
+
+// Last: the dialog is in the folder; the file's name goes in.
+void CALLBACK onArrived(HWND, UINT, UINT_PTR id, DWORD)
+{
+    if (HWND dialog = targetStill(id)) fillName(dialog, g_name);
+}
+
+// Alt+D has turned the address bar into a field: the folder goes in it and
+// Enter is pressed there, which takes the dialog to the folder and nothing else.
+void CALLBACK onAddressOpen(HWND, UINT, UINT_PTR id, DWORD)
+{
+    HWND dialog = targetStill(id);
+    if (!dialog) return;
+    HWND address = findField(dialog, isAddressField);
+    if (!address || !setText(address, g_folder)) {
+        // An old-style dialog has no such bar (or the keys didn't reach it):
+        // the whole path in "File name", for the user to confirm.
+        logLine("file dialog: no address bar to type in; the path goes in File name");
+        fillName(dialog, g_name.empty() ? g_folder : g_folder + L"\\" + g_name);
+        return;
+    }
+    LPARAM scan = static_cast<LPARAM>(MapVirtualKeyW(VK_RETURN, MAPVK_VK_TO_VSC)) << 16;
+    PostMessageW(address, WM_KEYDOWN, VK_RETURN, scan | 1);
+    PostMessageW(address, WM_KEYUP, VK_RETURN, scan | 0xC0000001);
+    g_target = dialog;
+    after(onArrived);
+}
+
+// Alt+D, as from the keyboard: the dialog's own shortcut for typing in its
+// address bar, the same in every language. Modifiers the user still holds
+// from the shortcut that picked (Ctrl+Shift+E) are let go first, or it would
+// be another shortcut. The dialog must be in front: the keys go where the keys are.
+void pressAddressShortcut()
+{
+    std::vector<INPUT> keys;
+    auto key = [&](WORD vk, bool down) {
+        INPUT in{};
+        in.type = INPUT_KEYBOARD;
+        in.ki.wVk = vk;
+        in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+        keys.push_back(in);
+    };
+    for (int held : { VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LWIN, VK_RWIN })
+        if (GetAsyncKeyState(held) < 0) key(static_cast<WORD>(held), false);
+    key(VK_MENU, true);
+    key('D', true);
+    key('D', false);
+    key(VK_MENU, false);
+    SendInput(static_cast<UINT>(keys.size()), keys.data(), sizeof(INPUT));
 }
 
 } // namespace
@@ -252,27 +314,28 @@ void CALLBACK onNameTimer(HWND, UINT, UINT_PTR id, DWORD)
 bool giveToFileDialog(const std::string& folder, const std::string& name)
 {
     if (!g_dialog || !IsWindow(g_dialog)) return false;
-    HWND field = fileNameField(g_dialog);
+    HWND field = findField(g_dialog, isFileNameField);
     if (!field) {
         logLine("file dialog: no File name field found in %ls", describeWindow(g_dialog).c_str());
         return false;
     }
-    if (!setText(field, widen(folder))) {
-        logLine("file dialog: didn't take the path (error %lu); an elevated app's doesn't", GetLastError());
+    // Can it be reached at all? An elevated app's dialog takes no message
+    // from an island that isn't (UIPI), and no keys either.
+    DWORD_PTR length = 0;
+    if (!SendMessageTimeoutW(field, WM_GETTEXTLENGTH, 0, 0, SMTO_ABORTIFHUNG, sendWait(), &length)) {
+        logLine("file dialog: can't be reached (error %lu); an elevated app's can't", GetLastError());
         SetForegroundWindow(g_dialog); // in front all the same: the path is pasted there by hand
         return false;
     }
+    // Never by confirming the dialog: a folder in "File name", confirmed,
+    // opens it in an Open or Save dialog, but a folder picker takes it as
+    // the answer and closes. The address bar only ever goes somewhere.
     SetForegroundWindow(g_dialog); // the island's card had the keys: back to the dialog
-    // A folder in "File name", confirmed, is how a file dialog is told where
-    // to go: it opens the folder and stays open (a file there would be chosen
-    // and close it, which is the user's to do). Posted: the dialog may answer
-    // with a box of its own ("can't be found"), and a sent message would wait for it.
-    PostMessageW(g_dialog, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(g_dialog, IDOK)));
-    // Going there empties the field; the file's name follows once it has (pickerRecheck).
-    if (g_nameTimer) KillTimer(nullptr, g_nameTimer);
-    g_nameDialog = g_dialog;
+    pressAddressShortcut();
+    g_target = g_dialog;
+    g_folder = widen(folder);
     g_name = widen(name);
-    g_nameTimer = SetTimer(nullptr, 0, static_cast<UINT>(tokens().pickerRecheck.count()), onNameTimer);
+    after(onAddressOpen);
     return true;
 }
 

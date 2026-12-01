@@ -47,36 +47,37 @@ Two builds came first, and both were turned down on a real PC:
   files and folders only, nothing before something is typed. A result is
   shown in the dialog (`SearchHooks::giveToDialog`): the dialog opens its
   folder, and a file's name is put in "File name" (`isFileNameField` picks
-  the field), the keys there. The folder is opened the way a person does it:
-  its path in "File name", confirmed, which a file dialog answers by going
-  there and staying open; the name follows `pickerRecheck` later, as going
-  there empties the field. A file is never confirmed for the user: that
-  chooses it and closes the dialog before they've seen what went in (as
-  first built), and pasting the path alone (as built next) left the dialog
-  showing another folder. Its menu (`pickingMenu`, decision 086): Show in
+  the field), the keys there. The folder is opened through the dialog's
+  address bar: Alt+D (sent as keys, the dialog in front), the path put in
+  the field that appears (`isAddressField`), Enter posted to it, a step
+  every `pickerRecheck`. The dialog itself is never confirmed. Confirming it
+  with a file chose the file and closed it before the user had seen what
+  went in (as first built); with a folder in "File name" it opens the folder
+  in an Open or Save dialog, but a folder picker takes that as its answer
+  and closes too (as built third, and found on a real PC). Pasting the path
+  alone (as built second) left the dialog showing another folder. An
+  old-style dialog has no such bar: it gets the whole path in "File name".
+  Its menu (`pickingMenu`, decision 086): Show in
   dialog (a folder: Open folder), Go to its folder, Copy path; nothing that
   starts something else, and no "Remove from history", as the card shows no
   history.
-- *Where it hangs* (`placeByDialog`). Its layer is the canvas's size with
-  the island centred along its top, so it's moved with the dialog as one
-  piece, by moving windows, with no morph to lag behind. It hangs from the
-  dialog's bottom edge, and its card, with less than `pickerCardRoom` there,
-  moves up over the dialog's lower part. With no room for the pill under the
-  dialog it stands on the dialog's top edge instead: the layer's bottom is
-  the dialog's top, its scenes are laid out standing (`standingOn`: the
-  bottom edge fixed, so the card grows upward from where the pill is), and
-  the shape is the other way up, flat and flared along its bottom
-  (`Scene::standing`, the blob's `shape.Up`), so it flows into the dialog.
-  What's in it is laid out as ever. A dialog as tall as the screen has no
-  side to give, so the island floats inside it: a pill round all over, with
-  no flares (`Scene::floating`), `pickerFloatGap` above the bottom of the
-  file list (the `SHELLDLL_DefView` child's rectangle), which keeps the
-  list's scrollbar in sight, and standing, so its card opens upward over the
-  list. Hung from the dialog's top over the title bar, as tried first, it
-  showed every pixel the frame was off by. The dialog's frame is read once
-  more `pickerRecheck` after its last move: a maximize is reported mid-way.
-  It's taken less the one-pixel border Windows draws inside it, so no line
-  shows between the dialog and its island.
+- *Where it is* (`placeByDialog`). Its layer is the canvas's size with the
+  island centred in it, so it's moved with the dialog as one piece, by
+  moving windows, with no morph to lag behind. It floats inside the dialog:
+  a pill round all over, with no flares (`Scene::floating`),
+  `pickerFloatGap` above the bottom of the file list (the `SHELLDLL_DefView`
+  child's rectangle), which keeps the list's scrollbar in sight. It stands
+  there (`standingOn`: its bottom edge fixed), so its card opens upward over
+  the list. Its rim goes all the way round in `pickerOutlineColor`, glass or
+  not: with no screen edge behind it, a dark island on a dark dialog all but
+  vanished. Hanging from the dialog's bottom edge, standing on its top one
+  with the shape the other way up (`Scene::standing`, the blob's `shape.Up`)
+  and hanging inside from its top were each built first; each depended on
+  the room around the dialog and showed every pixel its frame was off by, and
+  the user picked the one that's the same everywhere. They remain for a
+  dialog whose file list isn't found. The dialog's frame is read once more
+  `pickerRecheck` after its last move (a maximize is reported mid-way), less
+  the one-pixel border Windows draws inside it.
 - *Its own manners.* It can't be lifted. Its card has no top band that
   closes it (`Content::noTopBand`, decision 108): its top is the dialog's
   edge. It fades in and out over `pickerFade`. Search's shortcut, with a
@@ -94,13 +95,17 @@ Two builds came first, and both were turned down on a real PC:
   heard there either: Windows gives a low-level keyboard hook none of an
   elevated window's keys. Listary has the same limits. Getting past them
   means a signed `uiAccess` build; not done here.
-- Standing, a card taller than the room over the dialog is cut off by the
-  screen's top, and a press still squashes the island toward its top.
+- A card taller than the room above the pill is cut off by the screen's
+  top, and a press still squashes the island toward its top.
+- The outline is light: a light theme's island on a light dialog has only
+  its shadow. `pickerOutlineColor` can be set per theme.
+- Alt+D is typed for the user: a modifier they still hold is let go first,
+  and for `pickerRecheck` the keys are the dialog's.
 - The dialog's island is drawn at the main island's monitor's scale: on
   another monitor with another scale it's that much larger or smaller.
-- The text goes with a timeout (`pickerSendTimeout`) and the confirm is
-  posted, so a hung app or the dialog's own box ("can't be found") never
-  holds the island (decision 144).
+- Text goes with a timeout (`pickerSendTimeout`) and Enter is posted, so a
+  hung app or the dialog's own box ("can't be found") never holds the island
+  (decision 144).
 - A folder that takes longer than `pickerRecheck` to open may empty the
   field after the name went in.
 - `At` is a trade: a second island for a few dozen lines, against globals

@@ -383,6 +383,7 @@ const Field kFields[] = {
     { "toastShadowColor", &Tokens::toastShadowColor },
     { "glassShadowColor", &Tokens::glassShadowColor },
     { "glassRimColor", &Tokens::glassRimColor },
+    { "pickerOutlineColor", &Tokens::pickerOutlineColor },
     { "glassLuminosityColor", &Tokens::glassLuminosityColor },
     { "pomodoroFocusColor", &Tokens::pomodoroFocusColor },
     { "pomodoroBreakColor", &Tokens::pomodoroBreakColor },

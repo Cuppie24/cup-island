@@ -38,18 +38,22 @@ bool isFileNameField(const std::vector<std::string>& chain)
     return true;
 }
 
+bool isAddressField(const std::vector<std::string>& chain)
+{
+    return !chain.empty() && chain.back() == "Edit" && has(chain, "Address Band Root");
+}
+
 DialogPlace placeByDialog(Rect dialog, std::optional<float> listBottom, Rect workArea, Vec2 canvas, float pillHeight, bool cardOpen)
 {
     float bottom = dialog.y + dialog.height, floor = workArea.y + workArea.height;
     float left = dialog.x + dialog.width / 2 - canvas.x / 2;
     float room = workArea.x + workArea.width - canvas.x; // the rightmost it may start
     left = room < workArea.x ? workArea.x : std::clamp(left, workArea.x, room);
-    // Which side, by the resting pill alone: a card opens where its pill is.
+    if (listBottom) return { { snapEdge(left), snapEdge(*listBottom - tokens().pickerFloatGap - canvas.y) }, true, true };
+    // The list not found. Which side, by the resting pill alone: a card opens where its pill is.
     bool fitsUnder = bottom + pillHeight <= floor;
     bool fitsAbove = dialog.y - pillHeight >= workArea.y;
     if (!fitsUnder && fitsAbove) return { { snapEdge(left), snapEdge(dialog.y - canvas.y) }, true };
-    // No side to give: inside. Floating over the bottom of the file list, or, that not found, from the dialog's top.
-    if (!fitsUnder && listBottom) return { { snapEdge(left), snapEdge(*listBottom - tokens().pickerFloatGap - canvas.y) }, true, true };
     if (!fitsUnder) return { { snapEdge(left), snapEdge(std::max(dialog.y, workArea.y)) }, false };
     float top = cardOpen ? std::max(std::min(bottom, floor - tokens().pickerCardRoom), workArea.y) : bottom;
     return { { snapEdge(left), snapEdge(top) }, false };

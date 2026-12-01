@@ -23,6 +23,9 @@ bool mayBecomeFileDialog(const std::string& windowClass, const std::vector<std::
 // `chain`: the classes from the dialog's child down to a control. True for
 // its "File name" field: an Edit that isn't the address bar's or search's.
 bool isFileNameField(const std::vector<std::string>& chain);
+// ...and for its address bar while it's being typed in (an Edit only then):
+// where a folder's path, entered, takes the dialog without confirming it.
+bool isAddressField(const std::vector<std::string>& chain);
 
 // --- Where its island hangs --------------------------------------------------
 // The island's render layer there: `canvas` big, the island centred along its
@@ -42,15 +45,16 @@ struct DialogPlace {
 // pixels), if the platform found it; `workArea`: its monitor less the
 // taskbar; `pillHeight`: the resting island's.
 //   - Centred on the dialog, and kept on the screen sideways.
+//   - With the file list found it floats inside the dialog, always: a round
+//     pill pickerFloatGap above the bottom of the list (clear of the list's
+//     scrollbar), standing, so its card opens upward over the list. The rest
+//     is for a dialog whose list wasn't found:
 //   - It hangs from the dialog's bottom edge. With no room for the pill
 //     between there and the bottom of the work area, it stands on the
 //     dialog's top edge instead, and its card opens upward from there, as
 //     far as the screen goes.
-//   - With no room above either (a dialog as tall as the screen), it floats
-//     inside the dialog: a round pill pickerFloatGap above the bottom of the
-//     file list (clear of the list's scrollbar), its card opening upward
-//     over the list. With the list not found: hung from the dialog's top
-//     edge, over the title bar, opening down.
+//   - With no room above either (a dialog as tall as the screen), it hangs
+//     inside, from the dialog's top edge, over the title bar, opening down.
 //   - Hanging under the dialog, an open card needs pickerCardRoom above the
 //     bottom of the work area: it moves up over the dialog's lower part to have it.
 DialogPlace placeByDialog(Rect dialog, std::optional<float> listBottom, Rect workArea, Vec2 canvas, float pillHeight, bool cardOpen);

@@ -102,6 +102,7 @@ public:
 
 private:
     void playScale(float scale, Ms duration, Bezier curve);
+    void outlineFloating(Ms duration); // floating: the rim all the way round, in pickerOutlineColor
     void setAttached(bool on); // to the screen edge: flared top corners; off it (dragged): round
     void startFollowing(std::wstring const& expression); // Offset follows drag_ (the cursor)
     void land(Vec2 fling);                               // ...until let go: springs to offset_
