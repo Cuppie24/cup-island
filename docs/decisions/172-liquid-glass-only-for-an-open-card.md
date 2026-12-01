@@ -1,6 +1,6 @@
 # 172: Liquid glass is drawn only for an open card
 
-Status: Accepted; built, not yet run on Windows (amends 165)
+Status: Accepted; built, not yet run on Windows (amends 165); when the capture switches: 186
 
 **Context.** Liquid glass (decision 165) bends a captured picture of the
 desktop. The capture is its cost, and that cost has nothing to do with the
