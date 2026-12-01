@@ -361,10 +361,10 @@ void SearchProvider::publish()
         // A file dialog's island (decision 181): its one activity, so its pill
         // says what it's for and a click opens the card. Hung from the dialog,
         // the card has no top band to click.
-        c.label = "Find a file";
+        c.label = "Fast search";
         c.noTopBand = true;
         c.compactLeading = { row({ Icon{ Glyph::Search } }, Align::Center) };
-        c.compactCenter = { row({ Text{ .value = "Find a file", .style = TextStyle::Body } }, Align::Center) };
+        c.compactCenter = { row({ Text{ .value = "Fast search", .style = TextStyle::Body } }, Align::Center) };
         c.minimal = { row({ Icon{ Glyph::Search } }, Align::Center) };
         host_->startActivity({ .id = kPanelId, .content = std::move(c) });
         return;

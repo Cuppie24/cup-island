@@ -60,7 +60,7 @@ void runSearchPickingTests()
 
     // On the dialog's island it's an activity: a pill that says what it's for, and its card.
     expect(host.published.empty() && !host.started.empty() && host.started.back().id == "search", "an activity on the dialog's island, not a page-row button");
-    expect(card().compactLeading.size() == 1 && std::holds_alternative<Icon>(card().compactLeading[0].items[0]) && card().label == "Find a file",
+    expect(card().compactLeading.size() == 1 && std::holds_alternative<Icon>(card().compactLeading[0].items[0]) && card().label == "Fast search",
            "its pill: a search glyph and what it's for");
     expect(card().noTopBand && card().hidesTabs && card().fieldFirst == search_action::kGo, "its card: the field first, no tabs, no top band to click");
     expect(std::get<TextInput>(card().expandedCenter[0].items[0]).placeholder == "Find a file for this dialog", "the field says what it's for");

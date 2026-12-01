@@ -43,7 +43,7 @@ Two builds came first, and both were turned down on a real PC:
   so the island runs exactly the code it ran before. One timer serves both.
 - *Its one activity.* A second `SearchProvider` (`SearchHooks::forDialog`)
   in that registry, kept in memory only. It's an activity there: a pill
-  with a search glyph and "Find a file", whose card is the search card:
+  with a search glyph and "Fast search", whose card is the search card:
   files and folders only, nothing before something is typed. A result is
   shown in the dialog (`SearchHooks::giveToDialog`): the dialog opens its
   folder, and a file's name is put in "File name" (`isFileNameField` picks
