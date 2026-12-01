@@ -272,6 +272,7 @@ if(WIN32)
         src/platform/segments_parts.cpp
         src/platform/shine.cpp
         src/platform/list_viewports.cpp
+        src/platform/file_dialog_select.cpp
         src/platform/file_dialog_watcher.cpp
         src/platform/file_watcher.cpp
         src/platform/foreground.cpp
@@ -324,7 +325,7 @@ if(WIN32)
     set_source_files_properties(assets/cup_island.rc PROPERTIES OBJECT_DEPENDS
         "${CMAKE_SOURCE_DIR}/assets/cup_island.ico;${CMAKE_SOURCE_DIR}/assets/grab.cur;${CMAKE_SOURCE_DIR}/assets/grabbing.cur")
     target_include_directories(CupIsland PRIVATE "${CMAKE_BINARY_DIR}/generated") # cup_version.h, for the code and the .rc
-    target_link_libraries(CupIsland PRIVATE cup_providers WindowsApp CoreMessaging User32 Advapi32 Ole32 Dbghelp d3d11 d3dcompiler d2d1 dxguid dwrite dxgi dwmapi shell32 Shcore wevtapi
+    target_link_libraries(CupIsland PRIVATE cup_providers WindowsApp CoreMessaging User32 Advapi32 Ole32 OleAut32 Dbghelp d3d11 d3dcompiler d2d1 dxguid dwrite dxgi dwmapi shell32 Shcore wevtapi
         pdh iphlpapi setupapi) # the statistics reader: counters, adapters, the device tree (decision 173)
     # Release: a GUI app, no console window (quit from the tray icon). Debug keeps
     # the console for the log. mainCRTStartup lets main() stay the entry point.
