@@ -31,9 +31,9 @@ void watchFileDialogs(std::function<void(std::optional<FileDialogSeen>)> onChang
 
 // Shows `folder` in the dialog being watched and puts `name` (a file in it,
 // or nothing) in its "File name" field, both UTF-8. The dialog comes in
-// front and is taken there through its address bar (Alt+D, the path,
-// Enter), a step every pickerRecheck; then the name goes in, the keys with
-// it. The dialog is never confirmed: that chooses, and closes it, which is
+// front and is taken there through its address bar (asked to become a
+// field, the path put in it, Enter), a step every pickerRecheck; then the
+// name goes in, the keys with it. The dialog is never confirmed: that chooses, and closes it, which is
 // the user's to do. An old-style dialog, with no such bar, gets the whole
 // path in "File name" instead. False if there's no dialog or it can't be
 // reached (an elevated app's, from an island that isn't): that dialog is

@@ -9,6 +9,8 @@
 
 #include <dwmapi.h>
 
+#include <initializer_list>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -265,48 +267,94 @@ void CALLBACK onArrived(HWND, UINT, UINT_PTR id, DWORD)
     if (HWND dialog = targetStill(id)) fillName(dialog, g_name);
 }
 
-// Alt+D has turned the address bar into a field: the folder goes in it and
-// Enter is pressed there, which takes the dialog to the folder and nothing else.
-void CALLBACK onAddressOpen(HWND, UINT, UINT_PTR id, DWORD)
+// A control of the dialog's by class, the first visible one.
+HWND childOfClass(HWND dialog, const char* className)
+{
+    for (HWND control : inside(dialog))
+        if (IsWindowVisible(control) && classOf(control) == className) return control;
+    return nullptr;
+}
+
+// Keys, as from the keyboard, to the window in front. Modifiers the user
+// still holds from the shortcut that picked (Ctrl+Shift+E) are let go first,
+// or it would be another shortcut.
+void pressKeys(std::initializer_list<int> chord)
+{
+    std::vector<INPUT> keys;
+    auto key = [&](int vk, bool down) {
+        INPUT in{};
+        in.type = INPUT_KEYBOARD;
+        in.ki.wVk = static_cast<WORD>(vk);
+        in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+        keys.push_back(in);
+    };
+    for (int held : { VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN })
+        if (GetAsyncKeyState(held) < 0) key(held, false);
+    for (int vk : chord) key(vk, true);
+    for (auto vk = std::rbegin(chord); vk != std::rend(chord); ++vk) key(*vk, false);
+    SendInput(static_cast<UINT>(keys.size()), keys.data(), sizeof(INPUT));
+}
+
+// The address bar shows crumbs until it's asked to be typed in. Three ways
+// of asking, tried in turn until its field is there (on the user's PC the
+// first one tried, Alt+D, did nothing: that shortcut is another letter in
+// some languages):
+//   0: a click on the crumbs' empty end, posted to it, as the mouse does it;
+//   1: F4, the same in every language, with the keys on the file list first
+//      (in "File name" F4 opens that box's own list instead);
+//   2: Alt+D.
+constexpr int kAddressAttempts = 3;
+int g_attempt = 0;
+
+void askForAddressField(HWND dialog, int attempt)
+{
+    if (attempt == 0) {
+        HWND crumbs = childOfClass(dialog, "Breadcrumb Parent");
+        RECT r{};
+        if (!crumbs || !GetClientRect(crumbs, &r)) return;
+        POINT at{ r.right - 6, (r.top + r.bottom) / 2 }; // past the last crumb
+        HWND under = RealChildWindowFromPoint(crumbs, at);
+        if (!under) under = crumbs;
+        MapWindowPoints(crumbs, under, &at, 1);
+        PostMessageW(under, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(at.x, at.y));
+        PostMessageW(under, WM_LBUTTONUP, 0, MAKELPARAM(at.x, at.y));
+    } else if (attempt == 1) {
+        if (HWND list = childOfClass(dialog, "SHELLDLL_DefView")) {
+            DWORD_PTR ignored = 0;
+            SendMessageTimeoutW(dialog, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(list), TRUE, SMTO_ABORTIFHUNG, sendWait(), &ignored);
+        }
+        pressKeys({ VK_F4 });
+    } else {
+        pressKeys({ VK_MENU, 'D' });
+    }
+}
+
+// After an ask: is the address bar a field now? Then the folder goes in it
+// and Enter is pressed there, which takes the dialog to the folder and
+// nothing else. If not, the next way of asking.
+void CALLBACK onAddressAsked(HWND, UINT, UINT_PTR id, DWORD)
 {
     HWND dialog = targetStill(id);
     if (!dialog) return;
     HWND address = findField(dialog, isAddressField);
-    if (!address || !setText(address, g_folder)) {
-        // An old-style dialog has no such bar (or the keys didn't reach it):
-        // the whole path in "File name", for the user to confirm.
-        logLine("file dialog: no address bar to type in; the path goes in File name");
-        fillName(dialog, g_name.empty() ? g_folder : g_folder + L"\\" + g_name);
+    if (address && setText(address, g_folder)) {
+        logLine("file dialog: address bar opened by way %d", g_attempt);
+        LPARAM scan = static_cast<LPARAM>(MapVirtualKeyW(VK_RETURN, MAPVK_VK_TO_VSC)) << 16;
+        PostMessageW(address, WM_KEYDOWN, VK_RETURN, scan | 1);
+        PostMessageW(address, WM_KEYUP, VK_RETURN, scan | 0xC0000001);
+        g_target = dialog;
+        after(onArrived);
         return;
     }
-    LPARAM scan = static_cast<LPARAM>(MapVirtualKeyW(VK_RETURN, MAPVK_VK_TO_VSC)) << 16;
-    PostMessageW(address, WM_KEYDOWN, VK_RETURN, scan | 1);
-    PostMessageW(address, WM_KEYUP, VK_RETURN, scan | 0xC0000001);
-    g_target = dialog;
-    after(onArrived);
-}
-
-// Alt+D, as from the keyboard: the dialog's own shortcut for typing in its
-// address bar, the same in every language. Modifiers the user still holds
-// from the shortcut that picked (Ctrl+Shift+E) are let go first, or it would
-// be another shortcut. The dialog must be in front: the keys go where the keys are.
-void pressAddressShortcut()
-{
-    std::vector<INPUT> keys;
-    auto key = [&](WORD vk, bool down) {
-        INPUT in{};
-        in.type = INPUT_KEYBOARD;
-        in.ki.wVk = vk;
-        in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
-        keys.push_back(in);
-    };
-    for (int held : { VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LWIN, VK_RWIN })
-        if (GetAsyncKeyState(held) < 0) key(static_cast<WORD>(held), false);
-    key(VK_MENU, true);
-    key('D', true);
-    key('D', false);
-    key(VK_MENU, false);
-    SendInput(static_cast<UINT>(keys.size()), keys.data(), sizeof(INPUT));
+    if (++g_attempt < kAddressAttempts) {
+        askForAddressField(dialog, g_attempt);
+        g_target = dialog;
+        after(onAddressAsked);
+        return;
+    }
+    // An old-style dialog has no such bar: the whole path in "File name", for the user to confirm.
+    logLine("file dialog: no address bar to type in; the path goes in File name");
+    fillName(dialog, g_name.empty() ? g_folder : g_folder + L"\\" + g_name);
 }
 
 } // namespace
@@ -331,11 +379,12 @@ bool giveToFileDialog(const std::string& folder, const std::string& name)
     // opens it in an Open or Save dialog, but a folder picker takes it as
     // the answer and closes. The address bar only ever goes somewhere.
     SetForegroundWindow(g_dialog); // the island's card had the keys: back to the dialog
-    pressAddressShortcut();
     g_target = g_dialog;
     g_folder = widen(folder);
     g_name = widen(name);
-    after(onAddressOpen);
+    g_attempt = 0;
+    askForAddressField(g_dialog, g_attempt);
+    after(onAddressAsked);
     return true;
 }
 

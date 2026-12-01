@@ -48,9 +48,13 @@ Two builds came first, and both were turned down on a real PC:
   shown in the dialog (`SearchHooks::giveToDialog`): the dialog opens its
   folder, and a file's name is put in "File name" (`isFileNameField` picks
   the field), the keys there. The folder is opened through the dialog's
-  address bar: Alt+D (sent as keys, the dialog in front), the path put in
-  the field that appears (`isAddressField`), Enter posted to it, a step
-  every `pickerRecheck`. The dialog itself is never confirmed. Confirming it
+  address bar: it's asked to become a field, the path is put in the field
+  that appears (`isAddressField`) and Enter is posted to it, a step every
+  `pickerRecheck`. Asked three ways in turn until the field is there: a
+  click posted to the crumbs' empty end; F4 with the keys on the file list;
+  Alt+D. (Alt+D alone, tried first, did nothing on the user's Russian
+  Windows: that shortcut is another letter in some languages. The log says
+  which way worked.) The dialog itself is never confirmed. Confirming it
   with a file chose the file and closed it before the user had seen what
   went in (as first built); with a folder in "File name" it opens the folder
   in an Open or Save dialog, but a folder picker takes that as its answer
@@ -99,8 +103,8 @@ Two builds came first, and both were turned down on a real PC:
   top, and a press still squashes the island toward its top.
 - The outline is light: a light theme's island on a light dialog has only
   its shadow. `pickerOutlineColor` can be set per theme.
-- Alt+D is typed for the user: a modifier they still hold is let go first,
-  and for `pickerRecheck` the keys are the dialog's.
+- F4 and Alt+D, when the click doesn't do it, are typed for the user: a
+  modifier they still hold is let go first.
 - The dialog's island is drawn at the main island's monitor's scale: on
   another monitor with another scale it's that much larger or smaller.
 - Text goes with a timeout (`pickerSendTimeout`) and Enter is posted, so a
