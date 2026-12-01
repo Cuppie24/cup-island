@@ -124,6 +124,7 @@ private:
     wuc::CompositionVisualSurface snapshot_{ nullptr }; // ...live: the shadow's mask, and the glass's
     wuc::DropShadow shadow_{ nullptr };
     void buildShadow(wuc::Compositor const& compositor, wuc::ContainerVisual const& parent);
+    void placeTwin(wuc::Compositor const& compositor); // twin_ round outline_, wherever the body is (decision 187)
     void applyShadow(); // colour, blur, offset from tokens
     // Glass (decision 089): a sprite between the outline and the body showing
     // the desktop behind, blurred, cut to the outline's snapshot. Made the

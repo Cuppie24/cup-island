@@ -731,6 +731,9 @@ void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
         // A level (a volume) is heard as it's dragged, not only when it's let go (decision 180).
         routeLevel(*s.pointer.scrub, s.pointer.scrubFraction);
     }
+    // The same point again: Windows' own repeat, one for every frame the window morphs under a still
+    // pointer. Nothing new for the state, the layout or the renderer: only what's under it may have changed (decision 187).
+    if (!moved) return updateHover(s);
     dispatch(PointerMoved{}, "pointer"); // keeps Expanded open while in use; refreshes hover
 }
 

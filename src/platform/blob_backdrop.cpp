@@ -58,7 +58,7 @@ void Blob::buildShadow(Compositor const& c, ContainerVisual const& parent)
     // so the glass stair-stepped round the corners under the smooth tint.
     outline_.BorderMode(CompositionBorderMode::Soft);
     bind(c, outline_, L"Size", L"pill.Size", body_, shape_);
-    bind(c, outline_, L"Offset", L"pill.Offset", body_, shape_);
+    // Its Offset: placeTwin()'s, below: where the body is, counted from its layer's corner.
     // Not its Scale: that's its layer's, below (decision 097).
     addBackground(c, outline_, shape_, solid_.gradient);
     // Always overlapping the body, even as glass: the twin is the glass's
@@ -79,21 +79,47 @@ void Blob::buildShadow(Compositor const& c, ContainerVisual const& parent)
     coverBodyAndEars(c, caster_, body_, shape_);
     caster_.Shadow(shadow_);
     parent.Children().InsertAtTop(caster_);
-    // A layer, made see-through as one: as glass it's the island's tint
-    // (decision 097). From the parent's origin past the body's far corner
-    // (its right ear included), where the twin can be.
+    // A layer, made see-through as one: as glass it's the island's tint (decision 097).
     twin_ = c.CreateLayerVisual();
-    bind(c, twin_, L"Size", L"Vector2(pill.Offset.X + pill.Size.X + " + kEarSize + L" + 2, pill.Offset.Y + pill.Size.Y + 2)", body_, shape_);
     twin_.Children().InsertAtTop(outline_);
+    placeTwin(c);
     // The press's shrink (and any scale) is the layer's, about the body's
-    // centre point in the parent's space: the twin on screen shrinks with the
-    // body, but its snapshot, drawn without its parents, stays full size. The
-    // glass and the shadow scale it with themselves (coverBodyAndEars);
-    // scaled in the snapshot too, the glass's cut shrank twice while the pill
-    // was held, and a gap opened at its corners (decision 097).
-    bind(c, twin_, L"CenterPoint", L"pill.Offset + pill.CenterPoint", body_, shape_);
+    // centre point: the twin on screen shrinks with the body, but its
+    // snapshot, drawn without its parents, stays full size. The glass and the
+    // shadow scale it with themselves (coverBodyAndEars); scaled in the
+    // snapshot too, the glass's cut shrank twice while the pill was held, and
+    // a gap opened at its corners (decision 097).
     bind(c, twin_, L"Scale", L"pill.Scale", body_, shape_);
     parent.Children().InsertAtTop(twin_); // above the shadow, below the body (inserted next)
+}
+
+void Blob::placeTwin(Compositor const& c)
+{
+    // A layer is an offscreen picture its own size, made anew on every frame
+    // of a morph (the twin changes shape). So it's the twin's size, 2 px to
+    // spare all round, not the parent's from its corner to the twin's far
+    // one: that was half the monitor wide for an island in the middle
+    // (decision 187). Its corner on whole pixels, and the twin inside by the
+    // rest, so every pixel of the twin is where it was.
+    const std::wstring left = L"Floor(pill.Offset.X - " + kEarSize + L" - 2)", top = L"Floor(pill.Offset.Y - 2)";
+    try {
+        bind(c, twin_, L"Offset", L"Vector3(" + left + L", " + top + L", 0)", body_, shape_);
+        bind(c, twin_, L"Size",
+             L"Vector2(Floor(pill.Offset.X + pill.Size.X + " + kEarSize + L" + 3) - " + left + L", Floor(pill.Offset.Y + pill.Size.Y + 3) - " + top + L")",
+             body_, shape_);
+        // The body's centre point, in the layer.
+        bind(c, twin_, L"CenterPoint", L"Vector3(pill.Offset.X + pill.CenterPoint.X - " + left + L", pill.Offset.Y + pill.CenterPoint.Y - " + top + L", 0)",
+             body_, shape_);
+        bind(c, outline_, L"Offset", L"Vector3(pill.Offset.X - " + left + L", pill.Offset.Y - " + top + L", 0)", body_, shape_);
+    } catch (winrt::hresult_error const& e) {
+        // Not taken: as it was, from the parent's corner past the twin's far one.
+        logGlassError("the twin's layer can't follow the island, so it spans from the screen's corner", "layer", e);
+        twin_.StopAnimation(L"Offset");
+        twin_.Offset({ 0.0f, 0.0f, 0.0f });
+        bind(c, twin_, L"Size", L"Vector2(pill.Offset.X + pill.Size.X + " + kEarSize + L" + 2, pill.Offset.Y + pill.Size.Y + 2)", body_, shape_);
+        bind(c, twin_, L"CenterPoint", L"pill.Offset + pill.CenterPoint", body_, shape_);
+        bind(c, outline_, L"Offset", L"pill.Offset", body_, shape_);
+    }
 }
 
 void Blob::applyShadow()
