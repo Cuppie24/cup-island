@@ -51,11 +51,12 @@ struct SearchHooks {
     std::function<bool(const std::string& path)> properties;      // Explorer's Properties window
     std::function<bool(const std::string& text)> copyText;        // onto the clipboard
     std::function<bool(const std::string& path)> copyFile;        // the file itself, as Explorer's Copy does
-    // Gives a path to the file dialog in front, as if typed into its "File
-    // name" (decision 181); the user confirms it there, the dialog isn't
-    // closed for them. False if the dialog didn't take it (an elevated app's): the dialog
-    // is in front all the same, for the path to be pasted by hand.
-    std::function<bool(const std::string& path)> giveToDialog;
+    // Shows `folder` in the file dialog in front, with `name` (a file in it,
+    // or "") in its "File name" (decision 181). The dialog opens the folder;
+    // choosing the file, which closes it, is left to the user. False if the
+    // dialog didn't take it (an elevated app's): the dialog is in front all
+    // the same, for the path to be pasted by hand.
+    std::function<bool(const std::string& folder, const std::string& name)> giveToDialog;
     // This one is a file dialog's (decision 181): it picks a file for it.
     bool forDialog = false;
     // A result's icon as Windows draws it (a file's, an app's), resultIconSize
@@ -83,7 +84,7 @@ inline constexpr const char* kForget = "search.forget."; // Remove from history
 inline constexpr const char* kAppSettings = "search.appSettings.";
 inline constexpr const char* kUninstall = "search.uninstall.";
 inline constexpr const char* kProperties = "search.properties.";
-inline constexpr const char* kShowFolder = "search.showFolder."; // picking (decision 181): the result's folder's path to the dialog
+inline constexpr const char* kShowFolder = "search.showFolder."; // picking (decision 181): the dialog goes to the result's folder
 } // namespace search_action
 
 class SearchProvider : public Provider {
@@ -127,7 +128,8 @@ private:
     void menuAction(const std::string& verb, std::size_t index); // a menu item's, other than Open and Reveal
     // Picking (decision 181): to the dialog; one that doesn't take it (an elevated
     // app's) gets it on the clipboard instead, with an alert on the dialog's island saying where to paste it.
-    bool giveOrCopy(const std::string& path);
+    // `folder`, `name`: SearchHooks::giveToDialog's; `path`: what's copied instead.
+    bool giveOrCopy(const std::string& folder, const std::string& name, const std::string& path);
     bool forget(const Result& r);                               // Remove from history
     std::shared_ptr<const ImageData> iconFor(const std::string& target); // asks Windows the first time
 

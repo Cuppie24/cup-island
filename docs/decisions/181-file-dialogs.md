@@ -45,13 +45,18 @@ Two builds came first, and both were turned down on a real PC:
   in that registry, kept in memory only. It's an activity there: a pill
   with a search glyph and "Find a file", whose card is the search card:
   files and folders only, nothing before something is typed. A result is
-  given to the dialog (`SearchHooks::giveToDialog`): its path is put in the
-  dialog's "File name" field (`isFileNameField` picks it), as if typed, and
-  no more. The dialog comes in front with the keys in that field; the user
-  presses Open or Save. (Pressing it for them, as first built, closed the
-  dialog before they'd seen what went in.) Its menu (`pickingMenu`, decision
-  086): Paste path, Paste its folder, Copy path; nothing that starts
-  something else, and no "Remove from history", as the card shows no history.
+  shown in the dialog (`SearchHooks::giveToDialog`): the dialog opens its
+  folder, and a file's name is put in "File name" (`isFileNameField` picks
+  the field), the keys there. The folder is opened the way a person does it:
+  its path in "File name", confirmed, which a file dialog answers by going
+  there and staying open; the name follows `pickerRecheck` later, as going
+  there empties the field. A file is never confirmed for the user: that
+  chooses it and closes the dialog before they've seen what went in (as
+  first built), and pasting the path alone (as built next) left the dialog
+  showing another folder. Its menu (`pickingMenu`, decision 086): Show in
+  dialog (a folder: Open folder), Go to its folder, Copy path; nothing that
+  starts something else, and no "Remove from history", as the card shows no
+  history.
 - *Where it hangs* (`placeByDialog`). Its layer is the canvas's size with
   the island centred along its top, so it's moved with the dialog as one
   piece, by moving windows, with no morph to lag behind. It hangs from the
@@ -86,8 +91,11 @@ Two builds came first, and both were turned down on a real PC:
   screen's top, and a press still squashes the island toward its top.
 - The dialog's island is drawn at the main island's monitor's scale: on
   another monitor with another scale it's that much larger or smaller.
-- The text goes with a timeout (`pickerSendTimeout`), so a hung app never
+- The text goes with a timeout (`pickerSendTimeout`) and the confirm is
+  posted, so a hung app or the dialog's own box ("can't be found") never
   holds the island (decision 144).
+- A folder that takes longer than `pickerRecheck` to open may empty the
+  field after the name went in.
 - `At` is a trade: a second island for a few dozen lines, against globals
   that mean "whichever island is being worked on". Anything new that must
   be the main island's alone says so (`g_seat == Seat::Island`, or

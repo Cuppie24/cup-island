@@ -44,7 +44,10 @@ void runSearchPickingTests()
                             .openFile = [&](const std::string& p) { opened.push_back(p); return true; },
                             .exists = [](const std::string&) { return true; },
                             .copyText = [&](const std::string& t) { copied.push_back(t); return true; },
-                            .giveToDialog = [&](const std::string& p) { given.push_back(p); return dialogTakes; },
+                            .giveToDialog = [&](const std::string& folder, const std::string& name) {
+                                given.push_back(folder + " | " + name);
+                                return dialogTakes;
+                            },
                             .forDialog = true,
                             .windowsBuild = 22621 });
     LaunchHistory before;
@@ -72,17 +75,17 @@ void runSearchPickingTests()
 
     // Its menu.
     const Row& fileRow = card().expandedCenter[1];
-    expect(labels(fileRow.menu) == std::vector<std::string>{ "Paste path", "Paste its folder", "Copy path" }, "a file's picking menu");
+    expect(labels(fileRow.menu) == std::vector<std::string>{ "Show in dialog", "Go to its folder", "Copy path" }, "a file's picking menu");
     expect(fileRow.menu[0].bold && fileRow.menu[0].actionId == "search.open.0" && fileRow.menu[1].actionId == "search.showFolder.0",
-           "Paste path is the row's own action; the folder has its own");
-    expect(labels(card().expandedCenter[2].menu) == std::vector<std::string>{ "Paste path", "Paste its folder", "Copy path" }, "a folder's is the same");
+           "Show in dialog is the row's own action; the folder has its own");
+    expect(labels(card().expandedCenter[2].menu) == std::vector<std::string>{ "Open folder", "Go to its folder", "Copy path" }, "a folder's: the dialog opens it");
     SearchProvider::Result remembered{ .file = true, .name = "notes.txt", .target = "C:\\Docs\\notes.txt", .remembered = true };
-    expect(labels(pickingMenu(remembered, 0)) == std::vector<std::string>{ "Paste path", "Paste its folder", "Copy path" },
+    expect(labels(pickingMenu(remembered, 0)) == std::vector<std::string>{ "Show in dialog", "Go to its folder", "Copy path" },
            "no Remove from history: the picking card shows no history");
 
     // Go to its folder: the dialog gets the folder, and the card closes.
     act(search_action::kShowFolder + std::string("0"));
-    expect(given == std::vector<std::string>{ "C:\\Docs" } && host.closed.size() == 1, "Paste its folder gives the dialog the folder's path");
+    expect(given == std::vector<std::string>{ "C:\\Docs | " } && host.closed.size() == 1, "Go to its folder: the dialog opens the folder, nothing in File name");
     act(search_action::kCopyPath + std::string("0"));
     expect(copied == std::vector<std::string>{ "C:\\Docs\\report.pdf" } && host.closed.size() == 1, "Copy path copies, and the card stays");
     act(search_action::kProperties + std::string("0"));
@@ -92,7 +95,7 @@ void runSearchPickingTests()
     // A dialog that doesn't take it (an elevated app's): the path on the clipboard, and an alert on this island saying so.
     dialogTakes = false;
     act(search_action::kOpen + std::string("0"));
-    expect(given.back() == "C:\\Docs\\report.pdf" && opened.empty() && copied.back() == "C:\\Docs\\report.pdf", "refused: its path is copied instead");
+    expect(given.back() == "C:\\Docs | report.pdf" && opened.empty() && copied.back() == "C:\\Docs\\report.pdf", "refused: its whole path is copied instead");
     expect(host.alerts.size() == 1 && host.alerts[0].content.label == "Path copied" && host.alerts[0].activityId.empty() && host.closed.size() == 2,
            "...an alert says to paste it, and the card closes");
     act(search_action::kShowFolder + std::string("0"));
@@ -101,8 +104,10 @@ void runSearchPickingTests()
     // Choose: given to the dialog, not opened.
     dialogTakes = true;
     act(search_action::kGo, "report");
-    expect(given.back() == "C:\\Docs\\report.pdf" && opened.empty() && host.closed.size() == 4 && host.alerts.size() == 2,
-           "Enter gives the top file to the dialog and closes the card");
+    expect(given.back() == "C:\\Docs | report.pdf" && opened.empty() && host.closed.size() == 4 && host.alerts.size() == 2,
+           "Enter: the dialog opens the top file's folder with its name ready, and the card closes");
+    act(search_action::kOpen + std::string("1"));
+    expect(given.back() == "C:\\Docs\\Reports | ", "a folder: the dialog opens it, nothing in File name");
 
     // The island's own Search is the search it always was.
     PickingHost island;

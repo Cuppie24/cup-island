@@ -217,7 +217,8 @@ void SearchProvider::open(std::size_t index)
     bool started = false;
     if (picking_) {
         // Given to the dialog, not opened (decision 181); only files are listed.
-        started = r.file && giveOrCopy(r.target);
+        // A folder is opened in the dialog; a file's folder is, with its name ready to confirm.
+        started = r.file && (r.folder ? giveOrCopy(r.target, {}, r.target) : giveOrCopy(folderOf(r.target), r.name, r.target));
         if (started) {
             opened_.record(recentKey({ .name = r.name, .path = r.target, .folder = r.folder }), host_->wallClock());
             host_->save(kOpenedKey, opened_.save());
@@ -278,7 +279,7 @@ void SearchProvider::menuAction(const std::string& verb, std::size_t index)
     }
     bool started = false;
     if (picking_) { // the picking menu's own; the search menu's others aren't offered there (decision 181)
-        if (verb == A::kShowFolder && !path.empty()) started = giveOrCopy(folderOf(path));
+        if (verb == A::kShowFolder && !path.empty()) started = giveOrCopy(folderOf(path), {}, folderOf(path));
     } else if (verb == A::kAdmin && elevates(r)) started = call(hooks_.runAsAdmin, r.target);
     else if (verb == A::kTerminal) started = call(hooks_.openTerminal, r.folder ? path : folderOf(path));
     else if (verb == A::kProperties) started = call(hooks_.properties, path);
@@ -290,10 +291,10 @@ void SearchProvider::menuAction(const std::string& verb, std::size_t index)
     if (started) host_->closeCard(kPanelId); // out of the way of the window it opened
 }
 
-bool SearchProvider::giveOrCopy(const std::string& path)
+bool SearchProvider::giveOrCopy(const std::string& folder, const std::string& name, const std::string& path)
 {
     if (!hooks_.giveToDialog) return false;
-    if (hooks_.giveToDialog(path)) return true;
+    if (hooks_.giveToDialog(folder, name)) return true;
     // Windows lets nothing be typed into an administrator's window from here,
     // but the clipboard is everyone's: the user pastes and confirms (decision 181).
     if (!hooks_.copyText || !hooks_.copyText(path)) return false;

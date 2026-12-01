@@ -187,7 +187,41 @@ void focusFileDialog()
     if (g_dialog && IsWindow(g_dialog)) SetForegroundWindow(g_dialog);
 }
 
-bool giveToFileDialog(const std::string& path)
+namespace {
+
+UINT_PTR g_nameTimer = 0;
+HWND g_nameDialog{};   // the dialog told to go to a folder...
+std::wstring g_name;   // ...and what goes in its "File name" once it has
+
+bool setText(HWND field, const std::wstring& text)
+{
+    // Into another process, which may hang (decision 144): it gets
+    // pickerSendTimeout, and a hung one is given up on at once.
+    DWORD_PTR taken = 0;
+    UINT wait = static_cast<UINT>(tokens().pickerSendTimeout.count());
+    return SendMessageTimeoutW(field, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(text.c_str()), SMTO_ABORTIFHUNG, wait, &taken) && taken;
+}
+
+// The dialog has gone to the folder: the file's name in "File name", the keys
+// there, the caret after it. Open or Save is the user's to press.
+void CALLBACK onNameTimer(HWND, UINT, UINT_PTR id, DWORD)
+{
+    KillTimer(nullptr, id);
+    g_nameTimer = 0;
+    HWND dialog = std::exchange(g_nameDialog, nullptr);
+    if (!dialog || dialog != g_dialog || !IsWindow(dialog)) return; // it closed, or another is in front
+    HWND field = fileNameField(dialog);
+    if (!field) return;
+    setText(field, g_name);
+    DWORD_PTR ignored = 0;
+    UINT wait = static_cast<UINT>(tokens().pickerSendTimeout.count());
+    SendMessageTimeoutW(dialog, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(field), TRUE, SMTO_ABORTIFHUNG, wait, &ignored);
+    SendMessageTimeoutW(field, EM_SETSEL, static_cast<WPARAM>(g_name.size()), static_cast<LPARAM>(g_name.size()), SMTO_ABORTIFHUNG, wait, &ignored);
+}
+
+} // namespace
+
+bool giveToFileDialog(const std::string& folder, const std::string& name)
 {
     if (!g_dialog || !IsWindow(g_dialog)) return false;
     HWND field = fileNameField(g_dialog);
@@ -195,23 +229,22 @@ bool giveToFileDialog(const std::string& path)
         logLine("file dialog: no File name field found in %ls", describeWindow(g_dialog).c_str());
         return false;
     }
-    // Into another process, which may hang (decision 144): it gets
-    // pickerSendTimeout, and a hung one is given up on at once.
-    std::wstring text = widen(path);
-    DWORD_PTR taken = 0;
-    UINT wait = static_cast<UINT>(tokens().pickerSendTimeout.count());
-    if (!SendMessageTimeoutW(field, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(text.c_str()), SMTO_ABORTIFHUNG, wait, &taken) || !taken) {
+    if (!setText(field, widen(folder))) {
         logLine("file dialog: didn't take the path (error %lu); an elevated app's doesn't", GetLastError());
         SetForegroundWindow(g_dialog); // in front all the same: the path is pasted there by hand
         return false;
     }
-    // Only typed for the user, never confirmed: they look at it and press
-    // Open or Save themselves. So the keys go to the dialog, to that field,
-    // the caret after the path: Enter there is all that's left to do.
-    SetForegroundWindow(g_dialog);
-    DWORD_PTR ignored = 0;
-    SendMessageTimeoutW(g_dialog, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(field), TRUE, SMTO_ABORTIFHUNG, wait, &ignored);
-    SendMessageTimeoutW(field, EM_SETSEL, static_cast<WPARAM>(text.size()), static_cast<LPARAM>(text.size()), SMTO_ABORTIFHUNG, wait, &ignored);
+    SetForegroundWindow(g_dialog); // the island's card had the keys: back to the dialog
+    // A folder in "File name", confirmed, is how a file dialog is told where
+    // to go: it opens the folder and stays open (a file there would be chosen
+    // and close it, which is the user's to do). Posted: the dialog may answer
+    // with a box of its own ("can't be found"), and a sent message would wait for it.
+    PostMessageW(g_dialog, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(g_dialog, IDOK)));
+    // Going there empties the field; the file's name follows once it has (pickerRecheck).
+    if (g_nameTimer) KillTimer(nullptr, g_nameTimer);
+    g_nameDialog = g_dialog;
+    g_name = widen(name);
+    g_nameTimer = SetTimer(nullptr, 0, static_cast<UINT>(tokens().pickerRecheck.count()), onNameTimer);
     return true;
 }
 
