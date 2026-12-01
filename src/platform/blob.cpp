@@ -68,6 +68,7 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     shape_.InsertScalar(L"FlareRadius", tokens().flareRadius);
     shape_.InsertScalar(L"Attached", 1.0f); // hanging from the screen edge: a straight top
     shape_.InsertScalar(L"Flare", 1.0f);    // ...and flared into it (decision 025)
+    shape_.InsertScalar(L"Up", 0.0f);       // 1: standing on a window's top edge, its flat side and flares its bottom (decision 181)
     shape_.InsertScalar(L"LeftEar", 1.0f);  // per side: 0 when flush with the screen's edge (decision 026)
     shape_.InsertScalar(L"RightEar", 1.0f);
     shape_.InsertScalar(L"Overlap", 1.0f);  // ears reach this far into the body: 0 as glass (blob_shape.cpp)

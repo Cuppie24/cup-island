@@ -33,8 +33,10 @@ void place()
     DialogPlace want = placeByDialog(g_dialog->bounds, g_hooks.workAreaOf(g_dialog->bounds), tokens().canvas, modeSize(Mode::Compact).y,
                                      isExpanded(g_hooks.state()));
     if (g_place == want) return; // where it is: a move would start liquid glass over
+    bool turned = !g_place || g_place->above != want.above;
     g_place = want;
     g_hooks.moveTo(want.origin);
+    if (turned) g_hooks.restand(); // dispatches, and so comes back here: by then it's where it is
     // A dragged dialog moves many times a second: liquid glass, which starts
     // a new capture of the screen each time, waits until it rests. An open
     // card (it only moves as it opens or closes) has it at once.
@@ -105,6 +107,8 @@ void refitFilePicker()
     g_place.reset();
     place();
 }
+
+bool filePickerStands() { return g_place && g_place->above; }
 
 bool filePickerShortcut()
 {

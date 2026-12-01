@@ -28,17 +28,21 @@ bool isFileNameField(const std::vector<std::string>& chain);
 // top edge, as on a screen.
 struct DialogPlace {
     Vec2 origin;        // the layer's top left corner, screen pixels, on whole ones
-    bool above = false; // over the dialog's top edge instead of under its bottom one
+    // Standing on the dialog's top edge instead of hanging from its bottom
+    // one: the layer's bottom edge is the dialog's top, and the island is
+    // laid out standing on it (layout.h: standingOn), growing upward.
+    bool above = false;
     bool operator==(const DialogPlace&) const = default;
 };
 // `dialog`: its frame; `workArea`: its monitor less the taskbar; `pillHeight`: the resting island's.
 //   - Centred on the dialog, and kept on the screen sideways.
-//   - Resting, it hangs from the dialog's bottom edge. With no room for the
-//     pill between there and the bottom of the work area, it sits over the
-//     dialog's top edge instead; with none there either (a dialog as tall as
-//     the screen), under it after all, cut off.
-//   - With a card open it's always under, and needs pickerCardRoom above the
-//     bottom of the work area: it moves up over the dialog's lower part to have it.
+//   - It hangs from the dialog's bottom edge. With no room for the pill
+//     between there and the bottom of the work area, it stands on the
+//     dialog's top edge instead, and its card opens upward from there, as
+//     far as the screen goes. With no room above either (a dialog as tall as
+//     the screen, which isn't handled), under it after all, cut off.
+//   - Hanging, an open card needs pickerCardRoom above the bottom of the work
+//     area: it moves up over the dialog's lower part to have it.
 DialogPlace placeByDialog(Rect dialog, Rect workArea, Vec2 canvas, float pillHeight, bool cardOpen);
 
 } // namespace cup

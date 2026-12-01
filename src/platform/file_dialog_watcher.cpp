@@ -205,10 +205,14 @@ bool giveToFileDialog(const std::string& path)
         SetForegroundWindow(g_dialog); // in front all the same: the path is pasted there by hand
         return false;
     }
-    SetForegroundWindow(g_dialog); // the island's card had the keys: back to the dialog, which closes or shows the folder
-    // Its Open / Save button, posted: the dialog may ask its own question
-    // next ("Replace the file?"), and a sent message would wait for the answer.
-    return PostMessageW(g_dialog, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(g_dialog, IDOK))) != 0;
+    // Only typed for the user, never confirmed: they look at it and press
+    // Open or Save themselves. So the keys go to the dialog, to that field,
+    // the caret after the path: Enter there is all that's left to do.
+    SetForegroundWindow(g_dialog);
+    DWORD_PTR ignored = 0;
+    SendMessageTimeoutW(g_dialog, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(field), TRUE, SMTO_ABORTIFHUNG, wait, &ignored);
+    SendMessageTimeoutW(field, EM_SETSEL, static_cast<WPARAM>(text.size()), static_cast<LPARAM>(text.size()), SMTO_ABORTIFHUNG, wait, &ignored);
+    return true;
 }
 
 } // namespace cup::platform

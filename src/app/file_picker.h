@@ -23,6 +23,8 @@ struct FilePickerHooks {
     // ...and, once they're where they'll stay, what's drawn from a picture of
     // the screen behind them (liquid glass) starts over from there.
     std::function<void()> layersMoved;
+    // It changed sides (filePickerStands): laid out again and put there in one step, with no morph across.
+    std::function<void()> restand;
     std::function<void(bool visible)> setVisible; // its windows shown (without taking the keys) or hidden
     std::function<void(bool in)> fade;            // ...fading in from nothing, or out, over pickerFade
     std::function<void()> focus;                  // it takes the keys: its card's field is typed in
@@ -38,6 +40,10 @@ void settleFilePicker();
 
 // Its layer changed size (new tokens, called on the dialog's island): put by the dialog again.
 void refitFilePicker();
+
+// The dialog's island stands on the dialog's top edge (no room under it):
+// its scenes are laid out standing (layout.h: standingOn).
+bool filePickerStands();
 
 // Search's shortcut was pressed. With a file dialog in front it opens the
 // dialog's island's card, and pressed again closes it; true then. False: no

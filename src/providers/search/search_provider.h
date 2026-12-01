@@ -52,8 +52,8 @@ struct SearchHooks {
     std::function<bool(const std::string& text)> copyText;        // onto the clipboard
     std::function<bool(const std::string& path)> copyFile;        // the file itself, as Explorer's Copy does
     // Gives a path to the file dialog in front, as if typed into its "File
-    // name" and confirmed (decision 181): a file is chosen, a folder is gone
-    // to. False if the dialog didn't take it (an elevated app's): the dialog
+    // name" (decision 181); the user confirms it there, the dialog isn't
+    // closed for them. False if the dialog didn't take it (an elevated app's): the dialog
     // is in front all the same, for the path to be pasted by hand.
     std::function<bool(const std::string& path)> giveToDialog;
     // This one is a file dialog's (decision 181): it picks a file for it.
@@ -83,7 +83,7 @@ inline constexpr const char* kForget = "search.forget."; // Remove from history
 inline constexpr const char* kAppSettings = "search.appSettings.";
 inline constexpr const char* kUninstall = "search.uninstall.";
 inline constexpr const char* kProperties = "search.properties.";
-inline constexpr const char* kShowFolder = "search.showFolder."; // picking (decision 181): the dialog goes to the result's folder
+inline constexpr const char* kShowFolder = "search.showFolder."; // picking (decision 181): the result's folder's path to the dialog
 } // namespace search_action
 
 class SearchProvider : public Provider {

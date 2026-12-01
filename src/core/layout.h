@@ -131,6 +131,9 @@ struct Scene {
     Mode mode = Mode::Idle;
     Vec2 size;                     // pill target size, render-layer coordinates
     Vec2 offset;                   // pill target top-left: on the top edge where the island rests (decision 026)
+    // Standing on a window's top edge, not hanging from an edge above it
+    // (decision 181, standingOn): its flat side and flares are its bottom.
+    bool standing = false;
     bool lifted = false;           // held and dragged: floats liftDrop below the edge, all corners round, no flares
     bool flushLeft = false;        // the pill touches the screen's left edge: no flare on that side (decision 026)
     bool flushRight = false;       // the rightmost shape (the bubble in Split) touches the right edge
@@ -160,6 +163,12 @@ using MeasureText = std::function<float(const Text& text)>;
 // `measure` is only needed to centre content of unknown width (Expanded's
 // tabs). Without it, a rough per-character estimate is used (tests).
 Scene layout(const IslandState& state, Ms now, const MeasureText& measure = {});
+
+// `scene` standing on the line `floor` px down its render layer (decision 181):
+// the island upside down in place, not in content. Its bottom edge is on the
+// line whatever its size, so it grows upward; what's in it is laid out as ever.
+// For an island over a window's top edge; a hanging one's offset is its top.
+Scene standingOn(Scene scene, float floor);
 
 // What the interaction layer must cover: the pill, plus the bubble at rest in Split, plus a row's open menu (decision 086).
 Rect interactiveBounds(const Scene& scene);

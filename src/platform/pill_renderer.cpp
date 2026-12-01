@@ -146,6 +146,7 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
     // Lifted (decision 026): it follows the pointer sideways at once, no
     // morph; let go, it glides to where it lands, snapping. Placed first, so
     // the glide knows where that is.
+    pill_.setStanding(scene.standing); // before it's placed: the shape it morphs as (decision 181)
     pill_.place(scene.size, scene.offset, motion.morph);
     pill_.lift(scene.lifted ? std::optional<float>(scene.offset.x + scene.size.x / 2) : std::nullopt, motion.fling);
     placeLiquid(scene, motion.morph);

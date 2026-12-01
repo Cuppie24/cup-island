@@ -25,6 +25,8 @@ void bindToBlob(Compositor const& c, CompositionObject const& target, std::wstri
 // pillCornerRadius(), which content radii are nested in. Dragged off the edge
 // (Attached 0) the top corners round too: the square bubble becomes a circle
 // (decision 025). Built on `target`, whose Size is the body's.
+// Standing on a window's top edge (shape.Up 1, decision 181) it's the other
+// way up: the spare radius hangs below, clipped there, and the top is round.
 CompositionRoundedRectangleGeometry addBackground(Compositor const& c, ShapeVisual const& target, CompositionPropertySet const& shape,
                                                   CompositionBrush const& fill)
 {
@@ -32,7 +34,8 @@ CompositionRoundedRectangleGeometry addBackground(Compositor const& c, ShapeVisu
     bindToBlob(c, background, L"CornerRadius",
         L"Vector2(Min(Min(pill.Size.X, pill.Size.Y) / 2, shape.MaxRadius), Min(Min(pill.Size.X, pill.Size.Y) / 2, shape.MaxRadius))",
         target, shape);
-    bindToBlob(c, background, L"Offset", L"Vector2(0, -shape.Attached * Min(Min(pill.Size.X, pill.Size.Y) / 2, shape.MaxRadius))", target, shape);
+    bindToBlob(c, background, L"Offset", L"Vector2(0, -(1 - shape.Up) * shape.Attached * Min(Min(pill.Size.X, pill.Size.Y) / 2, shape.MaxRadius))",
+               target, shape);
     bindToBlob(c, background, L"Size",
         L"Vector2(pill.Size.X, pill.Size.Y + shape.Attached * Min(Min(pill.Size.X, pill.Size.Y) / 2, shape.MaxRadius))", target, shape);
     auto backgroundShape = c.CreateSpriteShape(background);
@@ -47,7 +50,7 @@ CompositionRoundedRectangleGeometry insetOutline(Compositor const& c, ShapeVisua
     const std::wstring radius = L"Min(Min(pill.Size.X, pill.Size.Y) / 2, shape.MaxRadius)";
     auto outline = c.CreateRoundedRectangleGeometry();
     bindToBlob(c, outline, L"CornerRadius", L"Vector2(Max(" + radius + L" - " + inset + L", 0), Max(" + radius + L" - " + inset + L", 0))", body, shape);
-    bindToBlob(c, outline, L"Offset", L"Vector2(" + inset + L", " + inset + L" - shape.Attached * " + radius + L")", body, shape);
+    bindToBlob(c, outline, L"Offset", L"Vector2(" + inset + L", " + inset + L" - (1 - shape.Up) * shape.Attached * " + radius + L")", body, shape);
     bindToBlob(c, outline, L"Size",
                L"Vector2(Max(pill.Size.X - 2 * " + inset + L", 0), Max(pill.Size.Y + shape.Attached * " + radius + L" - 2 * " + inset + L", 0))",
                body, shape);
@@ -78,10 +81,15 @@ void addEars(Compositor const& c, ShapeVisual const& body, CompositionPropertySe
     // (decision 089), where a see-through overlap would draw a darker line.
     // The twin under the glass always overlaps (`overlap` 1, decision 097):
     // it's the glass's mask, which mustn't have that seam.
+    // Standing (shape.Up 1, decision 181) the ears are beside the bottom edge,
+    // each curving up into the body's side: the square at the bottom, the
+    // circle centred on its top outer corner.
     for (bool left : { true, false }) {
         const std::wstring e = earSize(left);
         auto ring = c.CreateEllipseGeometry();
-        bindToBlob(c, ring, L"Center", left ? L"Vector2(0, " + e + L")" : L"Vector2(Min(" + e + L", " + overlap + L") + " + e + L", " + e + L")", body, shape);
+        const std::wstring centreY = L"(1 - shape.Up) * " + e;
+        bindToBlob(c, ring, L"Center",
+                   left ? L"Vector2(0, " + centreY + L")" : L"Vector2(Min(" + e + L", " + overlap + L") + " + e + L", " + centreY + L")", body, shape);
         bindToBlob(c, ring, L"Radius", L"Vector2(1.5 * " + e + L", 1.5 * " + e + L")", body, shape); // the stroke's middle
         auto stroke = c.CreateSpriteShape(ring);
         stroke.StrokeBrush(left ? leftFill : rightFill);
@@ -92,7 +100,9 @@ void addEars(Compositor const& c, ShapeVisual const& body, CompositionPropertySe
         ear.Shapes().Append(stroke);
         // Min(E, Overlap): no sliver of an ear when there's no flare.
         bindToBlob(c, ear, L"Size", L"Vector2(" + e + L" + Min(" + e + L", " + overlap + L"), " + e + L")", body, shape);
-        bindToBlob(c, ear, L"Offset", left ? L"Vector3(-" + e + L", 0, 0)" : L"Vector3(pill.Size.X - Min(" + e + L", " + overlap + L"), 0, 0)",
+        const std::wstring top = L"shape.Up * (pill.Size.Y - " + e + L")";
+        bindToBlob(c, ear, L"Offset",
+                   left ? L"Vector3(-" + e + L", " + top + L", 0)" : L"Vector3(pill.Size.X - Min(" + e + L", " + overlap + L"), " + top + L", 0)",
                    body, shape);
         body.Children().InsertAtBottom(ear);
     }

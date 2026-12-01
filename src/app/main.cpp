@@ -153,6 +153,7 @@ enum class Seat { Island, Dialog };
 Seat g_seat = Seat::Island; // whose state the globals hold now
 PillRenderer g_dialogRenderer;
 bool g_dialogIsland = false; // built (buildDialogIsland)
+bool g_restand = false;      // its next scene is put in place at once (it changed sides of its dialog)
 struct {
     IslandState state;
     app::Surface surface;
@@ -396,8 +397,12 @@ void dispatch(const Event& event, const char* reason)
     if (next.mode != g_island.scene.mode) {
         logLine("%s -> %s (%s) %s", toString(g_island.scene.mode), toString(next.mode), reason, next.label.c_str());
     }
+    // The file dialog's island over the dialog's top edge (decision 181): standing on it, growing upward.
+    if (g_seat == Seat::Dialog && app::filePickerStands()) next = standingOn(std::move(next), tokens().canvas.y);
     // One motion for the renderer and the window that follows it (decisions 001, 080).
     SceneMotion motion = sceneMotion(g_island.scene, next, flingVelocity(g_drag, t, tokens()), tokens());
+    // ...and when it has just changed sides, it's there in one step: no morph the canvas's height across.
+    if (g_seat == Seat::Dialog && std::exchange(g_restand, false)) motion = SceneMotion{ .morph = Motion{ .duration = Ms{ 1 } } };
     Applying applying; // until the scene is the shown one, or this is left by an exception
     renderer().apply(next, motion);
     Rect bounds = interactiveBounds(next), was = interactiveBounds(g_island.scene);
@@ -1283,6 +1288,10 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
             setRenderOrigin(g_island.input, g_render.left, g_render.top);
         },
         .layersMoved = [] { renderer().layerChanged(); },
+        .restand = [] {
+            g_restand = true;
+            dispatch(Tick{}, "the dialog's island changed sides");
+        },
         .setVisible = [](bool visible) {
             ShowWindow(g_render.hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
             ShowWindow(g_inputHwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);

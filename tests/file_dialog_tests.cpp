@@ -2,6 +2,7 @@
 // controls is the "File name" field, and where the island hangs under it.
 
 #include "core/file_dialog.h"
+#include "core/layout.h"
 #include "core/tokens.h"
 #include "expect.h"
 
@@ -40,11 +41,11 @@ void runFileDialogTests()
            "a card that doesn't fit under it moves up over the dialog");
     expect(placeByDialog({ 500, 0, 900, 400 }, work, canvas, pill, true) == DialogPlace{ { 650, 400 }, false }, "a card that fits stays under it");
     expect(placeByDialog({ 500, 404, 900, 600 }, work, canvas, pill, false) == DialogPlace{ { 650, 1004 }, false }, "just room under it: under it");
-    expect(placeByDialog({ 500, 405, 900, 600 }, work, canvas, pill, false) == DialogPlace{ { 650, 377 }, true },
-           "a pixel short: over the dialog's top edge");
-    expect(placeByDialog({ 500, 400, 900, 900 }, work, canvas, pill, false).above, "a dialog going behind the taskbar: over its top");
-    expect(placeByDialog({ 500, 405, 900, 600 }, work, canvas, pill, true) == DialogPlace{ { 650, 1032 - card }, false },
-           "...and its card opens under, as any");
+    expect(placeByDialog({ 500, 405, 900, 600 }, work, canvas, pill, false) == DialogPlace{ { 650, 405 - 500 }, true },
+           "a pixel short: standing on the dialog's top edge, the layer's bottom on it");
+    expect(placeByDialog({ 500, 400, 900, 900 }, work, canvas, pill, false).above, "a dialog going behind the taskbar: on its top");
+    expect(placeByDialog({ 500, 405, 900, 600 }, work, canvas, pill, true) == placeByDialog({ 500, 405, 900, 600 }, work, canvas, pill, false),
+           "...and its card opens there too, upward: the layer doesn't move");
     expect(placeByDialog({ 500, 10, 900, 1022 }, work, canvas, pill, false) == DialogPlace{ { 650, 1032 }, false },
            "no room above either (a dialog as tall as the screen): under it, cut off");
     expect(placeByDialog({ -200, 200, 900, 600 }, work, canvas, pill, false).origin.x == 0, "a dialog half off the left edge: kept on the screen");
@@ -52,6 +53,14 @@ void runFileDialogTests()
     expect(placeByDialog({ 2100, 200, 900, 600 }, { 1920, 0, 1920, 1032 }, canvas, pill, false).origin.x == 2250, "on whichever monitor the dialog is");
     expect(placeByDialog(dialog, { 0, 0, 500, 1032 }, canvas, pill, false).origin.x == 0, "a screen narrower than the canvas: from its left edge");
     expect(placeByDialog({ 500, 0, 900, 300 }, { 0, 0, 1920, 400 }, canvas, pill, true).origin.y == 0, "a screen shorter than the card: never above its top");
+
+    // Standing: the scene's bottom edge on a line, whatever its size.
+    Scene resting{ .size = { 260, 36 }, .offset = { 170, 0 } };
+    Scene stood = standingOn(resting, 500);
+    expect(stood.standing && stood.offset == Vec2{ 170, 464 } && stood.size == resting.size, "a standing pill: its bottom on the line, where it was sideways");
+    Scene open{ .size = { 480, 300 }, .offset = { 60, 0 } };
+    expect(standingOn(open, 500).offset == Vec2{ 60, 200 }, "...and its card grows upward from the same line");
+    expect(!resting.standing, "hanging is as it was");
 }
 
 } // namespace cup::test

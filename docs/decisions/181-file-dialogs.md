@@ -46,18 +46,24 @@ Two builds came first, and both were turned down on a real PC:
   with a search glyph and "Find a file", whose card is the search card:
   files and folders only, nothing before something is typed. A result is
   given to the dialog (`SearchHooks::giveToDialog`): its path is put in the
-  dialog's "File name" field (`isFileNameField` picks it) and its Open /
-  Save button is pressed, as if typed. A file is chosen; a folder is gone
-  to. Its menu (`pickingMenu`, decision 086): Choose (a folder: Open
-  folder), Go to its folder, Copy path; nothing that starts something else,
-  and no "Remove from history", as the card shows no history.
+  dialog's "File name" field (`isFileNameField` picks it), as if typed, and
+  no more. The dialog comes in front with the keys in that field; the user
+  presses Open or Save. (Pressing it for them, as first built, closed the
+  dialog before they'd seen what went in.) Its menu (`pickingMenu`, decision
+  086): Paste path, Paste its folder, Copy path; nothing that starts
+  something else, and no "Remove from history", as the card shows no history.
 - *Where it hangs* (`placeByDialog`). Its layer is the canvas's size with
   the island centred along its top, so it's moved with the dialog as one
-  piece, by moving windows, with no morph to lag behind. Resting, it hangs
-  from the dialog's bottom edge; with no room there, over the dialog's top
-  edge; with none there either, under it, cut off. Its card always opens
-  under, and with less than `pickerCardRoom` there moves up over the
-  dialog's lower part. The dialog's frame is taken less the one-pixel
+  piece, by moving windows, with no morph to lag behind. It hangs from the
+  dialog's bottom edge, and its card, with less than `pickerCardRoom` there,
+  moves up over the dialog's lower part. With no room for the pill under the
+  dialog it stands on the dialog's top edge instead: the layer's bottom is
+  the dialog's top, its scenes are laid out standing (`standingOn`: the
+  bottom edge fixed, so the card grows upward from where the pill is), and
+  the shape is the other way up, flat and flared along its bottom
+  (`Scene::standing`, the blob's `shape.Up`), so it flows into the dialog.
+  What's in it is laid out as ever. A dialog as tall as the screen has no
+  side to give: under it, cut off; not handled further. The dialog's frame is taken less the one-pixel
   border Windows draws inside it, so no line shows between them.
 - *Its own manners.* It can't be lifted. Its card has no top band that
   closes it (`Content::noTopBand`, decision 108): its top is the dialog's
@@ -76,15 +82,12 @@ Two builds came first, and both were turned down on a real PC:
   heard there either: Windows gives a low-level keyboard hook none of an
   elevated window's keys. Listary has the same limits. Getting past them
   means a signed `uiAccess` build; not done here.
-- Over the dialog's top edge the island is the shape it is under a screen's
-  edge, flat side up: the renderer's shape has no upside-down form yet.
+- Standing, a card taller than the room over the dialog is cut off by the
+  screen's top, and a press still squashes the island toward its top.
 - The dialog's island is drawn at the main island's monitor's scale: on
   another monitor with another scale it's that much larger or smaller.
-- In a Save dialog, Choose saves over the picked file; the dialog asks
-  first, as it does when the name is typed.
-- The text goes with a timeout (`pickerSendTimeout`) and the button press
-  is posted, so a hung app or the dialog's own question never holds the
-  island (decision 144).
+- The text goes with a timeout (`pickerSendTimeout`), so a hung app never
+  holds the island (decision 144).
 - `At` is a trade: a second island for a few dozen lines, against globals
   that mean "whichever island is being worked on". Anything new that must
   be the main island's alone says so (`g_seat == Seat::Island`, or

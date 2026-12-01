@@ -44,11 +44,12 @@ DialogPlace placeByDialog(Rect dialog, Rect workArea, Vec2 canvas, float pillHei
     float left = dialog.x + dialog.width / 2 - canvas.x / 2;
     float room = workArea.x + workArea.width - canvas.x; // the rightmost it may start
     left = room < workArea.x ? workArea.x : std::clamp(left, workArea.x, room);
-    if (cardOpen) return { { snapEdge(left), snapEdge(std::max(std::min(bottom, floor - tokens().pickerCardRoom), workArea.y)) }, false };
+    // Which side, by the resting pill alone: a card opens where its pill is.
     bool fitsUnder = bottom + pillHeight <= floor;
     bool fitsAbove = dialog.y - pillHeight >= workArea.y;
-    bool above = !fitsUnder && fitsAbove;
-    return { { snapEdge(left), snapEdge(above ? dialog.y - pillHeight : bottom) }, above };
+    if (!fitsUnder && fitsAbove) return { { snapEdge(left), snapEdge(dialog.y - canvas.y) }, true };
+    float top = cardOpen ? std::max(std::min(bottom, floor - tokens().pickerCardRoom), workArea.y) : bottom;
+    return { { snapEdge(left), snapEdge(top) }, false };
 }
 
 } // namespace cup

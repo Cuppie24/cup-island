@@ -49,6 +49,9 @@ public:
     // edge, round and without ears; nullopt lands it at place(), like follow().
     void lift(std::optional<float> centreX, Vec2 fling = {});
     void setEars(bool left, bool right);     // false: that side is flush with the screen edge, no ear (decision 026)
+    // Standing on a window's top edge (Scene::standing, decision 181): the
+    // same shape the other way up, flat and flared along its bottom. At once.
+    void setStanding(bool on);
     void setHighlighted(bool on);            // drop target: the background lightens (decision 007)
     void setCard(bool on);                   // an open card: its glow lighter, a line of it along the bottom edge (decision 166)
     // `reveal`: new content waits this long (the morph's, decision 080).
@@ -191,6 +194,7 @@ private:
     bool following_ = false; // Offset is driven by the cursor expression, not set directly
     bool lifted_ = false;    // ...the lift's (top at liftDrop), not follow()'s (centred on the cursor)
     bool leftEar_ = true, rightEar_ = true;
+    bool standing_ = false;
     bool highlighted_ = false;
 };
 

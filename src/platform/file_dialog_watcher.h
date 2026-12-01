@@ -27,8 +27,9 @@ struct FileDialogSeen {
 void watchFileDialogs(std::function<void(std::optional<FileDialogSeen>)> onChange);
 
 // Gives `path` (UTF-8) to the dialog being watched: put in its "File name"
-// field and confirmed, as if typed and Enter pressed. A file is chosen (or
-// saved over, after the dialog's own question); a folder is gone to. False
+// field, as if typed, and no more. The dialog isn't confirmed: it comes in
+// front with the keys in that field, and the user presses Open or Save
+// (a file is chosen, a folder gone to). False
 // if there's no dialog or it didn't take the text (an elevated app's
 // doesn't, from an island that isn't): that dialog is brought in front all
 // the same, so the caller can leave the path on the clipboard for it.

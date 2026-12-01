@@ -72,17 +72,17 @@ void runSearchPickingTests()
 
     // Its menu.
     const Row& fileRow = card().expandedCenter[1];
-    expect(labels(fileRow.menu) == std::vector<std::string>{ "Choose", "Go to its folder", "Copy path" }, "a file's picking menu");
+    expect(labels(fileRow.menu) == std::vector<std::string>{ "Paste path", "Paste its folder", "Copy path" }, "a file's picking menu");
     expect(fileRow.menu[0].bold && fileRow.menu[0].actionId == "search.open.0" && fileRow.menu[1].actionId == "search.showFolder.0",
-           "Choose is the row's own action; the folder has its own");
-    expect(labels(card().expandedCenter[2].menu) == std::vector<std::string>{ "Open folder", "Go to its folder", "Copy path" }, "a folder's: the dialog opens it");
+           "Paste path is the row's own action; the folder has its own");
+    expect(labels(card().expandedCenter[2].menu) == std::vector<std::string>{ "Paste path", "Paste its folder", "Copy path" }, "a folder's is the same");
     SearchProvider::Result remembered{ .file = true, .name = "notes.txt", .target = "C:\\Docs\\notes.txt", .remembered = true };
-    expect(labels(pickingMenu(remembered, 0)) == std::vector<std::string>{ "Choose", "Go to its folder", "Copy path" },
+    expect(labels(pickingMenu(remembered, 0)) == std::vector<std::string>{ "Paste path", "Paste its folder", "Copy path" },
            "no Remove from history: the picking card shows no history");
 
     // Go to its folder: the dialog gets the folder, and the card closes.
     act(search_action::kShowFolder + std::string("0"));
-    expect(given == std::vector<std::string>{ "C:\\Docs" } && host.closed.size() == 1, "Go to its folder gives the dialog the folder");
+    expect(given == std::vector<std::string>{ "C:\\Docs" } && host.closed.size() == 1, "Paste its folder gives the dialog the folder's path");
     act(search_action::kCopyPath + std::string("0"));
     expect(copied == std::vector<std::string>{ "C:\\Docs\\report.pdf" } && host.closed.size() == 1, "Copy path copies, and the card stays");
     act(search_action::kProperties + std::string("0"));

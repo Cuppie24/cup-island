@@ -82,6 +82,13 @@ void Blob::setAttached(bool on)
     play(L"Attached", on ? 1.0f : 0.0f, on ? Ms{ 0 } : first, whole - first);
 }
 
+void Blob::setStanding(bool on)
+{
+    if (on == standing_) return;
+    standing_ = on;
+    shape_.InsertScalar(L"Up", on ? 1.0f : 0.0f);
+}
+
 void Blob::setEars(bool left, bool right)
 {
     // Flush with the screen's edge, that side's ear would hang off the

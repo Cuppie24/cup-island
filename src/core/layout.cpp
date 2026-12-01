@@ -310,6 +310,13 @@ float pillCornerRadius(Vec2 size)
     return std::min(std::min(size.x, size.y) / 2, tokens().maxCornerRadius);
 }
 
+Scene standingOn(Scene scene, float floor)
+{
+    scene.standing = true;
+    scene.offset.y = floor - scene.size.y;
+    return scene;
+}
+
 Rect interactiveBounds(const Scene& scene)
 {
     Rect pill{ scene.offset.x, scene.offset.y, scene.size.x, scene.size.y };
