@@ -3,6 +3,8 @@
 #include "core/tokens.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 
 namespace cup {
 namespace {
@@ -41,6 +43,19 @@ bool isFileNameField(const std::vector<std::string>& chain)
 bool isAddressField(const std::vector<std::string>& chain)
 {
     return !chain.empty() && chain.back() == "Edit" && has(chain, "Address Band Root");
+}
+
+std::string formatSpot(DialogSpot spot)
+{
+    return std::to_string(std::lround(spot.shift)) + (spot.top ? " top" : " bottom");
+}
+
+DialogSpot parseSpot(const std::string& text)
+{
+    char* end = nullptr;
+    float shift = std::strtof(text.c_str(), &end);
+    if (end == text.c_str() || !std::isfinite(shift)) return {};
+    return { .shift = shift, .top = std::string(end) == " top" };
 }
 
 namespace {
