@@ -1397,14 +1397,13 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
         .focus = [] { bringToFront(g_inputHwnd); },
         .hasKeys = [] { return GetForegroundWindow() == g_inputHwnd; },
         .setAvailable = [dialogSearch](bool available) { dialogSearch->setAvailable(available); },
-        // Where the user left it sideways (decision 186), with what else the app keeps between runs (decision 028).
-        .loadShift = [] {
-            std::string kept = store().load("file-dialog-island", "shift");
-            char* end = nullptr;
-            float shift = std::strtof(kept.c_str(), &end);
-            return end != kept.c_str() && std::isfinite(shift) ? shift : 0.0f;
+        // Where the user left it (decision 186), with what else the app keeps between runs (decision 028).
+        // "shift": how it was first kept, sideways only; read once more if there's no spot yet.
+        .loadSpot = [] {
+            std::string spot = store().load("file-dialog-island", "spot");
+            return spot.empty() ? store().load("file-dialog-island", "shift") : spot;
         },
-        .saveShift = [](float shift) { store().save("file-dialog-island", "shift", std::to_string(std::lround(shift))); },
+        .saveSpot = [](const std::string& spot) { store().save("file-dialog-island", "spot", spot); },
     });
 }
 

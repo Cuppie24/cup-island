@@ -84,6 +84,12 @@ void runFileDialogTests()
     expect(dragSpot({ .top = true }, 0, highY, dialog, list, pill).spot == DialogSpot{ .top = true }, "the pointer at the top: upright there");
     expect(!dragSpot({}, 0, 0, dialog, { 700, 300, 680, 2 * gap + 28 }, pill).moved, "a list no taller than the pill: nowhere to go");
 
+    // Kept between runs: how far sideways, and which end.
+    expect(formatSpot({ .shift = -120.4f, .top = true, .pull = 9 }) == "-120 top" && formatSpot({ .shift = 30 }) == "30 bottom", "as text: whole pixels and its end, not its lean");
+    expect(parseSpot("-120 top") == DialogSpot{ .shift = -120, .top = true } && parseSpot("30 bottom") == DialogSpot{ .shift = 30 }, "...and back");
+    expect(parseSpot("45") == DialogSpot{ .shift = 45 }, "a number alone, as it was first kept: that far sideways, at the bottom");
+    expect(parseSpot("") == DialogSpot{} && parseSpot("top") == DialogSpot{} && parseSpot("nan top") == DialogSpot{}, "unreadable: the middle of the bottom");
+
     // The file list not found: by the room around the dialog, in a layer the canvas's size.
     const Rect tall{ 500, 10, 900, 1022 };
     auto hung = [&](Vec2 origin) { return DialogPlace{ origin, canvas.y, 0, false }; };

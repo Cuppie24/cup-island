@@ -35,10 +35,10 @@ struct FilePickerHooks {
     // The dialog in front can be given a file, or (an elevated app's) it
     // can't: its Search's pill says which (SearchProvider::setAvailable).
     std::function<void(bool available)> setAvailable;
-    // How far sideways the user left it, px from a dialog's middle (decision
-    // 186): kept between runs. Unset: only while the app runs.
-    std::function<float()> loadShift;
-    std::function<void(float shift)> saveShift;
+    // Where the user left it (decision 186), as core's text for it
+    // (formatSpot): kept between runs. Unset: only while the app runs.
+    std::function<std::string()> loadSpot;
+    std::function<void(const std::string& spot)> saveSpot;
 };
 
 // Starts watching for file dialogs. After the dialog's island is built.
