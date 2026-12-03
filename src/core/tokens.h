@@ -497,6 +497,9 @@ struct Tokens {
     // With no session left, what's shown stays this long before it ends:
     // some apps drop theirs for a moment on every track change (decision 074).
     Ms mediaSessionGoneGrace{ 1500 };
+    // A track that comes within this long of a skip asked from the card shows
+    // without an alert: the user chose it, and saw it come (decision 189).
+    Ms mediaSkipQuiet{ 5000 };
     // Lyrics (decision 180): a record's length may differ from the track's by
     // this much and still be the same cut of the song; and how many songs'
     // lyrics (or the lack of them) are remembered, so going back asks nothing.
