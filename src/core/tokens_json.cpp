@@ -314,6 +314,7 @@ const Field kFields[] = {
     { "alertQueueCapacity", &Tokens::alertQueueCapacity },
     { "mediaSessionRecheckMs", &Tokens::mediaSessionRecheck },
     { "mediaSessionGoneGraceMs", &Tokens::mediaSessionGoneGrace },
+    { "mediaSkipQuietMs", &Tokens::mediaSkipQuiet },
     { "volumeOpenDelayMs", &Tokens::volumeOpenDelay },
     { "lyricsDurationToleranceMs", &Tokens::lyricsDurationTolerance },
     { "lyricsRemembered", &Tokens::lyricsRemembered },

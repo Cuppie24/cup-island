@@ -101,6 +101,8 @@ void SmtcMediaProvider::onAction(const Action& action)
         showLevel(levelOf_, next);
         return;
     }
+    // A skip from the card: the track it brings shows without an alert (decision 189).
+    if (action.actionId == media_action::kNext || action.actionId == media_action::kPrevious) presenter_->skipAsked();
     if (reader_) reader_->act(action);
 }
 
