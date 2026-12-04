@@ -1642,6 +1642,7 @@ int main()
         .appVersion = CUP_VERSION_STRING,
         .installerBundled = serviceInstallerBundled(),
         .installerPath = serviceInstallerPath(),
+        .appBehind = [] { return g_update && g_update->offered(); }, // decision 190
         .probe = probeService,
         .runInstaller = runServiceInstaller,
         .send = sendToService,

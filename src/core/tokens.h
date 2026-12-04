@@ -650,9 +650,13 @@ struct Tokens {
     Ms searchSetupDelay{ 20000 };
     // An older service asked to update is looked at again this long after
     // (just past the service's own 10 min between updates); still old, it's
-    // asked again, at most serviceUpdateTries times per start (decision 076).
+    // asked again, at most serviceUpdateTries times per start (decision 076),
+    // waiting twice as long each time, up to serviceUpdateRetryMax: 11, 22,
+    // 44, 88 and 120 min, so the tries outlast the hour GitHub turns a
+    // service away for (decision 190).
     Ms serviceUpdateRetry{ 660000 };
-    std::size_t serviceUpdateTries = 3;
+    Ms serviceUpdateRetryMax{ 7200000 };
+    std::size_t serviceUpdateTries = 5;
     // A double-tap shortcut ("Double Ctrl", decision 079): the second press
     // within doubleTap of the first letting go; each press at most
     // doubleTapHold long (a held Ctrl is someone about to press Ctrl+C).

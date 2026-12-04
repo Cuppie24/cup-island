@@ -409,6 +409,7 @@ const Field kFields[] = {
     { "updateRetryMs", &Tokens::updateRetry },
     { "searchSetupDelayMs", &Tokens::searchSetupDelay, true },
     { "serviceUpdateRetryMs", &Tokens::serviceUpdateRetry },
+    { "serviceUpdateRetryMaxMs", &Tokens::serviceUpdateRetryMax },
     { "serviceUpdateTries", &Tokens::serviceUpdateTries },
     { "doubleTapMs", &Tokens::doubleTap, true },
     { "doubleTapHoldMs", &Tokens::doubleTapHold, true },

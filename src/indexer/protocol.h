@@ -118,7 +118,10 @@ enum class UpdateAnswer { Started, Current, Busy, DevBuild, Failed };
 std::string encodeResults(std::int64_t id, const std::vector<ResultRow>& rows);
 // version: the service's own ("0.8.0", or a dev build's "0.7.2-4-g45dbf60").
 std::string encodeStatus(std::int64_t id, std::string_view version, const std::vector<VolumeStatus>& volumes);
-std::string encodeUpdate(std::int64_t id, UpdateAnswer answer);
+// why, last: a few words for the app's log, left out when empty (decision
+// 190): why this answer, and how the update before it ended. The service's
+// own log is SYSTEM's, so a user's report has only what's said here.
+std::string encodeUpdate(std::int64_t id, UpdateAnswer answer, std::string_view why = {}, std::string_view last = {});
 std::string encodeError(std::optional<std::int64_t> id, int code, std::string_view message);
 
 // An answer as a client reads it: exactly one of rows, volumes, update or error.
@@ -129,6 +132,7 @@ struct Response {
     int protocol = 0;    // from a status answer
     std::string version; // likewise
     std::optional<UpdateAnswer> update;
+    std::string why, last; // with an update answer, from a service that says (decision 190)
     std::optional<std::string> error;
 };
 std::optional<Response> parseResponse(std::string_view body);

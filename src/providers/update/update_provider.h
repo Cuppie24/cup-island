@@ -69,6 +69,11 @@ public:
     // can't be asked. Nothing without an offer, or while installing.
     void install();
 
+    // A newer release is offered and not installed yet. The service host
+    // asks: this build's service installer isn't the latest release's then
+    // (decision 190).
+    bool offered() const { return offer_.has_value(); }
+
     // Told whenever the offer or its stage changes: nothing when there's no
     // offer (none yet, withdrawn, or stopped). Settings shows it.
     void onStatus(std::function<void(const std::optional<UpdateStatus>&)> listener);
