@@ -60,7 +60,10 @@ std::string answer(std::string_view body, const std::vector<std::unique_ptr<Volu
         for (const auto& volume : volumes) list.push_back(volume->status());
         return encodeStatus(status->id, CUP_VERSION_STRING, list);
     }
-    if (const auto* asked = std::get_if<UpdateRequest>(&request)) return encodeUpdate(asked->id, update.request(asked->installer));
+    if (const auto* asked = std::get_if<UpdateRequest>(&request)) {
+        UpdateResult result = update.request(asked->installer);
+        return encodeUpdate(asked->id, result.answer, result.why, result.last);
+    }
     return answerQuery(std::get<QueryRequest>(request), volumes, access);
 }
 

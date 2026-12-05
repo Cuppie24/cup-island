@@ -83,6 +83,8 @@ int wmain(int argc, wchar_t** argv)
                                "An update was tried a few minutes ago; try later.", "A dev build: it never updates.",
                                "The update failed: see the service's log." };
         std::puts(said[static_cast<int>(*response.update)]);
+        if (!response.why.empty()) std::printf("  (%s)\n", response.why.c_str()); // decision 190
+        if (!response.last.empty()) std::printf("  Before that: %s.\n", response.last.c_str());
     }
     if (response.rows) {
         for (const auto& row : *response.rows) std::printf("%s%s\n", row.path.c_str(), row.folder ? "\\" : "");
