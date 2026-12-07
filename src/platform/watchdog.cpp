@@ -177,9 +177,40 @@ UINT watchdogPing()
     return message;
 }
 
+// The UI thread's DispatcherQueue, checked at each ping (decision 191). Twice
+// the island froze after a wake with this thread still reading its messages
+// (clicks changed state) while what goes through the queue stopped: providers'
+// posted work (media), the content built after each change, Composition's
+// commits. Pings come at least 5 s apart, so a probe still waiting at the next
+// one means the queue isn't running. UI thread only.
+namespace {
+unsigned g_probesSent = 0;
+unsigned g_probesRun = 0;
+bool g_queueStuck = false;
+
+void checkUiQueue()
+{
+    auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+    if (!queue) return; // shutting down
+    if (g_probesRun != g_probesSent) {
+        if (!g_queueStuck) logLine("the UI thread's queue has stopped running its work: the picture and providers' updates won't follow (decision 191)");
+        g_queueStuck = true;
+        return;
+    }
+    if (g_queueStuck) logLine("the UI thread's queue runs its work again");
+    g_queueStuck = false;
+    ++g_probesSent;
+    if (!queue.TryEnqueue([] { ++g_probesRun; })) {
+        --g_probesSent;
+        logLine("the UI thread's queue refused work");
+    }
+}
+} // namespace
+
 void answerWatchdog()
 {
     ++g_pingsAnswered;
+    checkUiQueue();
 }
 
 void watchForHangs(HWND uiWindow)

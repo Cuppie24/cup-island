@@ -1,6 +1,6 @@
 # 187: Display changes are acted on once they settle; the screen back, the island is drawn again
 
-Status: Accepted. Rules tested on Linux (`core/display_settle`); the timer,
+Status: Accepted. Followed by 191: a likely cause of the frozen picture (the UI thread's queue stopped), and a log line for it. Rules tested on Linux (`core/display_settle`); the timer,
 the power messages and the redraw need a Windows run. What froze the picture
 in the report below is not proven: see "Not known".
 
