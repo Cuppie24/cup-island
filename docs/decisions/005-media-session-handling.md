@@ -1,6 +1,6 @@
 # 005: How the media provider handles Windows media sessions
 
-Status: Accepted; a track no longer waits for its cover (056); the late-update bugs are in 057; a session's brief gaps and self-named apps are in 074; the object read for a session is the watched one (181)
+Status: Accepted; a track no longer waits for its cover (056); the late-update bugs are in 057; a session's brief gaps and self-named apps are in 074; the object read for a session is the watched one (181); a skip from the card doesn't alert (189)
 
 **Context.** Windows exposes every app that plays media as an SMTC session
 (TR §6). Several can exist at once, they appear and vanish freely, they report
@@ -68,7 +68,8 @@ art and timelines unreliably, and their events arrive on background threads.
   a hash) may not be found; that's logged rather than guessed, since
   launching a browser by id would open a new window.
 - **Alerts:** only for a track change within the same app. Never on
-  startup, when an app appears, or when switching apps with ⇄.
+  startup, when an app appears, or when switching apps with ⇄. Nor for a
+  track the user skipped to from the card (189).
 - **Paused media stays** as long as Windows has the session (decision 099;
   it used to end after `mediaPausedLingerMs`, 5 min).
 - **Timeline noise:** a re-sent timeline within 750 ms of where the current

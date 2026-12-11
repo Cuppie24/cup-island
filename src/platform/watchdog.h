@@ -27,6 +27,7 @@ void watchForHangs(HWND uiWindow);
 // blocked in a call into another process still handles sent messages, so
 // it looked alive while clicks went unread (decision 144).
 UINT watchdogPing();
+// Also checks that the UI thread's DispatcherQueue still runs its work, and logs when it doesn't (decision 191).
 void answerWatchdog();
 
 // Runs a DispatcherQueue task, logging any exception instead of letting it

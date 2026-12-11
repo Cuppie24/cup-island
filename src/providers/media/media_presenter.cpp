@@ -143,6 +143,7 @@ void MediaPresenter::end()
     volumeOpen_ = speakerHovered_ = barHovered_ = false;
     volumeOpenAt_.reset();
     goneSince_.reset();
+    skipAt_.reset();
     host_.wakeAt(std::nullopt);
 }
 
@@ -173,16 +174,21 @@ void MediaPresenter::show(const std::optional<MediaSnapshot>& snapshot)
 
     // Alert only for a new track in the same app: not on startup, not when
     // an app appears, not when switching apps with the source button.
-    bool newTrack = last_ && last_->sessionKey == next.sessionKey && !sameTrack(last_->media, next.media) &&
-                    !next.media.title.empty();
+    bool sameApp = last_ && last_->sessionKey == next.sessionKey;
+    bool newTrack = sameApp && !sameTrack(last_->media, next.media) && !next.media.title.empty();
+    // Nor for one the user just skipped to from the card (decision 189). Not used up by
+    // the first change: fast skips, and a title sent before its artist, are several.
+    if (!sameApp) skipAt_.reset(); // another app's skip
+    bool asked = skipAt_ && now - *skipAt_ <= tokens().mediaSkipQuiet;
 
     Content content = nowPlayingContent(next.media);
     // No expiry, paused or not: it stays as long as Windows has the session (decision 099).
     host_.startActivity({ .id = kActivityId, .relevance = 0.6f, .content = content });
-    if (newTrack) host_.postAlert({ .activityId = kActivityId, .content = content, .coalesceKey = "track" });
+    if (newTrack && !asked) host_.postAlert({ .activityId = kActivityId, .content = content, .coalesceKey = "track" });
     // The track shows before its cover is read (decision 056): its alert, if
-    // still up or queued, gets the cover too.
-    else if (last_ && last_->sessionKey == next.sessionKey && sameTrack(last_->media, next.media) && last_->media.art != next.media.art)
+    // still up or queued, gets the cover too. A skipped-to track the same: an
+    // earlier track's alert still waiting never shows a song that's gone.
+    else if (newTrack || (sameApp && sameTrack(last_->media, next.media) && last_->media.art != next.media.art))
         host_.postAlert({ .activityId = kActivityId, .content = content, .coalesceKey = "track", .refreshOnly = true });
 
     last_ = next;
@@ -204,6 +210,11 @@ void MediaPresenter::showPlayback(const std::string& sessionKey, const NowPlayin
     m.canRepeat = playback.canRepeat;
     m.repeat = playback.repeat;
     show(next);
+}
+
+void MediaPresenter::skipAsked()
+{
+    if (last_) skipAt_ = host_.now();
 }
 
 void MediaPresenter::onWake()

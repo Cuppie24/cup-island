@@ -10,6 +10,7 @@
 
 #include <cstdio>
 #include <functional>
+#include <utility>
 #include <vector>
 
 namespace cup::service {
@@ -34,9 +35,12 @@ private:
 // GETs an https URL from GitHub's API (JSON only: the service downloads no
 // files, decision 088). Each chunk of the body goes to `sink`, which returns
 // false to stop. False on any failure, a non-200 answer or more than maxBytes.
+// `status`: what the server answered (403 when GitHub has had its 60 requests
+// an hour from this address), 0 if it never did.
 bool httpGet(const std::wstring& url, const std::string& version, std::size_t maxBytes,
-             const std::function<bool(const char*, DWORD)>& sink)
+             const std::function<bool(const char*, DWORD)>& sink, DWORD& status)
 {
+    status = 0;
     URL_COMPONENTS parts{ sizeof parts };
     wchar_t host[256] = {}, path[2048] = {};
     parts.lpszHostName = host;
@@ -58,13 +62,10 @@ bool httpGet(const std::wstring& url, const std::string& version, std::size_t ma
                             WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
         !WinHttpReceiveResponse(request.get(), nullptr))
         return false;
-    DWORD status = 0, size = sizeof status;
+    DWORD size = sizeof status;
     WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                         &status, &size, WINHTTP_NO_HEADER_INDEX);
-    if (status != 200) {
-        serviceLog("update: %ls answered %lu", host, status);
-        return false;
-    }
+    if (status != 200) return false; // the caller says which
     std::vector<char> buffer(64 * 1024);
     std::size_t total = 0;
     for (;;) {
@@ -180,7 +181,15 @@ void SelfUpdate::removeLeftovers()
     std::filesystem::remove_all(folder_ / L"updates", ec);
 }
 
-indexer::UpdateAnswer SelfUpdate::request(const std::string& installer)
+UpdateResult SelfUpdate::failed(std::string why)
+{
+    serviceLog("update: %s", why.c_str());
+    std::lock_guard guard(lock_);
+    busy_ = false;
+    return { indexer::UpdateAnswer::Failed, std::move(why), last_ };
+}
+
+UpdateResult SelfUpdate::request(const std::string& installer)
 {
     // An installed dev build moves to the latest release when asked (the app
     // only asks the installed service): any release differs from it.
@@ -188,52 +197,53 @@ indexer::UpdateAnswer SelfUpdate::request(const std::string& installer)
     {
         std::lock_guard guard(lock_);
         ULONGLONG now = GetTickCount64();
-        if (busy_ || (lastAt_ && now - lastAt_ < kUpdateSpacingMs)) return indexer::UpdateAnswer::Busy;
+        if (busy_ || (lastAt_ && now - lastAt_ < kUpdateSpacingMs))
+            return { indexer::UpdateAnswer::Busy, "it took a request in its last 10 minutes", last_ };
         lastAt_ = now;
         busy_ = true;
         // Still this version, so the last installer didn't replace us: say how it ended.
         DWORD code = 0;
         if (installer_.valid() && GetExitCodeProcess(installer_.get(), &code)) {
-            if (code == STILL_ACTIVE) serviceLog("update: the last installer is still running");
-            else serviceLog("update: the last installer exited with code %lu without replacing this service", code);
+            last_ = code == STILL_ACTIVE ? "the last installer is still running"
+                                         : "the last installer exited with code " + std::to_string(code) + " without replacing this service";
+            serviceLog("update: %s", last_.c_str());
             installer_ = Handle();
         }
     }
-    if (folder_.empty()) {
-        std::lock_guard guard(lock_);
-        busy_ = false;
-        serviceLog("update: couldn't tell where this service is installed");
-        return indexer::UpdateAnswer::Failed;
-    }
+    if (folder_.empty()) return failed("couldn't tell where this service is installed");
     std::string json;
+    DWORD status = 0;
     bool fetched = httpGet(std::wstring(L"https://") + kGitHubHost + kLatestReleasePath, version_, kMaxReleaseJsonBytes,
                            [&](const char* data, DWORD size) {
                                json.append(data, size);
                                return true;
-                           });
+                           },
+                           status);
     auto release = fetched ? parseReleaseJson(json) : std::nullopt;
     auto offer = release ? indexOfferFor(running, *release) : std::nullopt;
+    if (!release) {
+        if (status == 0) return failed("couldn't reach GitHub for its latest release");
+        if (status != 200) return failed("GitHub answered " + std::to_string(status) + " for its latest release");
+        return failed("couldn't read GitHub's latest release");
+    }
     if (!offer) {
         std::lock_guard guard(lock_);
         busy_ = false;
-        if (!release) {
-            serviceLog("update: couldn't read GitHub's latest release");
-            return indexer::UpdateAnswer::Failed;
-        }
-        return indexer::UpdateAnswer::Current;
+        return { indexer::UpdateAnswer::Current, "the latest release is " + release->tag, {} };
     }
     std::string local = plainLocalPath(installer) ? installer : std::string();
     if (!installer.empty() && local.empty()) serviceLog("update: the app's installer path isn't a plain local one; ignored");
-    if (local.empty()) { // the service downloads nothing itself (decision 088)
-        std::lock_guard guard(lock_);
-        busy_ = false;
-        serviceLog("update: the app sent no installer for %s", versionText(offer->version).c_str());
-        return indexer::UpdateAnswer::Failed;
-    }
+    // The service downloads nothing itself (decision 088).
+    if (local.empty()) return failed("the app sent no installer for " + versionText(offer->version));
     serviceLog("update: %s -> %s", version_.c_str(), versionText(offer->version).c_str());
     if (worker_.joinable()) worker_.join(); // an earlier one, long finished
+    std::string before;
+    {
+        std::lock_guard guard(lock_);
+        before = std::exchange(last_, {}); // this try's end is the next answer's
+    }
     worker_ = std::thread([this, sha = offer->sha256, name = offer->fileName, local] { install(sha, name, local); });
-    return indexer::UpdateAnswer::Started;
+    return { indexer::UpdateAnswer::Started, "to " + versionText(offer->version), before };
 }
 
 void SelfUpdate::install(std::string sha256, std::string fileName, std::string installer)
@@ -242,6 +252,7 @@ void SelfUpdate::install(std::string sha256, std::string fileName, std::string i
     auto finish = [this](const char* problem) {
         if (problem) serviceLog("update: %s", problem);
         std::lock_guard guard(lock_);
+        if (problem) last_ = problem;
         busy_ = false;
     };
     std::error_code ec;
@@ -251,7 +262,7 @@ void SelfUpdate::install(std::string sha256, std::string fileName, std::string i
     Handle locked = lockedIfMatches(file, sha256);
     if (!locked.valid()) {
         std::filesystem::remove(file, ec);
-        return finish("the app's copy isn't the release's installer");
+        return finish("the app's copy wasn't the latest release's installer");
     }
     serviceLog("update: running the installer the app brought");
     std::wstring command = L"\"" + file.wstring() + L"\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG=\"" +

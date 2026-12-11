@@ -37,6 +37,7 @@ inline constexpr const char* kResetShortcuts = "shortcuts.reset"; // every comma
 inline constexpr const char* kToggleAutostart = "autostart.toggle";
 inline constexpr const char* kToggleCoverColours = "covercolours.toggle"; // decision 052
 inline constexpr const char* kOpenMusicColours = "musiccolours.open";      // decision 053
+inline constexpr const char* kToggleCompactColours = "compactcolours.toggle"; // decision 192
 inline constexpr const char* kPickFade = "fade.pick:";                     // + 0 fast, 1 medium, 2 slow
 inline constexpr const char* kToggleGlass = "glass.toggle";                // decision 089
 inline constexpr const char* kOpenGlass = "glass.open";                    // decision 096
@@ -94,7 +95,7 @@ struct SettingItem {
 };
 
 // Every announced setting, oldest first: add a line when adding a setting.
-// Rows' ids: "theme", "windowtheme", "glass" (and "transparency", "glasswindows" on its page), "musiccolours" (and "covercolours", "fade" on its page),
+// Rows' ids: "theme", "windowtheme", "glass" (and "transparency", "glasswindows" on its page), "musiccolours" (and "covercolours", "compactcolours", "fade" on its page),
 // "tabrow", "centre", "autostart", "shortcuts", "logs", "updates".
 std::vector<SettingItem> announcedSettings();
 
@@ -114,6 +115,7 @@ struct SettingsView {
     bool tabsOnTop = true;                  // the tab row's place (decision 048)
     std::optional<bool> coverColours;       // the island in the playing cover's colours (decision 052); nothing: no row
     std::optional<FadeSpeed> fadeSpeed;     // how fast colours fade (decision 053); nothing: no choice
+    std::optional<bool> compactColours;     // ...in the small island too (decision 192); nothing: no row
     std::optional<bool> glass;              // the island as glass (decision 089); nothing: no row (Windows 10)
     std::optional<bool> liquidGlass;        // ...as liquid glass (decision 165); nothing: no such pick, Glass is a switch
     std::optional<Transparency> transparency; // how see-through (decision 096); nothing: no choice

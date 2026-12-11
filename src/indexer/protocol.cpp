@@ -201,9 +201,18 @@ std::string encodeStatus(std::int64_t id, std::string_view version, const std::v
     return out + "]}}";
 }
 
-std::string encodeUpdate(std::int64_t id, UpdateAnswer answer)
+std::string encodeUpdate(std::int64_t id, UpdateAnswer answer, std::string_view why, std::string_view last)
 {
-    return opening(id) + ",\"result\":{\"update\":\"" + updateName(answer) + "\"}}";
+    std::string out = opening(id) + ",\"result\":{\"update\":\"" + updateName(answer) + "\"";
+    if (!why.empty()) {
+        out += ",\"why\":";
+        appendJsonString(out, why);
+    }
+    if (!last.empty()) {
+        out += ",\"last\":";
+        appendJsonString(out, last);
+    }
+    return out + "}}";
 }
 
 std::string encodeError(std::optional<std::int64_t> id, int code, std::string_view message)
@@ -243,6 +252,8 @@ std::optional<Response> parseResponse(std::string_view body)
         auto answer = update->isString() ? updateFrom(update->text) : std::nullopt;
         if (!answer) return std::nullopt;
         r.update = answer;
+        if (const Json* why = result->get("why"); why && why->isString()) r.why = why->text;
+        if (const Json* last = result->get("last"); last && last->isString()) r.last = last->text;
         return r;
     }
     const Json* volumes = result->get("volumes");

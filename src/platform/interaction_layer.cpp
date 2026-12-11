@@ -139,18 +139,34 @@ WaitForCompositorClock findCompositorClock()
     return wait;
 }
 
+// Either wait can return at once instead of at the next frame: DwmFlush when
+// nothing is being composed, the compositor clock as the screen comes back
+// (decision 191). Neither may spin: a wait that returned at once is followed
+// by a short sleep, about a frame at 240 Hz.
+constexpr DWORD kClockTimeoutMs = 100; // so a morph still finishes if the clock stalls (display off)
+constexpr DWORD kNoSpinSleepMs = 4;
+
 void waitForNextFrame(WaitForCompositorClock compositorClock)
 {
-    if (compositorClock) {
-        // Timeout only so a morph still finishes if the clock stalls (e.g. display off).
-        compositorClock(0, nullptr, 100);
-        return;
-    }
-    // DwmFlush can return at once when nothing is being composed; never spin.
+    static auto loggedAt = std::chrono::steady_clock::time_point{};
     auto start = std::chrono::steady_clock::now();
-    DwmFlush();
-    if (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(1)) Sleep(4);
+    DWORD result = compositorClock ? compositorClock(0, nullptr, kClockTimeoutMs) : 0;
+    if (!compositorClock) DwmFlush();
+    auto now = std::chrono::steady_clock::now();
+    if (now - start >= std::chrono::milliseconds(1)) return;
+    // Said at most once a minute: a log after a freeze then shows whether the clock ran wild.
+    if (compositorClock && (loggedAt == decltype(loggedAt){} || now - loggedAt > std::chrono::minutes(1))) {
+        loggedAt = now;
+        logLine("frame clock: returned at once (0x%08lx); ticks %lu ms apart until it waits again", result, kNoSpinSleepMs);
+    }
+    Sleep(kNoSpinSleepMs);
 }
+
+// One tick in the UI thread's queue at a time (decision 191). Set here when
+// one is posted, cleared by the UI thread as it handles it: a clock gone wild
+// can't fill the queue, and a busy thread just skips frames (tickMorph goes by
+// the time, not the count).
+std::atomic<bool> g_tickPosted{ false };
 
 // Wakes once per composed frame while a morph runs (the render layer's own
 // cadence, not an independent timer) and sleeps otherwise: idle costs nothing.
@@ -161,7 +177,12 @@ void compositorTickThread()
         WaitForSingleObject(g_morphStartedEvent, INFINITE);
         while (anyMorphActive()) {
             waitForNextFrame(compositorClock);
-            PostMessageW(g_hwnd, WM_APP_COMPOSITOR_TICK, 0, 0);
+            if (g_tickPosted.exchange(true)) continue; // the last one isn't handled yet
+            if (!PostMessageW(g_hwnd, WM_APP_COMPOSITOR_TICK, 0, 0)) {
+                g_tickPosted = false;
+                logLine("frame clock: couldn't post a tick (0x%08lx)", GetLastError());
+                Sleep(kClockTimeoutMs); // the queue is full or the window gone: don't add to it
+            }
         }
     }
 }
@@ -203,6 +224,7 @@ try {
     }
     switch (message) {
     case WM_APP_COMPOSITOR_TICK:
+        g_tickPosted = false; // first: a frame that comes while this one runs posts the next
         onCompositorTick();
         return 0;
 

@@ -6,10 +6,14 @@
 //   - searchSetupDelay after start it looks for the service: missing, it
 //     runs the installer bundled beside the app (one UAC prompt, said first;
 //     refused, not asked again until the app's next version); running an
-//     older or other release, it sends service.update, silently.
+//     older or other release, it sends service.update, silently. Not while
+//     a newer app is offered: the service takes only the latest release's
+//     installer, and this app's copy is an older one's (decision 190).
 //   - call() carries a provider's request over the pipe; "not installed"
 //     is answered at once once that's known.
-//   - still old after serviceUpdateTries requests: a page-row icon and card say so, with a
+//   - still old after serviceUpdateTries requests, each waited for twice as
+//     long as the one before (hours in all: GitHub turns the service away
+//     for an hour at a time): a page-row icon and card say so, with a
 //     Download button for the latest release (its installer updates the
 //     service too), and an alert once per app version.
 // Nothing for a dev build, or without a bundled installer (calls still go
@@ -44,6 +48,10 @@ struct ServiceHostHooks {
     // ...its path (UTF-8), sent with service.update: the service updates from
     // it when it's the release's (decision 081). Empty: it downloads its own.
     std::string installerPath;
+    // A newer app is offered and not installed yet (UpdateProvider): the
+    // bundled installer isn't the latest release's, so the service is asked
+    // only once the app has updated (decision 190). Unset: never.
+    std::function<bool()> appBehind;
     // Asks Windows and the service; `done` on the UI thread.
     std::function<void(std::function<void(ServiceProbe)> done)> probe;
     // Starts the bundled installer; Windows asks the user first (so this
@@ -82,11 +90,12 @@ public:
     void call(const std::string& method, const std::string& params, std::function<void(ServiceReply)> done);
 
     // For tests and the log: what the last look led to.
-    enum class Step { None, Waiting, Installing, NotInstalled, Updating, UpToDate, UpdateFailed };
+    enum class Step { None, Waiting, Installing, NotInstalled, AppBehind, Updating, UpToDate, UpdateFailed };
     Step step() const { return step_; }
 
 private:
     void found(const ServiceProbe& probe);
+    void answered(const ServiceReply& reply); // what service.update got
     void log(const std::string& line);
     void showStuck(const std::string& serviceVersion); // a page-row icon and card with the download (and an alert, once per version)
 
@@ -94,7 +103,8 @@ private:
     Host* host_ = nullptr;
     Step step_ = Step::None;
     bool missing_ = false; // the last look found no service
-    std::size_t updateAsks_ = 0; // service.update sent this start
+    std::size_t updateAsks_ = 0; // service.update sent this start, but for those it was too busy to look at
+    std::size_t busyAnswers_ = 0; // ...which is this many
     std::int64_t nextId_ = 1;
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };

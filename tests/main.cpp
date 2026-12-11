@@ -43,6 +43,7 @@ void runIndexerTests();
 void runIndexerQueryTests();
 void runIndexerProtocolTests();
 void runServiceHostTests();
+void runServiceUpdateTests();
 void runDoubleTapTests();
 void runDisplaySettleTests();
 void runSearchTests();
@@ -99,6 +100,7 @@ int main(int argc, char** argv)
     runIndexerQueryTests();
     runIndexerProtocolTests();
     runServiceHostTests();
+    runServiceUpdateTests();
     runDoubleTapTests();
     runDisplaySettleTests();
     runSearchTests();

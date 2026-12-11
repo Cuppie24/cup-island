@@ -12,7 +12,9 @@
 //     through that handle and started while it's held: the bytes checked
 //     are the bytes that run;
 //   - the installer's TMP and TEMP point there too, not C:\Windows\Temp;
-//   - at most one every kUpdateSpacingMs.
+//   - at most one every kUpdateSpacingMs;
+//   - the answer says why, and how the update before it ended (decision 190):
+//     this log is SYSTEM's, so the app's is the one a user can send.
 // "There" is the service's install folder, not its data folder: the installer
 // is 32-bit, and it sees paths under System32 (where SYSTEM's LocalAppData is)
 // redirected to SysWOW64, so it found no temp folder and quit (decision 087).
@@ -28,6 +30,13 @@
 
 namespace cup::service {
 
+// An update request's answer, with a few words for the app's log.
+struct UpdateResult {
+    indexer::UpdateAnswer answer = indexer::UpdateAnswer::Failed;
+    std::string why;  // why this answer; empty when the answer says it all
+    std::string last; // how the update before this request ended, if one didn't take
+};
+
 class SelfUpdate {
 public:
     // folder: where the service is installed (installFolder()); installers go
@@ -39,13 +48,14 @@ public:
     // answer); if there's a newer or other release, installs the app's copy
     // of its installer on a thread of its own and answers Started.
     // `installer`: the app's copy (UpdateRequest::installer), or empty.
-    indexer::UpdateAnswer request(const std::string& installer);
+    UpdateResult request(const std::string& installer);
 
     // Installers left by an update that didn't finish: deleted at start.
     void removeLeftovers();
 
 private:
     void install(std::string sha256, std::string fileName, std::string installer);
+    UpdateResult failed(std::string why); // logged, no longer busy
 
     std::filesystem::path folder_;
     std::string version_;
@@ -56,6 +66,7 @@ private:
     // The last installer started: an update request after it logs how it
     // ended, since it can't be waited for (it stops this service).
     Handle installer_;
+    std::string last_; // how the last update ended, for the next answer (under lock_)
 };
 
 } // namespace cup::service

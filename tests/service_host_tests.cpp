@@ -103,11 +103,17 @@ void providerTests()
             s.provider.onWake();
             s.probes.back()({ State::Running, version });
         };
+        // Each wait twice the one before, up to serviceUpdateRetryMax (decision 190).
+        Ms asked = s.host.clock, wait = tokens().serviceUpdateRetry;
+        for (int tries = 2; tries <= static_cast<int>(tokens().serviceUpdateTries); ++tries) {
+            again("0.7.9");
+            wait = std::min(wait * 2, tokens().serviceUpdateRetryMax);
+            expect(s.updates == tries && s.host.wake == s.host.clock + wait, "still old: asked again, and given twice as long");
+        }
+        expect(s.updates == 5 && s.host.clock - asked > Ms{ 2 * 3600000 },
+               "serviceUpdateTries in all, over more than the hour GitHub turns a service away for");
         again("0.7.9");
-        again("0.7.9");
-        expect(s.updates == 3 && s.host.wake, "still old: asked again, up to serviceUpdateTries");
-        again("0.7.9");
-        expect(s.updates == 3 && s.provider.step() == Step::UpdateFailed && !s.host.wake, "then it gives up until the next start");
+        expect(s.updates == 5 && s.provider.step() == Step::UpdateFailed && !s.host.wake, "then it gives up until the next start");
         const Panel* stuck = nullptr;
         for (const Panel& p : s.host.published)
             if (p.id == ServiceHost::kPanelId) stuck = &p;

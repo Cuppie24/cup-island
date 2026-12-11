@@ -170,6 +170,7 @@ if(CUP_BUILD_TESTS)
         tests/search_tests.cpp
         tests/search_command_tests.cpp
         tests/service_host_tests.cpp
+        tests/service_update_tests.cpp
         tests/settings_tests.cpp
         tests/settings_new_tests.cpp
         tests/shortcut_settings_tests.cpp

@@ -215,6 +215,39 @@ void tagLayout()
 
 // Music colours (decisions 052, 053): a page within Appearance with Colours
 // from music, a switch, and the colour fade's speed, medium by default.
+// In the small island (decision 192): on Music colours' page while colours
+// from music are on, on by default, saved, and the app told.
+void compactColoursTests()
+{
+    PanelHost h;
+    std::vector<bool> applied;
+    SettingsProvider settings({ .setCoverColours = [](bool) {}, .setCompactColours = [&](bool on) { applied.push_back(on); } });
+    settings.start(h);
+    expect(applied == std::vector<bool>{ true }, "small island colours: on by default, and the app told");
+    openWindow(settings);
+    settings.onAction(fromWindow(P::kOpenMusicColours));
+    expect(!windowRow(h, "In the small island"), "small island colours: no row while colours from music are off");
+    settings.onAction(fromWindow(P::kToggleCoverColours));
+    const Switch* sw = itemOf<Switch>(windowRow(h, "In the small island"));
+    expect(sw && sw->on, "small island colours: its switch, on, once colours from music are");
+    settings.onAction(fromWindow(P::kToggleCompactColours));
+    expect(!applied.back() && h.store[SettingsProvider::kCompactColoursKey] == "off" && !itemOf<Switch>(windowRow(h, "In the small island"))->on,
+           "small island colours: a click switches it off, saved, the page stays");
+    settings.stop();
+    settings.start(h);
+    expect(!applied.back(), "small island colours: kept over a restart");
+    settings.stop();
+
+    PanelHost bare;
+    SettingsProvider without({ .setCoverColours = [](bool) {} });
+    without.start(bare);
+    openWindow(without);
+    without.onAction(fromWindow(P::kOpenMusicColours));
+    without.onAction(fromWindow(P::kToggleCoverColours));
+    expect(!windowRow(bare, "In the small island"), "small island colours: no hook, no row");
+    without.stop();
+}
+
 void coverColoursTests()
 {
     PanelHost h;
@@ -470,6 +503,7 @@ void runSettingsNewTests()
     groupPiecesMeet();
     tabRowTests();
     coverColoursTests();
+    compactColoursTests();
     glassTests();
     newTagTests();
     tagLayout();

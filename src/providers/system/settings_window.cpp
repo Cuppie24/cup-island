@@ -205,12 +205,16 @@ void windowThemePage(WindowPage& page, const SettingsView& v)
     if (mode == WindowThemeMode::Manual) themeList(page, v.windowThemeName, P::kPickWindowTheme);
 }
 
-// The island in the music's colours (decisions 052, 053): on or off, and how
-// fast colours fade from one cover (or theme) to the next, picked in place.
+// The island in the music's colours (decisions 052, 053): on or off, in the
+// small island too or only open (decision 192), and how fast colours fade from one cover (or theme) to the next, picked in place.
 void musicColoursPage(WindowPage& page, const SettingsView& v)
 {
     WindowSection rows;
     if (v.coverColours) rows.rows.push_back(marked(toggleRow("Colours from music", *v.coverColours, P::kToggleCoverColours), "covercolours", v));
+    // Only while there are colours to keep off it (decision 192).
+    if (v.coverColours.value_or(false) && v.compactColours)
+        rows.rows.push_back(marked(toggleRow("In the small island", *v.compactColours, P::kToggleCompactColours, "Off: the theme's colours until it opens"),
+                                   "compactcolours", v));
     if (v.fadeSpeed) {
         std::size_t picked = *v.fadeSpeed == FadeSpeed::Fast ? 0 : *v.fadeSpeed == FadeSpeed::Slow ? 2 : 1;
         rows.rows.push_back(marked(segmentsRow("Colour fade", "From one cover to the next",
@@ -290,6 +294,7 @@ std::vector<SettingItem> announcedSettings()
         { "glasswindows", "glass" },       // decision 104
         { "liquidglass", "glass" },        // decision 165
         { "windowtheme", "" },             // decision 150
+        { "compactcolours", "musiccolours" }, // decision 192
     };
 }
 

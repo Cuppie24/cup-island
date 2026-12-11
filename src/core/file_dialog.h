@@ -59,6 +59,12 @@ struct DialogSpot {
     bool operator==(const DialogSpot&) const = default;
 };
 
+// Kept between runs (decision 186): "<shift, whole px> top|bottom". The lean
+// isn't part of it. Unreadable text is the middle of the bottom; a number
+// alone (as it was first kept) is that far sideways, at the bottom.
+std::string formatSpot(DialogSpot spot);
+DialogSpot parseSpot(const std::string& text);
+
 // `dialog`: its frame; `list`: its file list's (screen pixels), if the
 // platform found it; `workArea`: its monitor less the taskbar; `pill`: the
 // resting island's size; `spot`: where the user put it.

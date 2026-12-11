@@ -123,6 +123,11 @@ void answerTests()
         auto u = parseResponse(encodeUpdate(5, a));
         expect(u && u->id == 5 && u->update == a && !u->rows && !u->volumes, "an update answer round-trips");
     }
+    expect(encodeUpdate(5, UpdateAnswer::Busy) == R"({"jsonrpc":"2.0","id":5,"result":{"update":"busy"}})",
+           "with nothing to add, it's the answer older apps read");
+    auto why = parseResponse(encodeUpdate(5, UpdateAnswer::Failed, "api.github.com answered 403", "the installer exited with code 1"));
+    expect(why && why->update == UpdateAnswer::Failed && why->why == "api.github.com answered 403" &&
+               why->last == "the installer exited with code 1", "why, and how the last update ended, for the app's log (decision 190)");
     expect(!parseResponse(R"({"jsonrpc":"2.0","id":1,"result":{"update":"maybe"}})"), "an unknown update answer is refused");
     auto e = parseResponse(encodeError(std::nullopt, kParseError, "not JSON"));
     expect(e && e->error == "not JSON", "an error, even without an id");

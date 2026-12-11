@@ -166,6 +166,45 @@ void runMediaTests()
     presenter.show(untitled);
     expect(host.alerts.size() == 2, "no alert for an empty title");
 
+    // A skip from the card (decision 189): the track it brings shows without an alert.
+    {
+        FakeHost skipHost;
+        MediaPresenter skipping(skipHost);
+        skipping.skipAsked();
+        skipping.show(track("Spotify.exe", "One"));
+        skipping.show(track("Spotify.exe", "Two"));
+        expect(skipHost.alerts.size() == 1, "a skip asked with nothing shown quiets nothing");
+
+        skipHost.clock = Ms{ 60000 };
+        skipping.skipAsked();
+        skipHost.clock += Ms{ 400 };
+        skipping.show(track("Spotify.exe", "Three"));
+        expect(skipHost.started.size() == 3 && skipHost.alerts.size() == 2 && skipHost.alerts.back().refreshOnly &&
+                   skipHost.alerts.back().content.label == "Three - Artist",
+               "the track a skip brings: shown, no alert of its own; an earlier one still waiting is brought up to it");
+        skipHost.clock += Ms{ 400 };
+        skipping.show(track("Spotify.exe", "Four"));
+        expect(skipHost.alerts.size() == 3 && skipHost.alerts.back().refreshOnly, "skipping on within the time: still quiet");
+
+        skipHost.clock = Ms{ 60000 } + tokens().mediaSkipQuiet + Ms{ 1 };
+        skipping.show(track("Spotify.exe", "Five"));
+        expect(skipHost.alerts.size() == 4 && !skipHost.alerts.back().refreshOnly && skipHost.alerts.back().content.label == "Five - Artist",
+               "a track that comes by itself after that alerts as before");
+
+        // The skip was the other app's: this one's next track alerts.
+        skipping.skipAsked();
+        skipping.show(track("Chrome", "Video"));
+        skipping.show(track("Chrome", "Video 2"));
+        expect(skipHost.alerts.size() == 5 && !skipHost.alerts.back().refreshOnly, "a skip doesn't quiet another app's track");
+
+        // Through a session's gap (decision 074), a skip still counts.
+        skipping.skipAsked();
+        skipping.show(std::nullopt);
+        skipHost.clock += Ms{ 500 };
+        skipping.show(track("Chrome", "Video 3"));
+        expect(skipHost.alerts.size() == 6 && skipHost.alerts.back().refreshOnly, "skipped in an app that drops its session between tracks: quiet too");
+    }
+
     // The bar's played part is a wave (decision 167).
     {
         Content timed = nowPlayingContent({ .title = "T", .timeline = { .duration = Ms{ 180000 }, .playing = true } });

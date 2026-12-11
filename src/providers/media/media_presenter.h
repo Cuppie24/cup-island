@@ -35,6 +35,10 @@ public:
     // last snapshot's, title and cover kept. Nothing if another session (or
     // none) is shown: the full read brings that (decision 116).
     void showPlayback(const std::string& sessionKey, const NowPlaying& playback);
+    // The card's ⏮ or ⏭ was pressed: the track it brings, within mediaSkipQuiet,
+    // shows without an alert (decision 189). The user chose it with the card open,
+    // and the alert would only come up once the card closed.
+    void skipAsked();
     // The volume of a session's app, as just read or set (decision 180);
     // nullopt: it has none to show. Kept for as long as that session is shown.
     void showVolume(const std::string& sessionKey, std::optional<float> volume, bool muted);
@@ -58,6 +62,7 @@ private:
     Host& host_;
     std::optional<MediaSnapshot> last_;
     std::optional<Ms> goneSince_; // no session since then; what's shown waits out the grace
+    std::optional<Ms> skipAt_;    // the card's last skip, of the session shown: its track comes quietly
     bool hasLyrics_ = false; // a lyrics service was given (before lyrics_: set from the same argument)
     LyricsLookup lyrics_;
     bool lyricsOn_ = true;   // the lyrics button; kept under kLyricsKey

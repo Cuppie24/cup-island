@@ -113,6 +113,7 @@ const auto g_startTime = std::chrono::steady_clock::now();
 IslandState g_state;
 IslandTint g_tint; // the playing cover's colour on the island (decision 051)
 bool g_coverColours = false; // ...if Settings has it on (decisions 052, 055)
+bool g_compactColours = true; // ...in the small island too, or only open (decision 192)
 bool g_glassPicked = false;  // Settings' Glass (decision 089): drawn only while Windows' transparency effects are on too
 bool g_glassWindowsPicked = false; // ...and Glass for windows (decision 104): providers' windows as glass too, while the island is
 WindowThemeMode g_windowTheme = WindowThemeMode::Island; // Settings' Window theme (decision 150)...
@@ -441,7 +442,7 @@ void dispatch(const Event& event, const char* reason)
     // The island in the playing cover's colours, or the theme's (decision 051).
     bool recolour = false;
     if (island) {
-        IslandTint tint = nextTint(g_tint, g_coverColours ? wantedTint(g_state) : WantedTint{}, t);
+        IslandTint tint = nextTint(g_tint, g_coverColours ? wantedTint(g_state, g_compactColours) : WantedTint{}, t);
         recolour = tint.shown != g_tint.shown;
         g_tint = tint;
     }
@@ -1237,6 +1238,14 @@ void setCoverColours(bool on)
     else dispatch(Tick{}, "cover colours");
 }
 
+// Settings let the small island take the music's colours, or keep the
+// theme's until it opens (decision 192). The next dispatch recolours it.
+void setCompactColours(bool on)
+{
+    g_compactColours = on;
+    dispatch(Tick{}, "compact colours");
+}
+
 // Glass (decision 089): the user's pick, as long as Windows' "Transparency
 // effects" are on; off, the island is solid, like Windows' own surfaces.
 void applyGlass(const char* reason)
@@ -1399,14 +1408,13 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
         .focus = [] { bringToFront(g_inputHwnd); },
         .hasKeys = [] { return GetForegroundWindow() == g_inputHwnd; },
         .setAvailable = [dialogSearch](bool available) { dialogSearch->setAvailable(available); },
-        // Where the user left it sideways (decision 186), with what else the app keeps between runs (decision 028).
-        .loadShift = [] {
-            std::string kept = store().load("file-dialog-island", "shift");
-            char* end = nullptr;
-            float shift = std::strtof(kept.c_str(), &end);
-            return end != kept.c_str() && std::isfinite(shift) ? shift : 0.0f;
+        // Where the user left it (decision 186), with what else the app keeps between runs (decision 028).
+        // "shift": how it was first kept, sideways only; read once more if there's no spot yet.
+        .loadSpot = [] {
+            std::string spot = store().load("file-dialog-island", "spot");
+            return spot.empty() ? store().load("file-dialog-island", "shift") : spot;
         },
-        .saveShift = [](float shift) { store().save("file-dialog-island", "shift", std::to_string(std::lround(shift))); },
+        .saveSpot = [](const std::string& spot) { store().save("file-dialog-island", "spot", spot); },
     });
 }
 
@@ -1578,6 +1586,7 @@ int main()
         .placeTabRow = [](bool top) { dispatch(TabRowPlaced{ top }, top ? "tab row on top" : "tab row at the bottom"); }, // decision 048
         .setCoverColours = setCoverColours, // decision 052
         .setFadeSpeed = [](FadeSpeed speed) { app::setFadeSpeed(speed); }, // decision 053: read when a fade starts
+        .setCompactColours = setCompactColours, // decision 192
         // Glass (decision 089): only where Windows can blur behind the island (11); no row on 10.
         .setGlass = g_render.backdrop ? std::function<void(bool)>([](bool on) {
             g_glassPicked = on;
@@ -1659,6 +1668,7 @@ int main()
         .appVersion = CUP_VERSION_STRING,
         .installerBundled = serviceInstallerBundled(),
         .installerPath = serviceInstallerPath(),
+        .appBehind = [] { return g_update && g_update->offered(); }, // decision 190
         .probe = probeService,
         .runInstaller = runServiceInstaller,
         .send = sendToService,

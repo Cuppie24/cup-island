@@ -511,6 +511,9 @@ struct Tokens {
     // With no session left, what's shown stays this long before it ends:
     // some apps drop theirs for a moment on every track change (decision 074).
     Ms mediaSessionGoneGrace{ 1500 };
+    // A track that comes within this long of a skip asked from the card shows
+    // without an alert: the user chose it, and saw it come (decision 189).
+    Ms mediaSkipQuiet{ 5000 };
     // Lyrics (decision 180): a record's length may differ from the track's by
     // this much and still be the same cut of the song; and how many songs'
     // lyrics (or the lack of them) are remembered, so going back asks nothing.
@@ -681,9 +684,13 @@ struct Tokens {
     Ms searchSetupDelay{ 20000 };
     // An older service asked to update is looked at again this long after
     // (just past the service's own 10 min between updates); still old, it's
-    // asked again, at most serviceUpdateTries times per start (decision 076).
+    // asked again, at most serviceUpdateTries times per start (decision 076),
+    // waiting twice as long each time, up to serviceUpdateRetryMax: 11, 22,
+    // 44, 88 and 120 min, so the tries outlast the hour GitHub turns a
+    // service away for (decision 190).
     Ms serviceUpdateRetry{ 660000 };
-    std::size_t serviceUpdateTries = 3;
+    Ms serviceUpdateRetryMax{ 7200000 };
+    std::size_t serviceUpdateTries = 5;
     // A double-tap shortcut ("Double Ctrl", decision 079): the second press
     // within doubleTap of the first letting go; each press at most
     // doubleTapHold long (a held Ctrl is someone about to press Ctrl+C).
