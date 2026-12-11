@@ -4,8 +4,9 @@
 
 namespace cup {
 
-WantedTint wantedTint(const IslandState& state)
+WantedTint wantedTint(const IslandState& state, bool inSmallIsland)
 {
+    if (!inSmallIsland && (mode(state) == Mode::Compact || mode(state) == Mode::Split)) return {};
     for (const Activity& activity : state.activities)
         if (activity.content.tint || activity.content.tintComing) return { activity.content.tint, activity.content.tintComing };
     return {};

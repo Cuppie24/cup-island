@@ -112,6 +112,7 @@ const auto g_startTime = std::chrono::steady_clock::now();
 IslandState g_state;
 IslandTint g_tint; // the playing cover's colour on the island (decision 051)
 bool g_coverColours = false; // ...if Settings has it on (decisions 052, 055)
+bool g_compactColours = true; // ...in the small island too, or only open (decision 192)
 bool g_glassPicked = false;  // Settings' Glass (decision 089): drawn only while Windows' transparency effects are on too
 bool g_glassWindowsPicked = false; // ...and Glass for windows (decision 104): providers' windows as glass too, while the island is
 WindowThemeMode g_windowTheme = WindowThemeMode::Island; // Settings' Window theme (decision 150)...
@@ -439,7 +440,7 @@ void dispatch(const Event& event, const char* reason)
     // The island in the playing cover's colours, or the theme's (decision 051).
     bool recolour = false;
     if (island) {
-        IslandTint tint = nextTint(g_tint, g_coverColours ? wantedTint(g_state) : WantedTint{}, t);
+        IslandTint tint = nextTint(g_tint, g_coverColours ? wantedTint(g_state, g_compactColours) : WantedTint{}, t);
         recolour = tint.shown != g_tint.shown;
         g_tint = tint;
     }
@@ -1235,6 +1236,14 @@ void setCoverColours(bool on)
     else dispatch(Tick{}, "cover colours");
 }
 
+// Settings let the small island take the music's colours, or keep the
+// theme's until it opens (decision 192). The next dispatch recolours it.
+void setCompactColours(bool on)
+{
+    g_compactColours = on;
+    dispatch(Tick{}, "compact colours");
+}
+
 // Glass (decision 089): the user's pick, as long as Windows' "Transparency
 // effects" are on; off, the island is solid, like Windows' own surfaces.
 void applyGlass(const char* reason)
@@ -1569,6 +1578,7 @@ int main()
         .placeTabRow = [](bool top) { dispatch(TabRowPlaced{ top }, top ? "tab row on top" : "tab row at the bottom"); }, // decision 048
         .setCoverColours = setCoverColours, // decision 052
         .setFadeSpeed = [](FadeSpeed speed) { app::setFadeSpeed(speed); }, // decision 053: read when a fade starts
+        .setCompactColours = setCompactColours, // decision 192
         // Glass (decision 089): only where Windows can blur behind the island (11); no row on 10.
         .setGlass = g_render.backdrop ? std::function<void(bool)>([](bool on) {
             g_glassPicked = on;

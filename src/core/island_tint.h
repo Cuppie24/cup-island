@@ -17,7 +17,9 @@ struct WantedTint {
     bool coming = false; // Content::tintComing
     bool operator==(const WantedTint&) const = default;
 };
-WantedTint wantedTint(const IslandState& state);
+// `inSmallIsland` off (Settings, decision 192): the small pill (Compact,
+// Split) asks for nothing, so it's in the theme's colours; open, the music's.
+WantedTint wantedTint(const IslandState& state, bool inSmallIsland);
 
 struct IslandTint {
     std::optional<CoverTint> shown; // the island is in this cover's palette; none: the theme's

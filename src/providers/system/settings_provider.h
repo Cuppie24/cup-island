@@ -54,6 +54,8 @@ struct SettingsHooks {
     std::function<void(bool on)> setCoverColours;
     // How fast colours fade, cover to cover and theme to theme (decision 053). Empty: no choice.
     std::function<void(FadeSpeed)> setFadeSpeed;
+    // ...and in the small island (Compact, Split) too, or only once it opens (decision 192). Empty: no row.
+    std::function<void(bool on)> setCompactColours;
     // The island as glass, or solid (decision 089). Empty: no row (Windows 10 can't blur behind it).
     std::function<void(bool on)> setGlass;
     // Which glass (decision 165): Windows' frosted one or liquid glass. Empty:
@@ -116,6 +118,7 @@ public:
     static constexpr const char* kTabRowKey = "tabrow";       // "top" or "bottom" ("": top)
     static constexpr const char* kCoverColoursKey = "covercolours"; // "on" or "off" ("": on, decision 052)
     static constexpr const char* kFadeKey = "fade";           // "fast", "medium" or "slow" ("": medium, decision 053)
+    static constexpr const char* kCompactColoursKey = "compactcolours"; // "on" or "off" ("": on, decision 192)
     static constexpr const char* kGlassKey = "glass";         // "on", "off" or "liquid" ("": on, decision 089; liquid: on, as liquid glass, decision 165)
     static constexpr const char* kTransparencyKey = "transparency"; // "low", "medium" or "high" ("": medium, decision 096)
     static constexpr const char* kGlassWindowsKey = "glasswindows"; // "on" or "off" ("": on, decision 104)
@@ -156,6 +159,7 @@ private:
     bool tabsOnTop_ = true;
     bool coverColours_ = true;
     FadeSpeed fadeSpeed_ = FadeSpeed::Medium;
+    bool compactColours_ = true; // decision 192
     bool glass_ = true;
     bool liquid_ = false; // ...as liquid glass (decision 165)
     void pickGlass(bool on, bool liquid);

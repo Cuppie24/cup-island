@@ -80,6 +80,8 @@ void SettingsProvider::start(Host& host)
     std::string fade = trimmed(host_->load(kFadeKey));
     fadeSpeed_ = fade == "fast" ? FadeSpeed::Fast : fade == "slow" ? FadeSpeed::Slow : FadeSpeed::Medium;
     if (hooks_.setFadeSpeed) hooks_.setFadeSpeed(fadeSpeed_);
+    compactColours_ = trimmed(host_->load(kCompactColoursKey)) != "off"; // on until turned off: as before (decision 192)
+    if (hooks_.setCompactColours) hooks_.setCompactColours(compactColours_);
     std::string glass = trimmed(host_->load(kGlassKey));
     glass_ = glass != "off"; // on until turned off, after an update too (decision 089)
     // Liquid only where it can be drawn: saved on another Windows, it's the frosted glass here (decision 165).
@@ -112,7 +114,7 @@ void SettingsProvider::loadSeen()
     // setting is as new as the rest (none tagged), or an update from before
     // tags existed, which kept other settings (all announced ones are new).
     bool fresh = true;
-    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kTabRowKey, kCoverColoursKey, kFadeKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kWindowThemeKey })
+    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kWindowThemeKey })
         if (!trimmed(host_->load(key)).empty()) fresh = false;
     if (!fresh) return;
     for (const SettingItem& s : hooks_.announced) seen_.insert(s.id);
@@ -266,6 +268,11 @@ void SettingsProvider::onAction(const Action& action)
         coverColours_ = !coverColours_;
         hooks_.setCoverColours(coverColours_);
         host_->save(kCoverColoursKey, coverColours_ ? "on" : "off");
+        publish();
+    } else if (id == settings_action::kToggleCompactColours && hooks_.setCompactColours) {
+        compactColours_ = !compactColours_;
+        hooks_.setCompactColours(compactColours_);
+        host_->save(kCompactColoursKey, compactColours_ ? "on" : "off");
         publish();
     } else if (id == settings_action::kToggleGlass && hooks_.setGlass) {
         pickGlass(!glass_, false);
@@ -491,6 +498,7 @@ SettingsView SettingsProvider::view() const
     if (hooks_.setGlass && hooks_.setTransparency) v.transparency = transparency_; // on Glass' page
     if (hooks_.setGlass && hooks_.setGlassWindows) v.glassWindows = glassWindows_;  // ...and this
     if (hooks_.setCoverColours && hooks_.setFadeSpeed) v.fadeSpeed = fadeSpeed_; // on Music colours' page
+    if (hooks_.setCoverColours && hooks_.setCompactColours) v.compactColours = compactColours_; // ...and this
     if (hooks_.applyWindowTheme) {
         v.windowTheme = windowTheme_;
         v.windowThemeName = windowThemeName_;
