@@ -259,10 +259,22 @@ void tintTests()
     IslandState state;
     state.activities.push_back({ .id = "timer" });
     state.activities.push_back({ .id = "media", .content = { .tint = red } });
-    expect(wantedTint(state) == WantedTint{ red }, "the best-ranked activity asking for a tint gets it, past ones that don't");
-    expect(wantedTint(IslandState{}) == WantedTint{}, "nothing playing: no tint");
+    expect(wantedTint(state, true) == WantedTint{ red }, "the best-ranked activity asking for a tint gets it, past ones that don't");
+    expect(wantedTint(IslandState{}, true) == WantedTint{}, "nothing playing: no tint");
     state.activities[1].content = { .tintComing = true };
-    expect(wantedTint(state) == WantedTint{ .coming = true }, "a new track's cover not read yet: a colour is coming");
+    expect(wantedTint(state, true) == WantedTint{ .coming = true }, "a new track's cover not read yet: a colour is coming");
+
+    // Not in the small island (decision 192): the small pill keeps the theme's colours, opened it's the music's.
+    IslandState playing = reduce({}, ActivityStarted{ { .id = "media", .content = { .tint = red } } }, t);
+    expect(mode(playing) == Mode::Compact && wantedTint(playing, true) == WantedTint{ red }, "small island: the music's colour by default");
+    expect(wantedTint(playing, false) == WantedTint{}, "small island, switched off: the theme's");
+    IslandState both = reduce(playing, ActivityStarted{ { .id = "timer" } }, t);
+    expect(mode(both) == Mode::Split && wantedTint(both, false) == WantedTint{}, "split in two, switched off: the theme's too");
+    IslandState open = reduce(playing, PillClicked{}, t);
+    expect(mode(open) == Mode::Expanded && wantedTint(open, false) == WantedTint{ red }, "opened, switched off: still the music's");
+    IslandState closed = reduce(open, ClickedOutside{}, t);
+    expect(mode(closed) == Mode::Compact && nextTint({ red, std::nullopt }, wantedTint(closed, false), t) == IslandTint{},
+           "small again, switched off: the theme at once");
 
     IslandTint tint = nextTint({}, { red }, t);
     expect(tint.shown == red && !tintDeadline(tint), "a cover's colour shows at once");
