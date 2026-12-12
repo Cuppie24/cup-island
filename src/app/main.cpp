@@ -656,7 +656,9 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
             s.pointer.listPress = *element;
             s.pointer.listPressY = point.y;
         }
-    } else if (pressSquashes(g_state)) { // not where an empty click does nothing (decision 071)
+    } else if (pressSquashes(g_state) && !onDisabledControl(s.scene, point)) {
+        // Not where an empty click does nothing (decision 071), nor on a disabled control: a click
+        // there is meant for it and does nothing, so the pill doesn't squash either (as on release).
         s.renderer->pressDown(false);
     }
     updateHover(s);
