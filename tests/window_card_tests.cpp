@@ -2,6 +2,7 @@
 // width whatever the window's, so a resize moves them and never resizes one.
 
 #include "core/dialog.h"
+#include "core/toast.h"
 #include "core/tokens.h"
 #include "core/window_keys.h"
 #include "core/window_layout.h"
@@ -134,12 +135,21 @@ void toastTests()
         if (std::holds_alternative<Button>(p.item)) button = &p;
     WindowHit hit = button ? windowHitTest(s, { s.pane.x + button->frame.x + 3, s.pane.y + button->frame.y + 3 }) : WindowHit{};
     expect(hit.part == WindowPart::Content && hit.hit->action.actionId == "undo" && hit.hit->action.windowId == "w", "toast: its button, from this window");
+    WindowHit onPill = windowHitTest(s, { s.pane.x + s.toast->frame.x + 2, s.pane.y + s.toast->frame.y + s.toast->frame.height / 2 });
+    expect(onPill.part == WindowPart::Content && onPill.hit && onPill.hit->action.actionId == kToastDismiss && onPill.hit->key == kToastKey,
+           "toast: its pill, off the button, sends it away (decision 200)");
+    // Every toast as tall (decision 200): a note alone came out shorter than one with a button.
+    Windows plain = windows;
+    showWindowToast(plain, { "p", "w" }, { .text = "Copied", .windowId = "w" }, Ms{ 1000 });
+    WindowScene alone = windowLayout(plain.open[0], { 900, 600 }, 0, Ms{ 1000 }, measure);
+    expect(alone.toast && alone.toast->frame.height == s.toast->frame.height, "toast: as tall without a button as with one");
+    expect(closeWindowToast(plain, { "p", "w" }) && !plain.open[0].toast && !closeWindowToast(plain, { "p", "w" }), "toast: clicked away, gone");
     expect(!answerWindowToast(windows, { "p", "w" }, "other") && answerWindowToast(windows, { "p", "w" }, "undo") && !windows.open[0].toast,
            "toast: answered, gone");
     showWindowToast(windows, { "p", "w" }, { .text = "again" }, Ms{ 0 });
     expect(!expireWindowToasts(windows, t.toastDuration - Ms{ 1 }) && expireWindowToasts(windows, t.toastDuration) && !windows.open[0].toast,
            "toast: gone when its time is up");
-    // The pointer on it holds it (decision 198): no end while held; off it, the time it had left from then.
+    // The pointer on it holds it (decision 199): no end while held; off it, the time it had left from then.
     showWindowToast(windows, { "p", "w" }, { .text = "held" }, Ms{ 0 });
     expect(windows.open[0].toast->duration == t.toastDuration, "toast: its whole time, for its countdown bar");
     expect(holdWindowToast(windows, { "p", "w" }, true, Ms{ 1000 }) && !holdWindowToast(windows, { "p", "w" }, true, Ms{ 1500 }) &&

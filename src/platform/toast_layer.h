@@ -4,7 +4,7 @@
 // from a toaster, it slides up from behind the card's bottom edge as it
 // fades in, and back down as it fades out, over toastSlideDuration.
 // A thin bar along its bottom counts down the time it has left, and stops
-// while the pointer holds it (decision 198).
+// while the pointer holds it (decision 199).
 
 #include "core/layout.h"
 #include "platform/element_visuals.h"
@@ -28,6 +28,9 @@ public:
     void setShiny();
     void refresh(bool coloursOnly);                            // tokens changed: its fill fades, its content follows
     ElementVisuals& elements() { return elements_; }           // hover and press on its button
+    // Held down on its pill (kToastKey, decision 200): it shrinks; let go, it springs back
+    // (and, let go on it, goes: show(nullopt) fades it out as it does).
+    void press(bool down);
 
 private:
     void animate(bool in, float slide);
@@ -53,7 +56,7 @@ private:
     wuc::CompositionColorBrush fill_{ nullptr };
     wuc::CompositionColorBrush edge_{ nullptr }; // trackColor, as the menu's
     Shine shine_;                                // over it on liquid glass: a shiny edge (decision 165)
-    // The countdown bar (decision 198): a sprite along the pill's bottom, clipped to its rounded
+    // The countdown bar (decision 199): a sprite along the pill's bottom, clipped to its rounded
     // shape, scaled from its left end; Composition never reports where it is (decision 008), so
     // each change starts from the fraction worked out here.
     wuc::ContainerVisual barFrame_{ nullptr };

@@ -4,6 +4,7 @@
 
 #include "core/dialog.h"
 #include "core/hit_test.h"
+#include "core/toast.h"
 #include "core/card_overlays.h"
 #include "core/layout.h"
 #include "core/lists.h"
@@ -425,7 +426,8 @@ void runTodoTests()
            without.elements.back().frame == toasted.elements.back().frame, "the card's rows don't move for it");
     auto onUndo = hitTest(toasted, { undo->frame.x + undo->frame.width / 2, undo->frame.y + undo->frame.height / 2 });
     auto onPill = hitTest(toasted, { t.frame.x + 2, t.frame.y + t.frame.height / 2 });
-    expect(onUndo && onUndo->action.actionId == todo_action::kUndoDelete && !onPill, "its Undo takes a click; the rest of it, nothing under it");
+    expect(onUndo && onUndo->action.actionId == todo_action::kUndoDelete && onPill && onPill->action.actionId == kToastDismiss && onPill->key == kToastKey,
+           "its Undo takes a click; the rest of it sends it away (decision 200), nothing under it");
     registry.route({ fixture::kTodoProvider, fixture::kTodoCard, std::get<Button>(undo->item).actionId, 0 });
     send(ToastClosed{}); // the app: its action was clicked
     expect(saved.find("[x] Old done") != std::string::npos && !overlaysOf(state, fixture::kTodoCard)->toast, "undone: back, and the toast goes");

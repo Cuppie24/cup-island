@@ -114,6 +114,14 @@ bool showWindowToast(Windows& w, const WindowKey& key, Toast toast, Ms now)
     return true;
 }
 
+bool closeWindowToast(Windows& w, const WindowKey& key)
+{
+    OpenWindow* o = find(w, key);
+    if (!o || !o->toast) return false;
+    o->toast.reset();
+    return true;
+}
+
 bool holdWindowToast(Windows& w, const WindowKey& key, bool held, Ms now)
 {
     OpenWindow* o = find(w, key);
