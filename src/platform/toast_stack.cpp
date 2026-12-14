@@ -38,7 +38,7 @@ void ToastStack::show(const std::vector<ToastScene>& toasts, Ms now)
     for (const ToastScene& x : toasts) {
         auto& layer = shown_[x.id];
         if (!layer) {
-            layer = std::make_unique<ToastLayer>();
+            layer = std::make_shared<ToastLayer>();
             layer->build(compositor_, *device_, frame_, nullptr);
             if (shiny_) layer->setShiny();
         }

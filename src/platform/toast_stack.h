@@ -40,9 +40,11 @@ private:
     GraphicsDevice* device_ = nullptr;
     wuc::ContainerVisual frame_{ nullptr };
     bool shiny_ = false;
-    std::map<std::uint64_t, std::unique_ptr<ToastLayer>> shown_;
+    // Shared, not owned alone: a Blob holding this is copied (as its ToastLayer was), the copies
+    // naming the same visuals.
+    std::map<std::uint64_t, std::shared_ptr<ToastLayer>> shown_;
     struct Leaving {
-        std::unique_ptr<ToastLayer> layer;
+        std::shared_ptr<ToastLayer> layer;
         Ms goneAt; // faded out by then: taken out of the tree at the next show()
     };
     std::vector<Leaving> leaving_;
