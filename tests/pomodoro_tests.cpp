@@ -468,8 +468,14 @@ void windowTests()
     island.inWindow(std::string(task_action::kDeleteGroup) + "1");
     island.inWindow(kDialogConfirm);
     page = island.windowScene();
-    expect(!island.window()->dialog && !textIn(page, "Write the report") && textIn(page, "Work") && !island.window()->toast,
-           "Delete: the group and its tasks gone; confirmed, no Undo toast");
+    expect(!island.window()->dialog && !textIn(page, "Write the report") && textIn(page, "Work") && toastSays("\u201CTasks\u201D deleted"),
+           "Delete: the group and its tasks gone; confirmed, still an Undo toast (decision 205)");
+    island.inWindow(kPomodoroUndo);
+    page = island.windowScene();
+    expect(textIn(page, "Write the report") && textIn(page, "Work") && savedTasks.find("Write the report") != std::string::npos,
+           "undone: the group back with its task, saved");
+    island.inWindow(std::string(task_action::kDeleteGroup) + "1");
+    island.inWindow(kDialogConfirm);
     // An empty group goes at once, with Undo; the last one leaves a fresh "Tasks".
     auto groupNamed = [](const WindowScene& scene, const std::string& name) { // a card's name, not the page's title
         for (const Placed& p : scene.page)
