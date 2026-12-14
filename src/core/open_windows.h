@@ -93,8 +93,8 @@ std::optional<Ms> nextWindowToastEnd(const Windows& windows);
 
 // A window's question (decision 122): shown, in place of one it had. False: no such window.
 bool showWindowDialog(Windows& windows, const WindowKey& key, Dialog dialog);
-// Answered: gone. The action its provider gets: the confirm button's, or none (Cancel, Esc).
-// None too if the window has no question.
+// Answered: gone. The action its provider gets: the confirm button's, or on Cancel or Esc its
+// cancelAction (decision 194). None if that's empty, or the window has no question.
 std::optional<std::string> answerWindowDialog(Windows& windows, const WindowKey& key, bool confirmed);
 
 // Letters, digits, '-', '_', '.', and not empty: safe in a file of places and in element keys.

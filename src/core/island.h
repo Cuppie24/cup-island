@@ -118,6 +118,9 @@ struct Dialog {
     std::string message;
     std::string confirmLabel = "OK";
     std::string confirmAction;
+    // Over a window only (decision 194): sent when it's cancelled (its Cancel, Esc), so a
+    // provider can take back what it made to ask about. Empty: a cancel sends nothing.
+    std::string cancelAction;
     bool destructive = false;  // the confirm button reads as dangerous (red)
     // Set: a modal over that window of the provider's instead of a card
     // (decision 122): everything under the title bar dimmed until it's answered.

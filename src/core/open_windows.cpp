@@ -152,9 +152,9 @@ std::optional<std::string> answerWindowDialog(Windows& w, const WindowKey& key, 
 {
     OpenWindow* o = find(w, key);
     if (!o || !o->dialog) return std::nullopt;
-    std::string action = o->dialog->confirmAction;
+    std::string action = confirmed ? o->dialog->confirmAction : o->dialog->cancelAction; // decision 194
     o->dialog.reset();
-    if (!confirmed || action.empty()) return std::nullopt;
+    if (action.empty()) return std::nullopt;
     return action;
 }
 

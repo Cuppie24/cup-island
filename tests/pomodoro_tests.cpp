@@ -443,6 +443,16 @@ void windowTests()
     island.inWindow(kPomodoroUndo);
     page = island.windowScene();
     expect(textIn(page, "Work") && !textIn(page, "Tasks"), "undone: Work back, the stand-in gone");
+    // A new group's name question cancelled (decision 194): no group made after all, and no Undo for it.
+    std::string savedBefore = savedTasks;
+    island.inWindow(task_action::kNewGroup);
+    naming = island.window()->dialog ? &*island.window()->dialog : nullptr;
+    std::string made = naming && naming->field ? *naming->field : "";
+    expect(naming && naming->title == "Name the new group" && !made.empty() && textIn(island.windowScene(), made), "New group: made, its name asked");
+    island.inWindow(kDialogCancel);
+    page = island.windowScene();
+    expect(!island.window()->dialog && !textIn(page, made) && textIn(page, "Work") && !island.window()->toast && savedTasks == savedBefore,
+           "cancelled: the new group gone again, Work still there, no Undo toast; saved as before");
 
     // The settings page: the plan (Focus  − 25 min +), then the days off.
     island.registry.windowPageShown({ "pomodoro", PomodoroProvider::kWindowId }, kPomodoroSettingsPage);
