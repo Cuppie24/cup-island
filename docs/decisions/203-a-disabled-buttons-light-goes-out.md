@@ -18,5 +18,5 @@ were already off for it: `hitTest` skips a disabled button, and only a hit
 lights or squashes.
 
 **Consequences.** Every button drawn by `ElementVisuals` follows: the
-island's media controls, the toasts' buttons and any provider window's.
+island's media controls, the toasts' buttons, and a window's buttons and pills (decision 202).
 No new token: the edge is on or off. Tested in `tests/motion_tests.cpp`.

@@ -20,7 +20,7 @@ std::uint64_t groupOf(const std::string& action, const char* prefix)
     return id;
 }
 
-// "3 tasks, 1 done": what's going, at a glance (decision 203).
+// "3 tasks, 1 done": what's going, at a glance (decision 202).
 std::string countOf(const TaskGroup& g)
 {
     const auto& items = g.tasks.items();
@@ -44,7 +44,7 @@ bool PomodoroProvider::exportAction(const Action& action)
         std::size_t last = 0;
         std::string saved = host_->load(kExportKey);
         std::from_chars(saved.data(), saved.data() + saved.size(), last);
-        // Tidy (decision 203): "Format" over the formats, Copy and Save file side by side, a ✕ in the corner.
+        // Tidy (decision 202): "Format" over the formats, Copy and Save file side by side, a ✕ in the corner.
         Dialog question{ .title = "Export \u201C" + g->name + "\u201D", .message = countOf(*g), .confirmLabel = "Save file",
                          .confirmAction = task::kExportSave + std::to_string(g->id), .windowId = kWindowId,
                          .chosen = std::min(last, kTaskExports.size() - 1), .secondLabel = "Copy",

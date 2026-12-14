@@ -168,7 +168,7 @@ struct Button {
     // primaryButtonSize wide, its glyph in the island's colour (decision 064).
     // Compact too: compactPrimaryButtonSize, in a row of controls (media's ▶, decision 094).
     bool primary = false;
-    // A pill (decision 203): its glyph, then its label, on a rounded fill pillButtonHeight tall, in
+    // A pill (decision 202): its glyph, then its label, on a rounded fill pillButtonHeight tall, in
     // tileColor; `filled`, in buttonColor with its glyph and label in islandColor (the one to press).
     // In a Row::even, as wide as its share: a window question's answers side by side.
     bool pill = false;
@@ -380,7 +380,7 @@ struct Segments {
     std::size_t picked = 0;
     std::string actionId; // a prefix: the option's index is appended
     bool enabled = true;
-    bool wide = false; // in a Row::even, as wide as its share: a window question's format (decision 203)
+    bool wide = false; // in a Row::even, as wide as its share: a window question's format (decision 202)
     bool operator==(const Segments&) const = default;
 };
 

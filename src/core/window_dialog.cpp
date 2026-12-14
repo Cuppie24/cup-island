@@ -29,14 +29,14 @@ WindowDialogScene placeWindowDialog(const Dialog& d, Vec2 size, float top, const
         buttons.insert(buttons.begin() + 1, Button{ .actionId = kDialogSecond, .label = d.secondLabel, .compact = true });
     }
     // Its choices (decision 197): one Segments control above the buttons (and the field), the pick lit;
-    // under a caption of their own, and as wide as the panel, with pills (decision 203).
+    // under a caption of their own, and as wide as the panel, with pills (decision 202).
     if (!d.choices.empty()) {
         Segments choices{ .options = d.choices, .picked = std::min(d.chosen, d.choices.size() - 1), .actionId = kDialogChoice, .wide = d.pills };
         bool labelled = !d.choicesLabel.empty();
         if (labelled) rows.insert(rows.end() - 1, Row{ .items = { Text{ .value = d.choicesLabel, .style = TextStyle::Caption } }, .apart = true });
         rows.insert(rows.end() - 1, Row{ .items = { choices }, .even = d.pills });
     }
-    // Pills (decision 203): the answers share the row, the confirm button filled and last (Enter's);
+    // Pills (decision 202): the answers share the row, the confirm button filled and last (Enter's);
     // Cancel is a quiet ✕ at the title's end, so the title row keeps its corner.
     if (d.pills) {
         Row answers{ .items = {}, .even = true, .apart = true };
