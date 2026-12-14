@@ -23,6 +23,15 @@ WindowDialogScene placeWindowDialog(const Dialog& d, Vec2 size, float top, const
                     .align = Align::End,
                     .apart = true } };
     if (d.message.empty()) rows.erase(rows.begin() + 1);
+    // Its second answer (decision 197): between Cancel and the confirm button, which stays last (Enter's).
+    if (!d.secondLabel.empty()) {
+        auto& buttons = rows.back().items;
+        buttons.insert(buttons.begin() + 1, Button{ .actionId = kDialogSecond, .label = d.secondLabel, .compact = true });
+    }
+    // Its choices (decision 197): one Segments control above the buttons (and the field), the pick lit.
+    if (!d.choices.empty())
+        rows.insert(rows.end() - 1, Row{ .items = { Segments{ .options = d.choices, .picked = std::min(d.chosen, d.choices.size() - 1),
+                                                             .actionId = kDialogChoice } } });
     // Its icon (decision 165): over the title, a Home widget's size.
     if (d.glyph) rows.insert(rows.begin(), row({ Icon{ .glyph = *d.glyph, .large = true } }));
     // Its field (decision 142): above the buttons, with the keys as it appears (window_fields: dialogTakesKeys).

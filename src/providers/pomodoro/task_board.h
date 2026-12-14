@@ -30,6 +30,12 @@ inline constexpr const char* kWriteTask = "task.write.";
 // The row being written, left (its TextInput::leaveAction): + the group's id; Action::text = what's
 // in it, added if it isn't blank. The row goes either way. (Enter adds through todo_action::kAdd.)
 inline constexpr const char* kTaskWritten = "task.written.";
+// Its menu's Export (decision 197): + the group's id. A question over the window with the formats to
+// pick from; its Export saves a file (kExportSave), its Copy to clipboard copies (kExportCopy), each
+// + the group's id, with Action::value the format's index in kTaskExports.
+inline constexpr const char* kAskExport = "group.export.";
+inline constexpr const char* kExportSave = "group.save.";
+inline constexpr const char* kExportCopy = "group.copy.";
 // A to-do action (todo_action) on one group's tasks: "tasks.<group id>:" + it.
 inline constexpr const char* kInGroup = "tasks.";
 } // namespace task_action

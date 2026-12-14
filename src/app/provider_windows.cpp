@@ -18,6 +18,7 @@
 #include "platform/stay_on_top.h"
 #include "providers/provider_registry.h"
 
+#include <algorithm>
 #include <exception>
 #include <fstream>
 #include <functional>
@@ -25,6 +26,7 @@
 #include <memory>
 #include <optional>
 #include <sstream>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -248,12 +250,23 @@ Shown* find(const WindowKey& key)
     return it == g_shown.end() ? nullptr : it->second.get();
 }
 
-// A window's question answered (decision 122): confirmed, with its field's text, if it has one (decision 142).
-void answer(Shown& s, bool confirm)
+// A window's question answered (decision 122): `button` is kDialogConfirm, kDialogSecond (decision 197)
+// or kDialogCancel. Not cancelled, with its field's text, if it has one (decision 142).
+void answer(Shown& s, const char* button)
 {
     std::string text = dialogFieldText(s.typing, s.scene);
-    g_hooks.registry->route({ s.key.providerId, "", confirm ? kDialogConfirm : kDialogCancel, 0, confirm ? text : "", s.key.windowId });
+    bool cancel = std::string_view(button) == kDialogCancel;
+    g_hooks.registry->route({ s.key.providerId, "", button, 0, cancel ? "" : text, s.key.windowId });
 }
+
+// The question over it, as the registry keeps it (its choice picked, decision 197).
+const Dialog* windowQuestion(const Shown& s)
+{
+    const OpenWindow* w = findWindow(g_hooks.registry->windows(), s.key);
+    return w && w->dialog ? &*w->dialog : nullptr;
+}
+
+bool answersDialog(const std::string& actionId) { return actionId == kDialogConfirm || actionId == kDialogSecond || actionId == kDialogCancel; }
 
 // A card's menu item chosen (decision 142): it closes, then its action goes.
 void chooseMenu(Shown& s, std::size_t index)
@@ -297,8 +310,8 @@ void act(Shown& s, const WindowHit& hit)
     ProviderRegistry& registry = *g_hooks.registry;
     switch (hit.part) {
     case WindowPart::Content:
-        if (s.scene.dialog && (hit.hit->action.actionId == kDialogConfirm || hit.hit->action.actionId == kDialogCancel))
-            answer(s, hit.hit->action.actionId == kDialogConfirm); // its field's text with it
+        if (s.scene.dialog && answersDialog(hit.hit->action.actionId))
+            answer(s, hit.hit->action.actionId == kDialogConfirm ? kDialogConfirm : hit.hit->action.actionId == kDialogSecond ? kDialogSecond : kDialogCancel); // its field's text with it
         else if (!openMenu(s, hit.hit->action.actionId))
             registry.route(hit.hit->action);
         break;
@@ -352,7 +365,13 @@ void key(const WindowKey& id, WPARAM vk)
     }
     // A question (decision 122) takes the keys: Esc cancels, Enter confirms, nothing reaches the page under it.
     if (s->scene.dialog) {
-        if (vk == VK_ESCAPE || vk == VK_RETURN) return answer(*s, vk == VK_RETURN);
+        if (vk == VK_ESCAPE || vk == VK_RETURN) return answer(*s, vk == VK_RETURN ? kDialogConfirm : kDialogCancel);
+        // Its choices (decision 197), with no field to take the arrows: left and right pick the one beside.
+        if (const Dialog* d = windowQuestion(*s); d && !d->field && !d->choices.empty() && (vk == VK_LEFT || vk == VK_RIGHT)) {
+            std::size_t next = vk == VK_LEFT ? (d->chosen == 0 ? 0 : d->chosen - 1) : std::min(d->chosen + 1, d->choices.size() - 1);
+            registry.route({ s->key.providerId, "", kDialogChoice + std::to_string(next), 0, "", s->key.windowId });
+            return;
+        }
         // Its field (decision 142) takes a text box's keys; Tab, the arrows up and down and the page's keys go nowhere.
         bool windowKey = vk == VK_TAB || vk == VK_UP || vk == VK_DOWN || vk == VK_PRIOR || vk == VK_NEXT || (ctrl && vk == 'W');
         if (!windowKey && s->typing.draft && s->typing.draft->actionId == kDialogField &&
@@ -719,6 +738,12 @@ void setWindowsGlass(bool on)
     g_glass = on;
     WindowColours colours; // light or dark Mica, by the windows' own island colour
     for (auto& [key, s] : g_shown) s->window->setGlass(on);
+}
+
+HWND windowHwnd(const WindowKey& key)
+{
+    Shown* s = find(key);
+    return s ? s->window->hwnd() : nullptr;
 }
 
 void closeAllWindows()

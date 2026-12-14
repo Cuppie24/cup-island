@@ -54,6 +54,7 @@ void runWindowCardTests();
 void runWindowMenuTests();
 void runWindowDragTests();
 void runTaskBoardTests();
+void runTaskExportTests();
 void runWindowFieldTests();
 void runMenuTests();
 int runScenarioFile(const std::filesystem::path& file); // returns scenarios run
@@ -109,6 +110,7 @@ int main(int argc, char** argv)
     runWindowMenuTests();
     runWindowDragTests();
     runTaskBoardTests();
+    runTaskExportTests();
     runWindowFieldTests();
     runMenuTests();
 

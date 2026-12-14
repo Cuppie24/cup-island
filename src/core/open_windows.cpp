@@ -148,14 +148,26 @@ bool showWindowDialog(Windows& w, const WindowKey& key, Dialog dialog)
     return true;
 }
 
-std::optional<std::string> answerWindowDialog(Windows& w, const WindowKey& key, bool confirmed)
+std::optional<WindowAnswer> answerWindowDialog(Windows& w, const WindowKey& key, DialogAnswer answer)
 {
     OpenWindow* o = find(w, key);
     if (!o || !o->dialog) return std::nullopt;
-    std::string action = confirmed ? o->dialog->confirmAction : o->dialog->cancelAction; // decision 194
+    const Dialog& d = *o->dialog;
+    std::string action = answer == DialogAnswer::Confirm ? d.confirmAction
+                       : answer == DialogAnswer::Second  ? (d.secondLabel.empty() ? std::string() : d.secondAction) // decision 197
+                                                         : d.cancelAction; // decision 194
+    std::size_t chosen = d.chosen;
     o->dialog.reset();
     if (action.empty()) return std::nullopt;
-    return action;
+    return WindowAnswer{ action, chosen };
+}
+
+bool chooseInWindowDialog(Windows& w, const WindowKey& key, std::size_t choice)
+{
+    OpenWindow* o = find(w, key);
+    if (!o || !o->dialog || choice >= o->dialog->choices.size() || o->dialog->chosen == choice) return false;
+    o->dialog->chosen = choice;
+    return true;
 }
 
 } // namespace cup

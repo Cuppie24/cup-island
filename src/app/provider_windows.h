@@ -48,6 +48,10 @@ void refreshWindows();
 // they open. The app decides: Settings' Glass windows, with the island's glass on.
 void setWindowsGlass(bool on);
 
+// The platform window shown for it; none if it isn't on screen. An owner for
+// a dialog of the app's over it (the Save As of a group's export, decision 197).
+HWND windowHwnd(const WindowKey& key);
+
 // Every window gone at once, places saved: the app is exiting.
 void closeAllWindows();
 
