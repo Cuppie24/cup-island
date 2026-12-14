@@ -1430,16 +1430,7 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
 
 // The app of its own this launch asks for (decision 198): "--app <id>", from
 // its Start menu shortcut or a pin. Null: the island alone.
-const OwnApp* launchedAs()
-{
-    int count = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &count);
-    if (!argv) return nullptr;
-    std::vector<std::string> args;
-    for (int i = 1; i < count; ++i) args.push_back(toUtf8(argv[i]));
-    LocalFree(argv);
-    return launchedApp(args);
-}
+const OwnApp* launchedAs() { return launchedApp(launchArguments()); }
 
 // An app of its own asked for: its window opens, or comes to the front, as
 // from its provider's own button (so it may open now, decision 104).

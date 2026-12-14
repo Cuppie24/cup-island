@@ -1,6 +1,7 @@
 #include "platform/app_identity.h"
 
 #include "platform/log.h"
+#include "platform/text_input.h"
 
 #include <propsys.h>
 #include <shellapi.h>
@@ -51,6 +52,17 @@ HRESULT set(IPropertyStore* store, const PROPERTYKEY& key, const std::wstring& v
 }
 
 } // namespace
+
+std::vector<std::string> launchArguments()
+{
+    std::vector<std::string> args;
+    int count = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!argv) return args;
+    for (int i = 1; i < count; ++i) args.push_back(toUtf8(argv[i]));
+    LocalFree(argv);
+    return args;
+}
 
 void setProcessIdentity(const std::wstring& appUserModelId)
 {

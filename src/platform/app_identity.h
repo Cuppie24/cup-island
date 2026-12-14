@@ -8,8 +8,12 @@
 #include "platform/win.h"
 
 #include <string>
+#include <vector>
 
 namespace cup::platform {
+
+// This launch's arguments, UTF-8, the exe's path left out ("--app productivity").
+std::vector<std::string> launchArguments();
 
 // First thing in main(), before any window: the process's own ID. Explicit, so
 // a launch from an app's Start menu shortcut (which lends the process that
