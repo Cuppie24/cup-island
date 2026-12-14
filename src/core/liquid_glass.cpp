@@ -28,6 +28,8 @@ bool liquidDrawn(const Tokens& t, bool cardOpen) { return liquidPicked(t) && car
 
 bool liquidRing(const Button& button) { return button.large && !button.primary; }
 
+bool buttonShines(const Button& button, bool filled) { return button.enabled && (filled || liquidRing(button)); }
+
 Rect morphRect(Rect from, Rect to, const Motion& motion, Ms elapsed)
 {
     if (motion.duration <= Ms{ 0 } || elapsed >= motion.duration) return to;

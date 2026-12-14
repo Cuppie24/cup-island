@@ -637,9 +637,10 @@ void ElementVisuals::syncFill(View& view, Ms duration)
     std::optional<Color> fill = buttonFillOf(view.placed, view.lit);
     auto* button = std::get_if<Button>(&view.placed.item);
     // On the island, liquid glass: a filled control's edge shines, and so
-    // does a large plain one's frame (the skips; decision 165).
+    // does a large plain one's frame (the skips; decision 165). Disabled,
+    // its light goes out (decision 203): the edge is kept, dark, to come back on.
     bool ring = shiny_ && button && liquidRing(*button);
-    float shine = fill || ring ? liquidShine(tokens()) : 0.0f;
+    float shine = button && buttonShines(*button, fill.has_value()) ? liquidShine(tokens()) : 0.0f;
     if (!view.buttonFill) {
         if ((!fill && !ring) || !view.glyphHost) return;
         if (view.shineHost && !fill) { // a ring already, still no fill

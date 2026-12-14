@@ -48,6 +48,11 @@ bool liquidDrawn(const Tokens& t, bool cardOpen);
 // stay bare: a ring round each would be noise. Filled buttons shine with their fill.
 bool liquidRing(const Button& button);
 
+// Whether a button's shiny edge is lit (decisions 165, 175, 203): round its fill
+// (`filled`) or its ring (liquidRing), and only while it's enabled. A
+// disabled one's light goes out: its glass stays, its glyph is dim.
+bool buttonShines(const Button& button, bool filled);
+
 // Where a morph from `from` to `to` has got to, `elapsed` after it started:
 // the same spring the compositor runs (springProgress), overshoot included.
 Rect morphRect(Rect from, Rect to, const Motion& motion, Ms elapsed);
