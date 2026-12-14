@@ -16,6 +16,8 @@
 #include "platform/log.h"
 #include "platform/provider_window.h"
 #include "platform/stay_on_top.h"
+#include "platform/text_format.h"
+#include "providers/own_apps.h"
 #include "providers/provider_registry.h"
 
 #include <exception>
@@ -621,6 +623,12 @@ void openWindowFor(const OpenWindow& w)
         g_hooks.registry->windowClosed(w.key); // logged; closed for its provider, not tried again and again
         return;
     }
+    // An app of its own (decision 198): its own taskbar button and pin, before it's shown.
+    if (const OwnApp* app = ownAppOf(w.key))
+        shown->window->setIdentity({ .appUserModelId = platform::widen(app->appUserModelId),
+                                     .name = platform::widen(app->name),
+                                     .relaunchArguments = L"--app " + platform::widen(app->id),
+                                     .iconResource = app->iconResource });
     Shown& s = *shown;
     s.raised = w.raised;
     s.focusRequest = w.content.focusRequest; // asked before it opened: not acted on now

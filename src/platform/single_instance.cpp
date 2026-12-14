@@ -20,7 +20,13 @@ UINT showYourselfMessage()
     return message;
 }
 
-bool becomeTheOnlyInstance()
+UINT openOwnAppMessage()
+{
+    static const UINT message = RegisterWindowMessageW(L"CupIsland.OpenOwnApp");
+    return message;
+}
+
+bool becomeTheOnlyInstance(int ownApp)
 {
     // Never closed: Windows releases it when this process ends, crashes
     // included, so a dead island can't block the next start.
@@ -33,11 +39,12 @@ bool becomeTheOnlyInstance()
     if (HWND running = FindWindowW(kInteractionWindowClass, nullptr)) {
         DWORD pid = 0;
         GetWindowThreadProcessId(running, &pid);
-        AllowSetForegroundWindow(pid); // so it may take focus when it opens Home
-        PostMessageW(running, showYourselfMessage(), 0, 0);
-        note += L" (pid " + std::to_wstring(pid) + L"); it was asked to show itself.";
+        AllowSetForegroundWindow(pid); // so it may take focus when it opens Home, or the app's window
+        if (ownApp >= 0) PostMessageW(running, openOwnAppMessage(), static_cast<WPARAM>(ownApp), 0);
+        else PostMessageW(running, showYourselfMessage(), 0, 0);
+        note += L" (pid " + std::to_wstring(pid) + (ownApp >= 0 ? L"); it was asked to open an app." : L"); it was asked to show itself.");
     } else {
-        note += L"; it's still starting up."; // its window doesn't exist yet
+        note += L"; it's still starting up."; // its window doesn't exist yet: an app asked for doesn't open
     }
     // Debug builds have a console; the debugger's Output window shows the rest.
     std::printf("%ls\n", note.c_str());

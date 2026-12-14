@@ -96,8 +96,14 @@ ProviderWindow::~ProviderWindow()
 {
     if (hwnd_) {
         SetWindowLongPtrW(hwnd_, GWLP_USERDATA, 0); // nothing reaches this object while it goes
+        if (ownIdentity_) takeWindowIdentity(hwnd_);
         DestroyWindow(hwnd_);
     }
+}
+
+void ProviderWindow::setIdentity(const WindowIdentity& identity)
+{
+    if (hwnd_) ownIdentity_ = giveWindowIdentity(hwnd_, identity);
 }
 
 bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& compositor, GraphicsDevice& device, Rect frame, Vec2 minSize,

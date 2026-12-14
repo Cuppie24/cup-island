@@ -14,6 +14,7 @@ void runTokensTests();
 void runContentTests();
 void runProviderTests();
 void runCommandTests();
+void runOwnAppTests();
 void runMediaTests();
 void runLyricsTests();
 void runFullscreenTests();
@@ -69,6 +70,7 @@ int main(int argc, char** argv)
     runContentTests();
     runProviderTests();
     runCommandTests();
+    runOwnAppTests();
     runMediaTests();
     runLyricsTests();
     runFullscreenTests();

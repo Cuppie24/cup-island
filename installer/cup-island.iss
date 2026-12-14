@@ -56,8 +56,13 @@ Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\CupIsland-Index-Setup-{#AppVersion}.exe"; DestDir: "{app}"; DestName: "CupIsland-Index-Setup.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+; AppUserModelID: the taskbar's identity (decision 198), as the app sets it
+; (providers/own_apps.h). Never change them: pins hold them.
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "CupIsland"
+; Productivity, the Pomodoro window as an app of its own: the same exe, which
+; opens it (and starts the island first if it isn't running). Icon 2 in the exe.
+Name: "{autoprograms}\Productivity"; Filename: "{app}\{#AppExe}"; Parameters: "--app productivity"; IconFilename: "{app}\{#AppExe}"; IconIndex: 1; AppUserModelID: "CupIsland.Productivity"; Comment: "Focus timer and tasks, by Cup Island"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "CupIsland"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
