@@ -74,6 +74,16 @@ bool PomodoroProvider::taskAction(const Action& action)
         return true;
     }
 
+    // A new group's name question cancelled (decision 194): the group wasn't wanted after all.
+    if (startsWith(id, task::kDiscardGroup)) {
+        std::uint64_t group = 0;
+        const char* first = id.c_str() + std::char_traits<char>::length(task::kDiscardGroup);
+        std::from_chars(first, id.c_str() + id.size(), group);
+        const TaskGroup* g = tasks_.group(group);
+        if (g && g->tasks.items().empty() && tasks_.groups().size() > 1 && tasks_.removeGroup(group)) changed();
+        return true;
+    }
+
     // Its menu's Rename (decision 142): its name in a question over the window; confirmed, kRenameGroup with the text.
     if (startsWith(id, task::kAskGroupName)) {
         std::uint64_t group = 0;
@@ -161,11 +171,13 @@ void PomodoroProvider::countTask(const TaskTarget& target)
 }
 
 // A group's name asked in a question over the window (decision 142): its field starts with the name, all
-// of it selected. Confirmed, kRenameGroup with what's in it (blank: unchanged); cancelled, it stays.
+// of it selected. Confirmed, kRenameGroup with what's in it (blank: unchanged). Cancelled, a renamed
+// group stays as it was; a new one goes again (decision 194).
 void PomodoroProvider::askName(const TaskGroup& g, bool made)
 {
     host_->ask({ .title = made ? std::string("Name the new group") : std::string("Rename group"), .confirmLabel = made ? std::string("Save") : std::string("Rename"),
-                 .confirmAction = task_action::kRenameGroup + std::to_string(g.id), .windowId = kWindowId, .field = g.name,
+                 .confirmAction = task_action::kRenameGroup + std::to_string(g.id),
+                 .cancelAction = made ? task_action::kDiscardGroup + std::to_string(g.id) : std::string(), .windowId = kWindowId, .field = g.name,
                  .fieldMaxLength = tokens().taskGroupNameMaxLength });
 }
 

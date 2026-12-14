@@ -179,6 +179,9 @@ void dialogTests()
            "question: confirmed, its action; gone");
     showWindowDialog(windows, { "p", "w" }, { .title = "Again?", .confirmAction = "gone", .windowId = "w" });
     expect(!answerWindowDialog(windows, { "p", "w" }, false) && !windows.open[0].dialog, "question: cancelled, no action; gone");
+    showWindowDialog(windows, { "p", "w" }, { .title = "Name it", .confirmAction = "named", .cancelAction = "unmade", .windowId = "w" });
+    expect(answerWindowDialog(windows, { "p", "w" }, false) == std::optional<std::string>("unmade") && !windows.open[0].dialog,
+           "question: cancelled, its cancelAction if it names one (decision 194)");
 }
 
 // Tab on a page of cards (decisions 035, 117): the header, then card by card, each card's

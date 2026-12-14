@@ -239,14 +239,15 @@ void ProviderRegistry::route(const Action& action)
     if (!action.windowId.empty() && !findWindow(windows_, { action.providerId, action.windowId })) return;
     userActed(windows_, action.providerId, clock_()); // it may open a window now
     // A window's question answered (decision 122): its buttons are the host's, so only the
-    // confirm button's action reaches the provider, as the island's dialog does (decision 020).
+    // confirm button's action reaches the provider, as the island's dialog does (decision 020),
+    // and a cancel only if the question named one (decision 194).
     if (!action.windowId.empty() && (action.actionId == kDialogConfirm || action.actionId == kDialogCancel)) {
         WindowKey key{ action.providerId, action.windowId };
-        auto confirmed = answerWindowDialog(windows_, key, action.actionId == kDialogConfirm);
+        auto answered = answerWindowDialog(windows_, key, action.actionId == kDialogConfirm);
         windowsChanged();
-        if (!confirmed) return;
+        if (!answered) return;
         Action answer = action;
-        answer.actionId = *confirmed;
+        answer.actionId = *answered;
         e->provider->onAction(answer);
         return;
     }
