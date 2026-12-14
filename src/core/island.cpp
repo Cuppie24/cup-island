@@ -2,6 +2,7 @@
 
 #include "core/alert_queue.h"
 #include "core/card_overlays.h"
+#include "core/toast.h"
 #include "core/lift.h"
 #include "core/lists.h"
 #include "core/menu.h"
@@ -88,7 +89,7 @@ void settle(IslandState& s, Ms now)
         bool timedOut = now >= s.lastPointerAt + tokens().expandedIdleTimeout && !busy(s) && !s.stayOpen && !shownCardIgnoresIdle(s);
         if (timedOut || !expandedViewExists(s)) collapse(s);
     }
-    if (s.card.toast && now >= s.card.toast->until) s.card.toast.reset(); // a toast goes by itself (decision 071)
+    if (s.card.toast && toastDone(*s.card.toast, now)) s.card.toast.reset(); // a toast goes by itself (decision 071), unless held (198)
     dropStaleOverlays(s); // a draft, dialog or toast goes with its card
     dropStaleMenu(s);     // ...and a row's menu, or when its row changed (decision 086)
     focusFieldFirst(s);   // ...and a card that is its field has it at once (decision 079)
@@ -342,6 +343,7 @@ void handle(IslandState& s, const DialogShown& e, Ms now) { showDialog(s, e, now
 void handle(IslandState& s, const DialogClosed&, Ms) { closeDialog(s); }
 void handle(IslandState& s, const ToastShown& e, Ms now) { showToast(s, e, now); }
 void handle(IslandState& s, const ToastClosed&, Ms) { closeToast(s); }
+void handle(IslandState& s, const ToastHeld& e, Ms now) { holdToast(s, e, now); }
 void handle(IslandState& s, const ListScrolled& e, Ms now) // lists.h, decision 029
 {
     closeMenu(s); // a menu doesn't scroll with its row
@@ -406,7 +408,7 @@ std::optional<Ms> nextDeadline(const IslandState& s)
         if (a.expiresAt) consider(*a.expiresAt);
     if (isExpanded(s) && !busy(s) && !s.stayOpen && !shownCardIgnoresIdle(s)) consider(s.lastPointerAt + tokens().expandedIdleTimeout);
     for (const auto& a : s.alertQueue) consider(a.postedAt + tokens().heldAlertMaxAge + Ms{ 1 });
-    if (s.card.toast) consider(s.card.toast->until);
+    if (auto end = s.card.toast ? toastEnd(*s.card.toast) : std::nullopt) consider(*end);
     if (auto lift = liftDeadline(s)) consider(*lift);
     return next;
 }

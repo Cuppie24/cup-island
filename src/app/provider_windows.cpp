@@ -207,6 +207,14 @@ void relayout(Shown& s)
     showHover(s); // what's lit follows the new layout: a row under the pointer, a focused field's (decision 122)
 }
 
+// The pointer on its toast holds it (decision 198): its clock and countdown bar stop until it leaves.
+void holdToastUnder(Shown& s)
+{
+    if (!s.scene.toast) return;
+    bool over = s.pointer && !s.drag && s.scene.toast->frame.contains({ s.pointer->x - s.scene.pane.x, s.pointer->y - s.scene.pane.y });
+    if (over != s.scene.toast->heldLeft.has_value()) g_hooks.registry->holdWindowToast(s.key, over, g_hooks.now()); // the windows sync after
+}
+
 void showHover(Shown& s)
 {
     std::string key;
@@ -520,6 +528,7 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
     c.onPointerMoved = [id](Vec2 p) {
         if (Shown* s = find(id)) {
             s->pointer = p;
+            holdToastUnder(*s);
             if (carry(*s, p)) return; // a drag (decision 129)
             pressMoved(*s, p);
             if (s->menu) { // the item under the pointer lights (decision 142)
@@ -537,6 +546,7 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
     c.onPointerLeft = [id] {
         if (Shown* s = find(id)) {
             s->pointer.reset();
+            holdToastUnder(*s);
             showHover(*s);
         }
     };

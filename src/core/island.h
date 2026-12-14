@@ -153,7 +153,10 @@ struct Toast {
     std::string text;
     std::string actionLabel; // its button's ("Undo"); empty: no button
     std::string actionId;    // sent to the provider when its button is clicked
-    Ms until{};              // set by the host: when it goes
+    Ms until{};              // set by the host: when it goes...
+    Ms duration{};           // ...after this long from when it came (its countdown bar's whole length)
+    // Held by the pointer over it (decision 198): its clock stopped with this much left.
+    std::optional<Ms> heldLeft;
     // Set: over that window of the provider's instead of a card (decision 121),
     // at its page's bottom; its button's action carries the window's id.
     std::string windowId;
@@ -240,6 +243,7 @@ struct DialogShown { Dialog dialog; };   // a provider asked (Host::ask)
 struct DialogClosed {};                  // answered or dismissed: the app sends confirmAction first if confirmed
 struct ToastShown { Toast toast; };      // a provider posted one (Host::toast)
 struct ToastClosed {};                   // its action was clicked: it goes at once
+struct ToastHeld { bool held = false; }; // the pointer came onto it (its clock stops) or left it (runs on), decision 198
 // A row's menu (decision 086). `at`: a right-click's point (card coordinates);
 // none: the keys or the row's ›, beside the row with its first item lit.
 struct MenuOpened { std::string activityId, row; std::optional<Vec2> at; };
@@ -271,7 +275,7 @@ using Event = std::variant<ActivityStarted, ActivityUpdated, ActivityEnded, Aler
                            PanelPublished, PanelRemoved, IslandOpened, ActivityOpened, CardCloseRequested, CardOpened, ClockSynced,
                            InputFocused, TextTyped, TextErased, CaretMoved, CaretPlaced, WordSelected, AllSelected,
                            InputSubmitted, InputCancelled,
-                           DialogShown, DialogClosed, ToastShown, ToastClosed, MenuOpened, MenuLit, MenuClosed, ListScrolled, ListRevealed, ListDragStarted, ListDragMoved,
+                           DialogShown, DialogClosed, ToastShown, ToastClosed, ToastHeld, MenuOpened, MenuLit, MenuClosed, ListScrolled, ListRevealed, ListDragStarted, ListDragMoved,
                            ListDragEnded, StayOpenToggled, TabRowPlaced>;
 
 // --- State --------------------------------------------------------------

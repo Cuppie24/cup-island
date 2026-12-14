@@ -30,7 +30,7 @@
 //                                                                    (providers' commands, decision 160; stop-provider removes them)
 //            tabrow top|bottom                                                       (Settings' Tab row, decision 048)
 //            ask <card>  close-dialog                                               (a provider's dialog, decision 020)
-//            toast <card>  toast-acted                                              (a provider's toast, decision 071)
+//            toast <card>  toast-acted  toast-hover  toast-leave                   (a provider's toast, decisions 071, 198)
 //            menu <card> <row> [pointer]  menu-step <1|-1>  menu-end first|last      (a row's menu, decision 086: by the keys, or a right-click)
 //            menu-letter <c>  menu-light <n>|none  menu-close
 //            edit <card> <action> <text> [at=<n>]                                   (a Text edited in place, decision 029)
@@ -248,6 +248,8 @@ struct Runner {
         else if (cmd == "close-dialog") apply(DialogClosed{});
         else if (cmd == "toast") apply(ToastShown{ { .activityId = arg(1), .text = "Deleted", .actionLabel = "Undo", .actionId = "undo" } });
         else if (cmd == "toast-acted") apply(ToastClosed{});
+        else if (cmd == "toast-hover") apply(ToastHeld{ true });
+        else if (cmd == "toast-leave") apply(ToastHeld{ false });
         else if (cmd == "menu") {
             std::optional<Vec2> point;
             if (arg(3) == "pointer") point = Vec2{ 40, 60 };

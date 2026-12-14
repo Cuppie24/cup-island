@@ -125,6 +125,7 @@ const Field kFields[] = {
     { "playGlyphNudge", &Tokens::playGlyphNudge },
     { "dividerThickness", &Tokens::dividerThickness },
     { "toastPadding", &Tokens::toastPadding },
+    { "toastBarHeight", &Tokens::toastBarHeight },
     { "menuMinWidth", &Tokens::menuMinWidth },
     { "menuMaxWidth", &Tokens::menuMaxWidth },
     { "menuItemHeight", &Tokens::menuItemHeight },

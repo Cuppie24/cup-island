@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace cup {
 
@@ -13,6 +14,31 @@ const Toast* toastOn(const IslandState& s, const std::string& activityId)
 {
     const CardOverlays* over = overlaysOf(s, activityId);
     return over && over->toast ? &*over->toast : nullptr;
+}
+
+void startToast(Toast& toast, Ms now)
+{
+    toast.duration = tokens().toastDuration;
+    toast.until = now + toast.duration;
+    toast.heldLeft.reset();
+}
+
+void holdToast(Toast& toast, bool held, Ms now)
+{
+    if (held && !toast.heldLeft) toast.heldLeft = std::max(toast.until - now, Ms{ 0 });
+    if (!held && toast.heldLeft) toast.until = now + *std::exchange(toast.heldLeft, std::nullopt);
+}
+
+std::optional<Ms> toastEnd(const Toast& toast)
+{
+    if (toast.heldLeft) return std::nullopt;
+    return toast.until;
+}
+
+bool toastDone(const Toast& toast, Ms now)
+{
+    auto end = toastEnd(toast);
+    return end && now >= *end;
 }
 
 ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, float bottom, Ms now, const MeasureText& measure)
@@ -35,7 +61,8 @@ ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, f
     float h = height + 2 * pad.y;
     // Like a toast from a toaster: it comes up from below the card's bottom edge, hidden behind it at first.
     float top = std::round(bottom - h);
-    ToastScene scene{ .frame = { std::round((cardSize.x - w) / 2), top, w, h }, .radius = h / 2, .slide = cardSize.y - top };
+    ToastScene scene{ .frame = { std::round((cardSize.x - w) / 2), top, w, h }, .radius = h / 2, .slide = cardSize.y - top,
+                      .until = toast.until, .duration = toast.duration, .heldLeft = toast.heldLeft };
     Slot slot{ note };
     Rect inner{ scene.frame.x + pad.x, scene.frame.y + pad.y, std::max(0.0f, w - 2 * pad.x), height };
     placeSlot({ "toast", &slot, inner }, source, std::max(0.0f, scene.radius - pad.y), now, scene.elements, measure);

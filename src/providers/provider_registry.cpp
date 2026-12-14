@@ -270,6 +270,11 @@ void ProviderRegistry::route(const Action& action)
     e->provider->onAction(action);
 }
 
+void ProviderRegistry::holdWindowToast(const WindowKey& key, bool held, Ms now)
+{
+    if (cup::holdWindowToast(windows_, key, held, now)) windowsChanged();
+}
+
 void ProviderRegistry::expireWindowToasts(Ms now)
 {
     if (cup::expireWindowToasts(windows_, now)) windowsChanged();

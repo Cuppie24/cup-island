@@ -37,6 +37,15 @@ void ToastLayer::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Co
     background_.BorderMode(wuc::CompositionBorderMode::Soft);
     background_.Shapes().Append(pill);
     layer_.Children().InsertAtBottom(background_);
+    // Its countdown bar (decision 198), over the pill and under its text and button.
+    barClip_ = c.CreateRoundedRectangleGeometry();
+    barFrame_ = c.CreateContainerVisual();
+    barFrame_.Clip(c.CreateGeometricClip(barClip_)); // the pill's round ends cut it, as they cut its edge
+    barFill_ = c.CreateColorBrush(toUiColor(t.captionTextColor));
+    bar_ = c.CreateSpriteVisual();
+    bar_.Brush(barFill_);
+    barFrame_.Children().InsertAtTop(bar_);
+    layer_.Children().InsertAbove(barFrame_, background_);
     // Its shadow, under it. DropShadow.Mask is Windows 10 1607 (decision 015).
     device_ = &device;
     shadow_ = c.CreateDropShadow();
@@ -72,10 +81,47 @@ void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
         caster_.Offset({ f.x, f.y, 0 });
         caster_.Size({ f.width, f.height });
         paintShadowMask({ f.width, f.height }, toast->radius);
+        placeBar(f, toast->radius);
+        runBar(*toast, now);
     }
+    if (!toast) barUntil_ = Ms{ -1 }, barHeld_.reset(); // the next one's bar starts afresh
     if (toast) slide_ = toast->slide;
     if (toast.has_value() != shown_) animate(toast.has_value(), slide_); // a new one over a shown one just takes its place
     shown_ = toast.has_value();
+}
+
+void ToastLayer::placeBar(Rect f, float radius)
+{
+    float height = std::clamp(tokens().toastBarHeight, 0.0f, f.height);
+    barFrame_.Offset({ f.x, f.y, 0 });
+    barFrame_.Size({ f.width, f.height });
+    barClip_.Size({ f.width, f.height });
+    barClip_.CornerRadius({ radius, radius });
+    bar_.Offset({ 0, f.height - height, 0 });
+    bar_.Size({ f.width, height }); // scaled from its left end (CenterPoint 0): what's left of it
+}
+
+// Full when it came, empty when it goes: linear, as time is. Held (the pointer on
+// it), it stops where it is, brighter; let go, it runs on from there.
+void ToastLayer::runBar(const ToastScene& toast, Ms now)
+{
+    if (toast.until == barUntil_ && toast.heldLeft == barHeld_) return; // already running (or held) for this
+    barUntil_ = toast.until;
+    barHeld_ = toast.heldLeft;
+    const Tokens& t = tokens();
+    bool held = toast.heldLeft.has_value();
+    Ms left = held ? *toast.heldLeft : std::max(toast.until - now, Ms{ 0 });
+    float whole = static_cast<float>(std::max(toast.duration, Ms{ 1 }).count());
+    float from = toast.duration > Ms{ 0 } ? std::clamp(static_cast<float>(left.count()) / whole, 0.0f, 1.0f) : 0.0f;
+    fadeColor(barFill_, held ? t.buttonColor : t.captionTextColor, t.toastSlideDuration);
+    bar_.StopAnimation(L"Scale");
+    bar_.Scale({ from, 1, 1 });
+    if (held || left <= Ms{ 0 }) return;
+    auto drain = compositor_.CreateVector3KeyFrameAnimation(); // both ends given (decision 008)
+    drain.InsertKeyFrame(0.0f, { from, 1, 1 });
+    drain.InsertKeyFrame(1.0f, { 0, 1, 1 }, compositor_.CreateLinearEasingFunction());
+    drain.Duration(left);
+    bar_.StartAnimation(L"Scale", drain);
 }
 
 // In: up from below the card's bottom edge into place, fading in, settling
@@ -130,6 +176,7 @@ void ToastLayer::refresh(bool coloursOnly)
 {
     fadeColor(fill_, tokens().islandHighlightColor);
     fadeColor(edge_, tokens().trackColor);
+    fadeColor(barFill_, barHeld_ ? tokens().buttonColor : tokens().captionTextColor);
     fadeShine(shine_, liquidShine(tokens(), true), recolorDuration(tokens()));
     applyShadow(); // a light theme's is fainter; tokens.json may have changed its size
     elements_.refresh(coloursOnly);
