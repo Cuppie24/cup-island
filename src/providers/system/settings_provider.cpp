@@ -53,7 +53,6 @@ void SettingsProvider::start(Host& host)
                                .keywords = { "settings", "preferences", "options", "cup island" },
                                .glyph = Glyph::Settings,
                                .activityId = kPanelId } });
-    note_ = LogsNote::Ready;
     page_ = SettingsPage::List;
     windowOpen_ = false;
     seeing_.clear();
@@ -174,7 +173,6 @@ void SettingsProvider::stop()
 {
     if (!host_) return;
     stopRecording();
-    host_->wakeAt(std::nullopt);
     if (windowOpen_) host_->closeWindow(kSettingsWindowId);
     windowOpen_ = false;
     host_->removePanel(kPanelId);
@@ -317,9 +315,9 @@ void SettingsProvider::onAction(const Action& action)
     } else if (id == settings_action::kCentreIsland) {
         if (hooks_.centreIsland) hooks_.centreIsland();
     } else if (id == settings_action::kCopyLogs) {
-        note_ = hooks_.copyLogs && hooks_.copyLogs() ? LogsNote::Copied : LogsNote::Failed;
-        publish();
-        host_->wakeAt(host_->now() + tokens().logsNote); // a second click restarts the note
+        // A note over the window (decision 207): the row itself stays "Copy logs".
+        bool copied = hooks_.copyLogs && hooks_.copyLogs();
+        host_->toast({ .text = copied ? "Logs copied" : "Couldn’t copy logs", .windowId = kSettingsWindowId });
     }
 }
 
@@ -456,13 +454,6 @@ void SettingsProvider::updateStatusChanged(const std::optional<UpdateStatus>& of
     if (host_) publish();
 }
 
-void SettingsProvider::onWake()
-{
-    if (!host_) return;
-    note_ = LogsNote::Ready;
-    publish();
-}
-
 void SettingsProvider::refresh()
 {
     if (!host_) return;
@@ -486,7 +477,7 @@ void SettingsProvider::placeIsland()
 
 SettingsView SettingsProvider::view() const
 {
-    SettingsView v{ .page = page_, .theme = theme_, .note = note_, .shortcuts = shortcuts_, .recording = recording_,
+    SettingsView v{ .page = page_, .theme = theme_, .shortcuts = shortcuts_, .recording = recording_,
                     .shortcutNote = shortcutNote_, .version = hooks_.version, .tabsOnTop = tabsOnTop_, .announced = hooks_.announced };
     if (hooks_.checkForUpdates) v.update = updateNote_;
     v.offer = offer_;

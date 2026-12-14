@@ -448,7 +448,6 @@ const Field kFields[] = {
     { "scrollStep", &Tokens::scrollStep },
     { "scrollDurationMs", &Tokens::scrollDuration },
     { "windowSidebarDurationMs", &Tokens::windowSidebarDuration },
-    { "logsNoteMs", &Tokens::logsNote, true },
     { "updateFirstCheckDelayMs", &Tokens::updateFirstCheckDelay, true },
     { "updateCheckIntervalMs", &Tokens::updateCheckInterval },
     { "updateRetryMs", &Tokens::updateRetry },

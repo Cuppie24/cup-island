@@ -60,7 +60,6 @@ inline constexpr const char* kAppearancePage = "appearance";
 inline constexpr const char* kGeneralPage = "general";
 inline constexpr const char* kUpdatesPage = "updates";
 
-enum class LogsNote { Ready, Copied, Failed }; // what the Copy logs button says
 
 // What "Check for updates" says (decision 036): nothing yet, checking, or what it found.
 struct UpdateNote {
@@ -91,7 +90,6 @@ struct SettingsView {
     SettingsPage page = SettingsPage::List;
     std::string theme;                  // the applied theme's name
     std::optional<bool> startsWithWindows; // nothing: the app can't tell, no row
-    LogsNote note = LogsNote::Ready;
     Bindings shortcuts = defaultBindings(); // what each command is bound to
     std::optional<Command> recording;       // waiting for new keys for this one
     std::string shortcutNote;               // under the shortcuts: "Press the new keys…", or why one wasn't changed
