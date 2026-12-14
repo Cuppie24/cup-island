@@ -11,7 +11,7 @@ isn't another tile per option.
 - **Settings is a widget** (`providers/system/settings_provider.h`, pure),
   last on Home: a gear, "Settings". A click opens its Centred card. Like
   every widget it only informs (decision 019); the controls are on the card.
-- **Copy logs moved into the card**: a text button that says "Logs copied"
+- **Copy logs moved into the card** (since decision 207, a toast says how it went): a text button that says "Logs copied"
   (or "Couldn't copy logs") for `logsNoteMs`, then "Copy logs" again. The
   tile is gone.
 - **App themes are colour sets in tokens.json**, under `"themes"`: a name and

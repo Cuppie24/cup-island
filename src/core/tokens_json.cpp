@@ -424,7 +424,6 @@ const Field kFields[] = {
     { "listVisibleRows", &Tokens::listVisibleRows },
     { "scrollStep", &Tokens::scrollStep },
     { "scrollDurationMs", &Tokens::scrollDuration },
-    { "logsNoteMs", &Tokens::logsNote, true },
     { "updateFirstCheckDelayMs", &Tokens::updateFirstCheckDelay, true },
     { "updateCheckIntervalMs", &Tokens::updateCheckInterval },
     { "updateRetryMs", &Tokens::updateRetry },

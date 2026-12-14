@@ -667,9 +667,6 @@ struct Tokens {
     float scrollStep = 40;
     Ms scrollDuration{ 180 };
 
-    // The Settings card's "Copy logs" button: how long it says "Copied" after a click.
-    Ms logsNote{ 2000 };
-
     // Updates (decision 036): the first check this long after start (not in
     // the middle of starting up), then one per interval, kept across restarts;
     // a check that failed (offline) tries again after updateRetry.

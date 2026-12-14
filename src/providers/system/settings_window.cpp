@@ -126,8 +126,7 @@ WindowPage generalPage(const SettingsView& v)
     std::vector<Row> rows;
     if (v.startsWithWindows) rows.push_back(marked(toggleRow("Start with Windows", *v.startsWithWindows, P::kToggleAutostart), "autostart", v));
     rows.push_back(marked(settingRow("Keyboard shortcuts", "Anywhere, and on the island", P::kOpenShortcuts), "shortcuts", v));
-    const char* logs = v.note == LogsNote::Copied ? "Logs copied" : v.note == LogsNote::Failed ? "Couldn't copy logs" : "Copy logs";
-    rows.push_back(marked(actionRow(logs, Glyph::Copy, P::kCopyLogs, "For a bug report"), "logs", v));
+    rows.push_back(marked(actionRow("Copy logs", Glyph::Copy, P::kCopyLogs, "For a bug report"), "logs", v));
     page.sections.push_back({ .rows = std::move(rows) });
     return page;
 }

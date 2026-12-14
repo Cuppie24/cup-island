@@ -80,7 +80,6 @@ public:
     void start(Host& host) override; // applies the saved theme and display, Start with Windows the first time
     void stop() override;
     void onAction(const Action& action) override; // the button's tap (opens the window), the window's rows and choices
-    void onWake() override;                       // the note has shown for logsNoteMs: back to "Copy logs"
     void onWindowClosed(const std::string& windowId) override; // reopened, it starts at its pages; what was seen stays seen
 
     // The update offer changed (UpdateProvider::onStatus): one found, its
@@ -149,7 +148,6 @@ private:
     std::string theme_;
     std::vector<DisplayChoice> displays_;
     std::string wantedDisplay_;  // where the user dragged it, kept while that monitor is unplugged
-    LogsNote note_ = LogsNote::Ready;
     std::optional<UpdateStatus> offer_;
     Bindings shortcuts_;
     std::optional<Command> recording_;
