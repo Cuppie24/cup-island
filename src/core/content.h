@@ -168,6 +168,11 @@ struct Button {
     // primaryButtonSize wide, its glyph in the island's colour (decision 064).
     // Compact too: compactPrimaryButtonSize, in a row of controls (media's ▶, decision 094).
     bool primary = false;
+    // A pill (decision 202): its glyph, then its label, on a rounded fill pillButtonHeight tall, in
+    // tileColor; `filled`, in buttonColor with its glyph and label in islandColor (the one to press).
+    // In a Row::even, as wide as its share: a window question's answers side by side.
+    bool pill = false;
+    bool filled = false;
     // Drawn instead of the glyph, resultIconSize square (the glyph stays the
     // fallback): a search result's own icon from Windows (decision 079).
     std::shared_ptr<const ImageData> picture;
@@ -375,6 +380,7 @@ struct Segments {
     std::size_t picked = 0;
     std::string actionId; // a prefix: the option's index is appended
     bool enabled = true;
+    bool wide = false; // in a Row::even, as wide as its share: a window question's format (decision 202)
     bool operator==(const Segments&) const = default;
 };
 

@@ -20,14 +20,14 @@ std::uint64_t groupOf(const std::string& action, const char* prefix)
     return id;
 }
 
-// "3 tasks, 1 solved": what's going, at a glance.
+// "3 tasks, 1 done": what's going, at a glance (decision 202).
 std::string countOf(const TaskGroup& g)
 {
     const auto& items = g.tasks.items();
     std::size_t count = items.size();
     auto solved = static_cast<std::size_t>(std::count_if(items.begin(), items.end(), [](const Todo& t) { return t.done; }));
     std::string text = std::to_string(count) + (count == 1 ? " task" : " tasks");
-    return solved ? text + ", " + std::to_string(solved) + " solved." : text + ".";
+    return solved ? text + ", " + std::to_string(solved) + " done" : text;
 }
 
 } // namespace
@@ -44,10 +44,12 @@ bool PomodoroProvider::exportAction(const Action& action)
         std::size_t last = 0;
         std::string saved = host_->load(kExportKey);
         std::from_chars(saved.data(), saved.data() + saved.size(), last);
-        Dialog question{ .title = "Export “" + g->name + "”", .message = countOf(*g), .confirmLabel = "Export",
+        // Tidy (decision 202): "Format" over the formats, Copy and Save file side by side, a ✕ in the corner.
+        Dialog question{ .title = "Export \u201C" + g->name + "\u201D", .message = countOf(*g), .confirmLabel = "Save file",
                          .confirmAction = task::kExportSave + std::to_string(g->id), .windowId = kWindowId,
-                         .chosen = std::min(last, kTaskExports.size() - 1), .secondLabel = "Copy to clipboard",
-                         .secondAction = task::kExportCopy + std::to_string(g->id) };
+                         .chosen = std::min(last, kTaskExports.size() - 1), .secondLabel = "Copy",
+                         .secondAction = task::kExportCopy + std::to_string(g->id), .pills = true, .confirmGlyph = Glyph::Download,
+                         .secondGlyph = Glyph::Copy, .choicesLabel = "Format" };
         for (TaskExport f : kTaskExports) question.choices.push_back(exportLabel(f));
         host_->ask(std::move(question));
         return true;

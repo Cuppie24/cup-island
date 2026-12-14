@@ -69,6 +69,7 @@ Rect clipped(Rect r, Rect clip)
 float radiusFor(const Item& item, Rect frame, float nestedRadius)
 {
     if (std::holds_alternative<Segments>(item)) return frame.height / 2; // a pill: its focus ring too (decision 093)
+    if (auto* b = std::get_if<Button>(&item); b && b->pill) return frame.height / 2; // its fill, hover and focus ring (decision 202)
     if (!std::holds_alternative<Image>(item) && !std::holds_alternative<Button>(item) && !std::holds_alternative<TextInput>(item)) return 0;
     if (auto* b = std::get_if<Button>(&item); b && (b->primary || b->round || (b->secondary && b->label.empty())))
         return std::min(frame.width, frame.height) / 2; // circles: their hover and press follow the circle (decisions 066, 067)
@@ -333,13 +334,17 @@ float layRows(const SlotFrame& slot, const Source& source, float nestedRadius, M
             auto itemWidth = [&](const Item& item) { return hug ? naturalOf(item) : widthOf(item); };
 
             if (row.even && !row.items.empty()) {
-                // Row::even: equal shares, each item centred in its own; a text takes its whole share.
+                // Row::even: equal shares, each item centred in its own; a text, a pill, wide Segments take their whole share.
                 float n = static_cast<float>(row.items.size());
                 float share = std::max(0.0f, (available - gap * (n - 1)) / n);
                 float x = area.x + leadingWidth;
                 for (size_t i = 0; i < row.items.size(); ++i) {
                     std::optional<float> fixedW = widthOf(row.items[i]);
-                    float w = fixedW ? std::min(*fixedW, share) : share;
+                    // A pill and wide Segments take their whole share (decision 202).
+                    auto* button = std::get_if<Button>(&row.items[i]);
+                    auto* segments = std::get_if<Segments>(&row.items[i]);
+                    bool fills = (button && button->pill) || (segments && segments->wide);
+                    float w = fixedW && !fills ? std::min(*fixedW, share) : share;
                     place(row.items[i], i, x + (share - w) / 2, w);
                     x += share + gap;
                 }

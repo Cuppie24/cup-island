@@ -141,6 +141,11 @@ struct Dialog {
     // ("Copy to clipboard" beside "Export"). Empty label: none. It sends `secondAction`.
     std::string secondLabel;
     std::string secondAction;
+    // Over a window only (decision 202): its answers as two pills sharing the row, the second quiet and
+    // the confirm button filled, each with its glyph; a ✕ at the title's end in place of Cancel.
+    bool pills = false;
+    std::optional<Glyph> confirmGlyph, secondGlyph;
+    std::string choicesLabel; // a caption over the choices ("Format"); empty: none
     bool operator==(const Dialog&) const = default;
 };
 

@@ -3,12 +3,14 @@
 // its two answers, end to end through the registry.
 
 #include "core/dialog.h"
+#include "core/tokens.h"
 #include "core/window_layout.h"
 #include "expect.h"
 #include "providers/pomodoro/pomodoro_provider.h"
 #include "providers/pomodoro/task_export.h"
 #include "providers/provider_registry.h"
 
+#include <cmath>
 #include <string>
 
 namespace cup::test {
@@ -74,24 +76,40 @@ void questionTests()
 
     in(std::string(task_action::kAskExport) + "1");
     const Dialog* d = dialog();
-    expect(d && d->title == "Export “Tasks”" && d->message == "2 tasks." && d->choices == std::vector<std::string>{ "Markdown", "Text", "CSV", "JSON" } &&
-               d->chosen == 0 && d->confirmLabel == "Export" && d->secondLabel == "Copy to clipboard",
-           "Export: a question with the formats, Markdown first, Export and Copy to clipboard");
-    // Laid out: the formats as one Segments control, Cancel, Copy to clipboard and Export, in that order.
+    expect(d && d->title == "Export \u201CTasks\u201D" && d->message == "2 tasks" && d->choices == std::vector<std::string>{ "Markdown", "Text", "CSV", "JSON" } &&
+               d->chosen == 0 && d->confirmLabel == "Save file" && d->secondLabel == "Copy" && d->pills && d->choicesLabel == "Format",
+           "Export: a question with the formats, Markdown first, Copy and Save file as pills (decision 202)");
+    // Laid out (decision 202): the title, a ✕ at its end; "Format" over the formats, as wide as the panel's
+    // content; then Copy and Save file, equal pills side by side, Save file filled and last.
     auto measure = [](const Text& x) { return 7.0f * static_cast<float>(x.value.size()); };
     WindowScene scene = windowLayout(*findWindow(registry.windows(), key), { 1000, 800 }, 0, now, measure);
-    const Placed *segments = nullptr, *cancel = nullptr, *second = nullptr, *confirm = nullptr;
-    for (const Placed& p : scene.dialog ? scene.dialog->elements : std::vector<Placed>{}) {
+    const Placed *title = nullptr, *format = nullptr, *segments = nullptr, *cancel = nullptr, *second = nullptr, *confirm = nullptr;
+    const std::vector<Placed> placed = scene.dialog ? scene.dialog->elements : std::vector<Placed>{}; // kept: pointers into it below
+    for (const Placed& p : placed) {
         if (std::holds_alternative<Segments>(p.item)) segments = &p;
+        if (auto* x = std::get_if<Text>(&p.item); x && x->value == "Format") format = &p;
+        if (auto* x = std::get_if<Text>(&p.item); x && x->value == d->title) title = &p;
         if (auto* b = std::get_if<Button>(&p.item)) {
             if (b->actionId == kDialogCancel) cancel = &p;
             if (b->actionId == kDialogSecond) second = &p;
             if (b->actionId == kDialogConfirm) confirm = &p;
         }
     }
-    expect(segments && cancel && second && confirm && segments->frame.y < confirm->frame.y && cancel->frame.x < second->frame.x &&
-               second->frame.x < confirm->frame.x && confirm->frame.x + confirm->frame.width <= scene.dialog->panel.x + scene.dialog->panel.width,
-           "laid out: the formats over Cancel, Copy to clipboard and Export, inside the panel");
+    const Rect panel = scene.dialog ? scene.dialog->panel : Rect{};
+    float pad = tokens().windowDialogPadding;
+    expect(title && cancel && std::get<Button>(cancel->item).glyph == Glyph::Close && std::abs(cancel->frame.y + cancel->frame.height / 2 - (title->frame.y + title->frame.height / 2)) < 1 &&
+               cancel->frame.x + cancel->frame.width > panel.x + panel.width - pad - 1,
+           "a \u2715 at the title's end, in place of Cancel");
+    expect(format && segments && format->frame.y < segments->frame.y && std::abs(segments->frame.x - (panel.x + pad)) < 1 &&
+               std::abs(segments->frame.width - (panel.width - 2 * pad)) < 1,
+           "\u201CFormat\u201D over the formats, which span the panel");
+    expect(second && confirm && std::get<Button>(second->item).pill && !std::get<Button>(second->item).filled && std::get<Button>(confirm->item).filled &&
+               std::get<Button>(confirm->item).glyph == Glyph::Download && std::get<Button>(second->item).glyph == Glyph::Copy &&
+               segments->frame.y < confirm->frame.y && second->frame.y == confirm->frame.y && second->frame.x < confirm->frame.x &&
+               std::abs(second->frame.width - confirm->frame.width) < 1 && std::abs(confirm->frame.height - tokens().pillButtonHeight) < 1 &&
+               std::abs(second->frame.x - (panel.x + pad)) < 1 && std::abs(confirm->frame.x + confirm->frame.width - (panel.x + panel.width - pad)) < 1 &&
+               std::abs(confirm->cornerRadius - confirm->frame.height / 2) < 0.5f,
+           "Copy and Save file: equal pills sharing the row, Save file filled and last");
     WindowHit csv = segments ? windowHitTest(scene, { segments->frame.x + segments->frame.width * 5 / 8, segments->frame.y + segments->frame.height / 2 })
                              : WindowHit{};
     expect(csv.part == WindowPart::Content && csv.hit && csv.hit->action.actionId == std::string(kDialogChoice) + "2", "a click on CSV picks it");
