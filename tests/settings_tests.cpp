@@ -7,6 +7,7 @@
 #include "expect.h"
 #include "panel_host.h"
 #include "core/tokens.h"
+#include "core/window_layout.h"
 #include "providers/provider_registry.h"
 #include "providers/system/settings_provider.h"
 
@@ -104,14 +105,13 @@ void widgetAndThemes()
     settings.refresh();
     expect(applied == "Paper" && detailOf(sh, "Theme") == "Paper", "settings: a reload that drops the theme moves to the new first");
 
-    // Copy logs (General): says how the copy went, then resets.
+    // Copy logs (General): a note over the window says how it went; the row stays (decision 207).
     expect(windowRow(sh, "Copy logs") && !sh.wake, "logs: idle, nothing scheduled");
-    sh.clock = Ms{ 1000 };
     press(P::kCopyLogs);
-    expect(copies == 1 && windowRow(sh, "Logs copied"), "logs: a click copies and says so");
-    expect(sh.wake == Ms{ 1000 } + tokens().logsNote, "logs: the note lasts logsNoteMs");
-    settings.onWake();
-    expect(windowRow(sh, "Copy logs"), "logs: then back to Copy logs");
+    expect(copies == 1 && sh.toasts.size() == 1 && sh.toasts.back().text == "Logs copied" &&
+               sh.toasts.back().windowId == kSettingsWindowId && sh.toasts.back().actionLabel.empty(),
+           "logs: a click copies and says so in a note over the Settings window, with no button");
+    expect(windowRow(sh, "Copy logs") && !windowRow(sh, "Logs copied") && !sh.wake, "logs: the row stays Copy logs, nothing to reset");
     press(P::kCentreIsland);
     const Row* centreRow = windowRow(sh, "Centre island");
     expect(centred == 1 && centreRow && centreRow->clickAnywhere && itemOf<Button>(centreRow)->glyph == Glyph::Centre &&
@@ -119,9 +119,21 @@ void widgetAndThemes()
            "settings: Copy logs and Centre island are rows like the others; Centre puts a moved island back (decision 026)");
     copyWorks = false;
     press(P::kCopyLogs);
-    expect(windowRow(sh, "Couldn't copy logs"), "logs: a failed copy says so");
+    expect(sh.toasts.size() == 2 && sh.toasts.back().text == "Couldn’t copy logs" && sh.toasts.back().windowId == kSettingsWindowId &&
+               windowRow(sh, "Copy logs"),
+           "logs: a failed copy says so the same way");
+    // In the big centred window (decision 201): under the rows, not the window's middle or the sidebar.
+    Windows open;
+    open.open.push_back({ .key = { "system.settings", kSettingsWindowId }, .content = *sh.window, .page = kGeneralPage });
+    showWindowToast(open, open.open[0].key, sh.toasts.back(), Ms{ 0 });
+    Vec2 big = tokens().windowExtraLargeSize;
+    WindowScene ws = windowLayout(open.open[0], big, 0, Ms{ 0 });
+    float rowsMiddle = ws.pane.x + ws.pane.width / 2;
+    expect(ws.toast && !ws.toast->bar.width && std::abs(ws.pane.x + ws.toast->frame.x + ws.toast->frame.width / 2 - rowsMiddle) < 1 &&
+               ws.pane.x > tokens().windowCentredSidebarWidth && ws.pane.y + ws.toast->frame.y + ws.toast->frame.height <= big.y,
+           "logs: its note centres under the rows, right of the sidebar, inside the window; no bar");
     settings.stop();
-    expect(sh.removed.back() == SettingsProvider::kPanelId && !sh.wake, "settings: stop removes the widget and the wake-up");
+    expect(sh.removed.back() == SettingsProvider::kPanelId && !sh.wake, "settings: stop removes the widget, nothing left scheduled");
 
     themed.themes.clear();
     setTokens(themed);
