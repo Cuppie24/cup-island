@@ -244,6 +244,9 @@ struct Tokens {
     float progressWaveLength = 28;
     float progressWaveAmplitude = 3;
     float progressWaveTaper = 26;
+    // ...the least its ripples run past its knob, as a share of their own speed: playing, they
+    // stay on the bar unless the knob is that close to their speed (decision 202).
+    float progressWaveSlip = 0.5f;
     // ...and its knob, when it can be dragged: an upright pill at the head, always there,
     // progressPinGrow times bigger under the pointer or dragged; the track starts progressPinGap past it.
     float progressPinWidth = 4;

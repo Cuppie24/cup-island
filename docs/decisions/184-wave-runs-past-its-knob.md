@@ -1,6 +1,6 @@
 # 184: A wavy bar's ripples run past its knob at their own speed
 
-Status: Accepted (amends 167). Windows-only code: needs a run on Windows.
+Status: Superseded by 202 for playback (the ripples stay on the bar again, run past the knob only near its speed). Windows-only code: needs a run on Windows.
 
 **Symptom.** On a long track the wave on media's bar ripples into the knob.
 On a short one (a voice message, a clip) it doesn't: the wave keeps its

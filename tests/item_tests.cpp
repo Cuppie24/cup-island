@@ -103,6 +103,27 @@ void runItemTests()
         };
         expect(crestBack(later) < crestBack(line), "the ripples run towards the head");
         expect(wavePoints(0, middle, 0).empty(), "no length: no wave");
+
+        // Decision 202: on the bar the ripples run at c + (1 + pull) * knob; against the knob, that less the knob.
+        float c = t.progressWaveLength * 1000.0f / static_cast<float>(t.progressWavePeriod.count()), slip = 0.5f;
+        auto onBar = [&](float knob) { return c + (1 + wavePull(knob, c, slip)) * knob; };
+        auto pastKnob = [&](float knob) { return onBar(knob) - knob; };
+        float song = 340.0f / 180, clip = 340.0f / 5; // a 3-minute song and a 5-second clip on a 340-wide bar
+        expect(wavePull(song, c, slip) == -1 && wavePull(clip, c, slip) == -1 && wavePull(0, c, slip) == -1,
+               "playing, the ripples stay on the bar: a short clip's knob goes through them, it doesn't carry them");
+        expect(std::abs(onBar(clip) - c) < 0.01f && std::abs(onBar(song) - c) < 0.01f, "...and run there at their own speed, whatever the track");
+        bool neverStill = true, nearTheirSpeed = true;
+        for (float knob = 0.05f * c; knob <= 4 * c; knob += 0.01f * c) {
+            neverStill = neverStill && std::abs(pastKnob(knob)) >= slip * c - 0.01f;
+            nearTheirSpeed = nearTheirSpeed && onBar(knob) >= (1 - slip) * c - 0.01f && onBar(knob) <= (1 + slip) * c + 0.01f;
+        }
+        expect(neverStill, "they never stand still against the knob, however fast it goes");
+        expect(nearTheirSpeed, "...and never run on the bar much faster or slower than their own speed");
+        expect(wavePull(c, 0, slip) == -1, "not running (reduced motion): they stay where they are on the bar");
+        Timeline clipLine{ .duration = Ms{ 5000 }, .rate = 2.0f, .playing = true };
+        expect(std::abs(knobSpeed(clipLine, 340) - 136) < 0.01f && knobSpeed(Timeline{ .duration = Ms{ 5000 } }, 340) == 0 &&
+                   knobSpeed(Timeline{ .playing = true }, 340) == 0,
+               "the knob's speed: the bar over the track's time at its rate; none paused or with no length");
     }
 
     // RowSpan: a row spans its neighbour's content instead of the slot.

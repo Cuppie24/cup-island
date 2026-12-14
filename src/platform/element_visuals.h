@@ -87,7 +87,7 @@ private:
         std::vector<wuc::CompositionRoundedRectangleGeometry> bars; // waveform
         wuc::ShapeVisual waveform{ nullptr };
         bool scrubbing = false;
-        float scrubHead = 0; // where scrubbing put the bar's head: a wave is told how far each move took it (decision 184)
+        float scrubHead = 0; // where scrubbing put the bar's head: a wave is told how far each move took it (decision 202)
         // Shape colours, kept so a recolour fades them (decision 051); null when unused.
         wuc::CompositionColorBrush track{ nullptr }, accent{ nullptr }, knobBrush{ nullptr }, hover{ nullptr };
         SwitchParts toggle; // a Switch's track and knob (decision 053)

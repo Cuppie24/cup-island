@@ -119,6 +119,23 @@ std::vector<Vec2> wavePoints(float length, float middle, float phase, float swin
     return points;
 }
 
+float knobSpeed(const Timeline& timeline, float width)
+{
+    if (!timeline.playing || timeline.duration <= Ms{ 0 } || width <= 0) return 0;
+    return width * std::max(timeline.rate, 0.0f) * 1000.0f / static_cast<float>(timeline.duration.count());
+}
+
+float wavePull(float knob, float ripple, float slip)
+{
+    // On the bar the ripples run at c + (1 + pull) * knob; against the knob, at that less the knob.
+    slip = std::clamp(slip, 0.0f, 1.0f);
+    if (ripple <= 0 || knob <= 0 || std::abs(knob - ripple) >= slip * ripple) return -1;
+    // Slower than the ripples: they run ahead of it at slip * c, on the bar a little faster than c.
+    // Faster: it overtakes them by slip * c, and on the bar they run a little slower. Both meet
+    // -1 at the band's edges, so the speed on the bar is c there whichever side a track is on.
+    return knob < ripple ? -ripple * (1 - slip) / knob : -ripple * (1 + slip) / knob;
+}
+
 float dialDiameter(const Dial& dial, const MeasureText& measure)
 {
     // The longest it's sized for, and never under two digits a side: the ring keeps its size whatever the time.

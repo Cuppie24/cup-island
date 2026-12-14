@@ -172,6 +172,7 @@ const Field kFields[] = {
     { "progressWaveLength", &Tokens::progressWaveLength },
     { "progressWaveAmplitude", &Tokens::progressWaveAmplitude },
     { "progressWaveTaper", &Tokens::progressWaveTaper },
+    { "progressWaveSlip", &Tokens::progressWaveSlip },
     { "progressPinWidth", &Tokens::progressPinWidth },
     { "progressPinHeight", &Tokens::progressPinHeight },
     { "progressPinGrow", &Tokens::progressPinGrow },
