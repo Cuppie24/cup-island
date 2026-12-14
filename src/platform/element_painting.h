@@ -42,7 +42,7 @@ void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float f
 // A text button's label, centred.
 void paintLabel(ID2D1DeviceContext* dc, IDWriteFactory* dw, const std::string& label, Vec2 size, const Color& color,
                 TextStyle style = TextStyle::Body);
-// A pill's glyph and label (decision 202), centred together; its fill is a shape (syncFill).
+// A pill's glyph and label (decision 203), centred together; its fill is a shape (syncFill).
 void paintPillButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button& button, Vec2 size, const Color& color);
 // A group's piece of background behind its row (decision 090): tileColor,
 // `radius` round at the ends the group ends at, square where it goes on.

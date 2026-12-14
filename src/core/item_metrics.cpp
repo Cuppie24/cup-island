@@ -192,7 +192,7 @@ std::optional<float> fixedWidthOf(const Item& item, float height, const MeasureT
     }
     if (auto* button = std::get_if<Button>(&item)) {
         if (button->primary) return primarySize(*button);
-        if (button->pill) { // decision 202: its glyph and label, padded
+        if (button->pill) { // decision 203: its glyph and label, padded
             Text text{ button->label, TextStyle::Body };
             float label = button->label.empty() ? 0.0f : (measure ? measure(text) : estimateTextWidth(text));
             return 2 * t.pillButtonPadding + t.pillGlyphSize + (button->label.empty() ? 0.0f : t.pillGlyphGap + label);

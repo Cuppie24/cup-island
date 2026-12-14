@@ -214,7 +214,7 @@ void liquidShapeTests()
     expect(buttonShines(Button{ .large = true }, false) && !buttonShines(Button{ .enabled = false, .large = true }, false) &&
                buttonShines(Button{ .primary = true }, true) && !buttonShines(Button{ .enabled = false, .primary = true }, true) &&
                !buttonShines(Button{ .enabled = false, .on = false, .secondary = true }, true) && !buttonShines(Button{}, false),
-           "liquid: a disabled button's shiny edge goes out, ring or fill (decision 202); a bare small one never had one");
+           "liquid: a disabled button's shiny edge goes out, ring or fill (decision 203); a bare small one never had one");
 
     // Its picture only while a card is open (decision 172); its shiny edges whenever it's picked.
     Tokens liquid;

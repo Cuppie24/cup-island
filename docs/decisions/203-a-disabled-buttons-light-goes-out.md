@@ -1,4 +1,4 @@
-# 202: A disabled button's light goes out
+# 203: A disabled button's light goes out
 
 Status: Accepted; built, not yet run on Windows (amends 165, 175)
 

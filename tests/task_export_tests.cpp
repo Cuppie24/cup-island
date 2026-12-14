@@ -78,8 +78,8 @@ void questionTests()
     const Dialog* d = dialog();
     expect(d && d->title == "Export \u201CTasks\u201D" && d->message == "2 tasks" && d->choices == std::vector<std::string>{ "Markdown", "Text", "CSV", "JSON" } &&
                d->chosen == 0 && d->confirmLabel == "Save file" && d->secondLabel == "Copy" && d->pills && d->choicesLabel == "Format",
-           "Export: a question with the formats, Markdown first, Copy and Save file as pills (decision 202)");
-    // Laid out (decision 202): the title, a ✕ at its end; "Format" over the formats, as wide as the panel's
+           "Export: a question with the formats, Markdown first, Copy and Save file as pills (decision 203)");
+    // Laid out (decision 203): the title, a ✕ at its end; "Format" over the formats, as wide as the panel's
     // content; then Copy and Save file, equal pills side by side, Save file filled and last.
     auto measure = [](const Text& x) { return 7.0f * static_cast<float>(x.value.size()); };
     WindowScene scene = windowLayout(*findWindow(registry.windows(), key), { 1000, 800 }, 0, now, measure);

@@ -69,7 +69,7 @@ Rect clipped(Rect r, Rect clip)
 float radiusFor(const Item& item, Rect frame, float nestedRadius)
 {
     if (std::holds_alternative<Segments>(item)) return frame.height / 2; // a pill: its focus ring too (decision 093)
-    if (auto* b = std::get_if<Button>(&item); b && b->pill) return frame.height / 2; // its fill, hover and focus ring (decision 202)
+    if (auto* b = std::get_if<Button>(&item); b && b->pill) return frame.height / 2; // its fill, hover and focus ring (decision 203)
     if (!std::holds_alternative<Image>(item) && !std::holds_alternative<Button>(item) && !std::holds_alternative<TextInput>(item)) return 0;
     if (auto* b = std::get_if<Button>(&item); b && (b->primary || b->round || (b->secondary && b->label.empty())))
         return std::min(frame.width, frame.height) / 2; // circles: their hover and press follow the circle (decisions 066, 067)
@@ -340,7 +340,7 @@ float layRows(const SlotFrame& slot, const Source& source, float nestedRadius, M
                 float x = area.x + leadingWidth;
                 for (size_t i = 0; i < row.items.size(); ++i) {
                     std::optional<float> fixedW = widthOf(row.items[i]);
-                    // A pill and wide Segments take their whole share (decision 202).
+                    // A pill and wide Segments take their whole share (decision 203).
                     auto* button = std::get_if<Button>(&row.items[i]);
                     auto* segments = std::get_if<Segments>(&row.items[i]);
                     bool fills = (button && button->pill) || (segments && segments->wide);

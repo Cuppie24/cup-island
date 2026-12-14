@@ -456,7 +456,7 @@ void paintPrimaryButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button
 void paintPillButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button& button, Vec2 size, const Color& color)
 {
     const Tokens& t = tokens();
-    // Its glyph and label as one line, centred together on the pill (decision 202): measured, then placed.
+    // Its glyph and label as one line, centred together on the pill (decision 203): measured, then placed.
     Text text{ .value = button.label, .style = TextStyle::Body };
     auto f = formatOf(dw, text);
     std::wstring label = widen(button.label);
