@@ -400,6 +400,7 @@ void dispatch(const Event& event, const char* reason)
     bool wasHidden = g_state.hidden;
     std::optional<ShownCard> wasCard = shownCard(g_state);
     std::optional<Draft> wasDraft = g_state.draft;
+    Mode wasMode = mode(g_state);
     g_state = reduce(g_state, event, t);
     Scene next = layout(g_state, t, [](const Text& text) { return renderer().measure(text); });
     // A bar being dragged: its times show where the pointer is, not where playback is (decision 167).
@@ -448,9 +449,14 @@ void dispatch(const Event& event, const char* reason)
     armDeadline(t);
 
     // Recoloured like a theme change, which dispatches again (the tint is settled by then).
+    // Opened or closed with the small island in the theme's colours: over the
+    // morph's time, not trailing it over the colour fade (decision 193).
     if (recolour) {
         Vec2 oldCanvas = tokens().canvas;
-        if (app::setTint(g_tint.shown)) tokensChanged(oldCanvas, "cover");
+        std::optional<Ms> over;
+        if (recolourWithMorph(wasMode, mode(g_state), g_compactColours)) over = motion.morph.duration;
+        if (app::setTint(g_tint.shown, over)) tokensChanged(oldCanvas, over ? "cover, with the morph" : "cover");
+        app::settleRecolor();
     }
 
     // A live field's edit goes to its provider at once (search, decision 079).

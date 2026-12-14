@@ -19,6 +19,7 @@ Tokens g_file;          // tokens.json as last read without problems, before the
 std::string g_theme;    // the app theme (decision 022)
 std::optional<CoverTint> g_tint; // the playing cover's colours, over the theme (decisions 051, 054)
 FadeSpeed g_fadeSpeed = FadeSpeed::Medium; // Settings' pick (decision 053)
+std::optional<Ms> g_recolorFor;             // one recolour over the morph's time (decision 193)
 bool g_reducedMotion = false;               // Windows' animation setting (decision 080)
 GlassStyle g_glassStyle = GlassStyle::Frosted; // which glass (decision 165)
 bool g_glass = false;                       // glass picked, and Windows' transparency on (decision 089)
@@ -61,6 +62,7 @@ Tokens finished(const Tokens& themed)
 {
     Tokens next = scaleTokens(themed, g_scale);
     next.fadeSpeed = g_fadeSpeed;
+    next.recolorFor = g_recolorFor;
     next.reducedMotion = g_reducedMotion;
     next.glassTransparency = g_transparency;
     next.glassStyle = g_glassStyle;
@@ -154,13 +156,21 @@ bool setWindowTheme(std::optional<std::string> name)
 
 const Tokens* windowTokens() { return g_window ? &*g_window : nullptr; }
 
-bool setTint(std::optional<CoverTint> cover)
+bool setTint(std::optional<CoverTint> cover, std::optional<Ms> over)
 {
     g_tint = cover;
+    g_recolorFor = over;
     if (!cover) return commit("cover colours off");
     char rgb[64];
     std::snprintf(rgb, sizeof rgb, "%d, %d, %d%s", cover->main.r, cover->main.g, cover->main.b, cover->second ? " + a second" : "");
     return commit(std::string("cover colours: ") + rgb);
+}
+
+void settleRecolor()
+{
+    if (!g_recolorFor) return;
+    g_recolorFor.reset();
+    commit("colour fade back"); // only the flag differs: nothing to redraw
 }
 
 bool setFadeSpeed(FadeSpeed speed)

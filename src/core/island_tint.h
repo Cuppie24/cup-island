@@ -27,6 +27,11 @@ struct IslandTint {
     bool operator==(const IslandTint&) const = default;
 };
 
+// The small island kept in the theme's colours (decision 192) and the island
+// opened or closed: the music's colours come or go with the morph, over its
+// time, not over the colour fade, so the recolour doesn't trail it (decision 193).
+bool recolourWithMorph(Mode before, Mode after, bool inSmallIsland);
+
 // A colour asked for shows at once. None asked for: the theme at once,
 // unless one is coming, which waits up to coverTintLinger for it.
 IslandTint nextTint(IslandTint tint, const WantedTint& wanted, Ms now);

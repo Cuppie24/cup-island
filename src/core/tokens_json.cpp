@@ -623,6 +623,7 @@ bool onlyColorsDiffer(const Tokens& a, const Tokens& b)
 {
     Tokens mixed = b;
     mixed.fadeSpeed = a.fadeSpeed; // how fast colours fade isn't anything to rebuild either
+    mixed.recolorFor = a.recolorFor;
     mixed.reducedMotion = a.reducedMotion; // read when a motion starts, like the fade speed
     mixed.glass = a.glass;                 // glass on or off only fades the fill (decision 089)
     mixed.glassTransparency = a.glassTransparency; // ...and so does how see-through it is (decision 096)

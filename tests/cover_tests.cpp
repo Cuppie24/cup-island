@@ -275,6 +275,16 @@ void tintTests()
     IslandState closed = reduce(open, ClickedOutside{}, t);
     expect(mode(closed) == Mode::Compact && nextTint({ red, std::nullopt }, wantedTint(closed, false), t) == IslandTint{},
            "small again, switched off: the theme at once");
+    // ...over the morph's time, not the fade's (decision 193): only when it's opened or closed with the small island off.
+    expect(recolourWithMorph(Mode::Compact, Mode::Expanded, false) && recolourWithMorph(Mode::Expanded, Mode::Split, false),
+           "small island off: opened or closed, the colour changes with the morph");
+    expect(!recolourWithMorph(Mode::Compact, Mode::Expanded, true), "small island on: no colour change, the usual fade");
+    expect(!recolourWithMorph(Mode::Expanded, Mode::Expanded, false) && !recolourWithMorph(Mode::Compact, Mode::Split, false),
+           "a new track while open, or split in two: the usual fade");
+    Tokens withMorph;
+    withMorph.recolorFor = Ms{ 420 };
+    expect(recolorDuration(withMorph) == Ms{ 420 } && recolorDuration(Tokens{}) == Tokens{}.recolorMedium,
+           "with the morph: its time; otherwise the picked speed's");
 
     IslandTint tint = nextTint({}, { red }, t);
     expect(tint.shown == red && !tintDeadline(tint), "a cover's colour shows at once");
