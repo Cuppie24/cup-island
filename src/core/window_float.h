@@ -1,5 +1,5 @@
 #pragma once
-// A window's floating pill (WindowContent::floating, decision 199): a running
+// A window's floating pill (WindowContent::floating, decision 202): a running
 // timer kept in sight over the pane's bottom-right corner while another page
 // is open. Part of windowLayout; pure. Drawn like a window's toast, which
 // is a pill over the page too (decision 121).

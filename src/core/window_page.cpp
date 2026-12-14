@@ -188,7 +188,7 @@ std::vector<Rect> cardFrames(const CardGrid& grid, const std::vector<float>& hei
 }
 
 PlacedPage placePage(const WindowPage& page, float paneWidth, const Source& fields, Ms now, const MeasureText& measure, std::vector<Placed>& out,
-                     std::optional<Color> accent)
+                     std::optional<Color> accent, std::optional<float> maxWidth)
 {
     PlacedPage placed;
     std::optional<Rect>& rule = placed.rule;
@@ -246,7 +246,7 @@ PlacedPage placePage(const WindowPage& page, float paneWidth, const Source& fiel
         }
     if (!rows.empty()) {
         rows = windowStyled(std::move(rows));
-        Rect frame{ pad.x, y, std::min(t.windowPageMaxWidth, available), 0 };
+        Rect frame{ pad.x, y, std::min(maxWidth.value_or(t.windowPageMaxWidth), available), 0 };
         frame.height = slotHeight(rows, frame, fields, measure);
         placeSlot({ "page", &rows, frame }, fields, t.windowNavRadius, now, out, measure);
         y += frame.height;

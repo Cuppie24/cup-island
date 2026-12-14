@@ -101,8 +101,9 @@ struct Tokens {
     Vec2 windowSmallSize{ 420, 360 };
     Vec2 windowMediumSize{ 640, 480 };
     Vec2 windowLargeSize{ 880, 620 };
+    Vec2 windowExtraLargeSize{ 1180, 760 }; // Settings (decision 201): roomy, its sidebar and page centred in it
     Vec2 windowMinSize{ 320, 240 };   // no smaller, by its frame or the provider's ask
-    Vec2 pomodoroWindowMinSize{ 720, 520 }; // Pomodoro's window (decision 149): its rail, a page's padding and one card at windowCardMinWidth (narrower with the sidebar open, decision 199)
+    Vec2 pomodoroWindowMinSize{ 720, 520 }; // Pomodoro's window (decision 149): its rail, a page's padding and one card at windowCardMinWidth (narrower with the sidebar open, decision 202)
     float windowIslandGap = 16;       // WindowStart::NearIsland: this far under the pill
     float windowCascade = 28;         // opening where another one already is: this far right and down from it
     // Inside a window (decision 104): an ordinary window's chrome, a sidebar of pages, groups of rows.
@@ -116,12 +117,15 @@ struct Tokens {
     float windowNavHeight = 40; // a page's entry in the sidebar
     float windowPageMaxWidth = 600; // a page's content no wider: rows of settings don't need a wide screen
     float windowNavRadius = 8; // the picked page's highlight
+    // WindowContent::centred (decision 201): the sidebar and the page as one block in the window's middle.
+    float windowCentredSidebarWidth = 220;
+    float windowCentredPageMaxWidth = 720;
     float windowRailWidth = 64; // WindowContent::rail: the pages' glyphs alone, the title in the title bar (decision 117)
-    // A collapsible sidebar (decision 199): its heading's row, this far up into the title bar's
+    // A collapsible sidebar (decision 202): its heading's row, this far up into the title bar's
     // bottom, the toggle at its right (or alone at the rail's top), the pages right under it.
     float windowHeadingHeight = 44;
     float windowHeadingLift = 10;
-    // The floating timer (WindowContent::floating, decision 199): a pill this tall, this far in
+    // The floating timer (WindowContent::floating, decision 202): a pill this tall, this far in
     // from the pane's bottom-right corner; its ring; padding at its start and end; gaps
     // between its parts, and between its buttons; the line before its buttons this tall.
     float windowFloatHeight = 48;
@@ -199,7 +203,8 @@ struct Tokens {
     float compactPrimaryGlyphSize = 18;
     float playGlyphNudge = 0.08f;  // a primary ▶ moved right by this share of its width: a triangle's optical centre (decision 071)
     Vec2 toastPadding{ 14, 6 };    // a toast: room around its text and button inside its pill (decision 071)
-    float toastBarHeight = 2;      // ...its countdown bar, along the pill's bottom (decision 198); 0: none
+    float toastBarHeight = 2;      // ...its countdown bar, along the pill's bottom (decision 199); 0: none
+    float toastPressScale = 0.94f; // ...held down on its pill, it shrinks to this; let go there, it goes (decision 200)
     // A row's menu (decision 086): drawn in islandColor, its lit item in buttonHoverColor, its lines in trackColor.
     float menuMinWidth = 200;      // ...at least this wide, at most menuMaxWidth: as its longest label and shortcut
     float menuMaxWidth = 340;

@@ -90,7 +90,7 @@ void PomodoroProvider::onAction(const Action& action)
     if (!host_ || (action.activityId != kPanelId && !fromWindow)) return;
     const std::string& id = action.actionId;
     if (id == act::kOpenWindow) return openWindow();
-    if (fromWindow && id == kWindowSidebar) { // its sidebar's toggle (decision 199): kept for next time
+    if (fromWindow && id == kWindowSidebar) { // its sidebar's toggle (decision 202): kept for next time
         collapsed_ = !collapsed_;
         host_->save(kSidebarKey, collapsed_ ? "rail" : "");
         return showWindow();

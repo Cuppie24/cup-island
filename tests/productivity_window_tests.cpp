@@ -1,4 +1,4 @@
-// Productivity's window (decision 199): a sidebar that collapses to a rail,
+// Productivity's window (decision 202): a sidebar that collapses to a rail,
 // its heading lifted into the title bar's bottom with the toggle beside it,
 // and the timer floating over the other pages while a session is on.
 

@@ -1,7 +1,7 @@
 #pragma once
 // Pomodoro's window, Productivity (decisions 104, 106, 117, 198), pure: what
 // the island's card leaves out. A sidebar that collapses to a rail (decision
-// 199) of four pages: the timer (its time and controls), the tasks (a card per
+// 202) of four pages: the timer (its time and controls), the tasks (a card per
 // group, as many side by side as fit), statistics and, at its foot, settings.
 // While a session is on, the timer floats over the other pages. Its questions
 // (stop, reset, deleting a group) are the host's, over the window (decisions
@@ -30,7 +30,7 @@ struct PomodoroWindowView {
     DaysOff daysOff{};
     std::optional<int> fake;        // Debug builds: which made-up history shows (0: the real one); none: no debug row
     std::optional<std::uint64_t> writingIn; // the group with a task row being written under its "Add task" (decision 132)
-    bool collapsed = false;                 // the sidebar a rail of icons (decision 199)
+    bool collapsed = false;                 // the sidebar a rail of icons (decision 202)
 };
 
 WindowContent pomodoroWindow(const PomodoroWindowView& view);

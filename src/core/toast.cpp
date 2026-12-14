@@ -41,16 +41,23 @@ bool toastDone(const Toast& toast, Ms now)
     return end && now >= *end;
 }
 
+std::optional<Hit> toastHit(const ToastScene& toast, Vec2 point)
+{
+    if (!toast.frame.contains(point)) return std::nullopt;
+    if (auto hit = hitIn(toast.elements, point)) return hit;
+    return Hit{ { .actionId = kToastDismiss }, kToastKey };
+}
+
 ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, float bottom, Ms now, const MeasureText& measure)
 {
     const Tokens& t = tokens();
     Text text{ .value = toast.text, .style = TextStyle::Caption, .centred = true };
     Row note{ .items = { text }, .align = Align::Center, .hug = true };
-    float width = (measure ? measure(text) : estimateTextWidth(text)) + 1, height = lineHeight(TextStyle::Caption);
+    // A button's height with or without one: a note alone came out shorter than one with Undo (decision 200).
+    float width = (measure ? measure(text) : estimateTextWidth(text)) + 1, height = std::max(lineHeight(TextStyle::Caption), t.smallButtonSize);
     if (!toast.actionLabel.empty()) {
         Button action{ .actionId = toast.actionId, .label = toast.actionLabel, .compact = true };
         width += t.itemSpacing + fixedWidthOf(action, t.smallButtonSize, measure).value_or(0);
-        height = std::max(height, t.smallButtonSize);
         note.items.push_back(action);
     }
     // In whole pixels, padding first, so its button sits as many pixels from the pill's top as from its

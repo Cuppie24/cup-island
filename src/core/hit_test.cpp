@@ -1,6 +1,7 @@
 #include "core/hit_test.h"
 
 #include "core/segments.h"
+#include "core/toast.h"
 
 #include <algorithm>
 #include <string>
@@ -36,8 +37,9 @@ std::optional<Hit> hitTest(const Scene& scene, Vec2 point)
 {
     // A row's menu is over everything (decision 086): it hides what's under it; menuItemAt says which item.
     if (scene.menu && scene.menu->frame.contains(point)) return std::nullopt;
-    // A toast floats over the content (decision 071): its button first, and the rest of it hides what's under it.
-    if (scene.toast && scene.toast->frame.contains(point)) return hitIn(scene.toast->elements, point);
+    // A toast floats over the content (decision 071): its button first, else its pill (a click sends it away,
+    // decision 200); never what's under it.
+    if (scene.toast && scene.toast->frame.contains(point)) return toastHit(*scene.toast, point);
     return hitIn(scene.elements, point);
 }
 

@@ -1,5 +1,6 @@
 #include "platform/provider_window.h"
 
+#include "core/toast.h"
 #include "core/tokens.h"
 #include "core/window_float.h"
 #include "platform/log.h"
@@ -187,8 +188,8 @@ void ProviderWindow::draw(const WindowScene& scene, Ms now)
     bool glide = scene.size.x == scene_.size.x && scene.size.y == scene_.size.y && picked(scene) == picked(scene_) && !scene_.page.empty();
     scene_ = scene;
     background_.Size(toFloat2(scene.size));
-    paneBackground_.Size({ scene.pane.width, scene.size.y - scene.pane.y });
-    paneBackground_.Offset({ scene.pane.x, scene.pane.y, 0 });
+    paneBackground_.Size({ scene.paneFill.width, scene.paneFill.height });
+    paneBackground_.Offset({ scene.paneFill.x, scene.paneFill.y, 0 });
     pane_.Size({ scene.pane.width, scene.pane.height });
     pane_.Offset({ std::round(scene.pane.x), std::round(scene.pane.y), 0 }); // on whole pixels, or every item in it is resampled (blurred)
     scroller_.Offset({ 0, -std::round(scene.scroll), 0 }); // the page moves as a whole: scrolling redraws nothing
@@ -387,7 +388,11 @@ void ProviderWindow::setHovered(const std::string& key, std::optional<std::size_
     }
 }
 
-void ProviderWindow::press(const std::string& key) { visualsFor(key).press(key); }
+void ProviderWindow::press(const std::string& key) // its toast's pill as a whole (decision 200), else an element
+{
+    if (key == kToastKey) toast_.press(true);
+    else visualsFor(key).press(key);
+}
 
 HCURSOR ProviderWindow::grabCursor() const
 {
@@ -407,7 +412,11 @@ void ProviderWindow::setGrabCursor(Grab grab)
     POINT at{};
     if (GetCursorPos(&at) && WindowFromPoint(at) == hwnd_) SetCursor(grab == Grab::None ? LoadCursorW(nullptr, IDC_ARROW) : grabCursor());
 }
-void ProviderWindow::release(const std::string& key) { visualsFor(key).release(key); }
+void ProviderWindow::release(const std::string& key)
+{
+    if (key == kToastKey) toast_.press(false);
+    else visualsFor(key).release(key);
+}
 
 void ProviderWindow::rememberNormal()
 {

@@ -165,7 +165,7 @@ struct Button {
     // the pointer: settings, steppers, less-used controls (decision 064).
     bool secondary = false;
     // Its glyph in iconColor, as bright as the icons beside it: a sidebar's
-    // toggle among its pages' icons (decision 199).
+    // toggle among its pages' icons (decision 202).
     bool iconInk = false;
     // Primary: the card's one main action (Pomodoro's ▶ / ⏸), a filled circle
     // primaryButtonSize wide, its glyph in the island's colour (decision 064).

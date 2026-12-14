@@ -83,6 +83,7 @@ public:
     // A toast floating over the content (decision 071): Scene::toast; nullopt fades it out.
     void setToast(const std::optional<ToastScene>& toast, Ms now) { toast_.show(toast, now); }
     ElementVisuals& toastElements() { return toast_.elements(); } // hover and press on its button
+    void pressToast(bool down) { toast_.press(down); }           // ...and on its pill (decision 200)
 
     // Tactile click feedback: squash on press, spring back on release.
     void pressDown();

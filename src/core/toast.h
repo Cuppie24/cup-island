@@ -2,6 +2,7 @@
 // The host's toast (decision 071): a short note with one action floating over
 // the bottom of its card, above its content, gone by itself after a while. Pure.
 
+#include "core/hit_test.h"
 #include "core/island.h"
 #include "core/layout.h"
 #include "core/slot_layout.h"
@@ -10,10 +11,16 @@
 
 namespace cup {
 
+// A click on the toast's pill, off its button, sends it away (decision 200).
+// The host's: it never reaches the provider. The pill's key, for its press
+// feedback; its text's and button's are "toast/...".
+inline constexpr const char* kToastDismiss = "toast.dismiss";
+inline constexpr const char* kToastKey = "toast";
+
 // The toast on this card, if one is up.
 const Toast* toastOn(const IslandState& state, const std::string& activityId);
 
-// The pointer on it holds it (decision 198): its clock stops with the time it
+// The pointer on it holds it (decision 199): its clock stops with the time it
 // has left and runs on from there once the pointer leaves. Started: its
 // duration from now.
 void startToast(Toast& toast, Ms now);
@@ -22,9 +29,14 @@ void holdToast(Toast& toast, bool held, Ms now);
 std::optional<Ms> toastEnd(const Toast& toast);
 bool toastDone(const Toast& toast, Ms now);
 
+// What a click at `point` (the toast's coordinates) on it is: its button's,
+// else the pill's own (kToastDismiss, key kToastKey). None off it.
+std::optional<Hit> toastHit(const ToastScene& toast, Vec2 point);
+
 // Where it floats: a pill as wide as its text and button (at most the card's
 // width less its padding), centred, its bottom `bottom` (the content's
-// bottom edge); its text quiet and its action a button in it. It slides up
+// bottom edge); its text quiet and its action a button in it. Always a
+// button's height, button or not: every toast is as tall (decision 200). It slides up
 // into place from just below the card's bottom edge (ToastScene::slide).
 ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, float bottom, Ms now, const MeasureText& measure);
 

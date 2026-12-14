@@ -19,8 +19,8 @@ struct Hit {
 // app focuses it rather than routing it, decision 016), and so does an
 // editable Text, with its editAction (the app starts editing it, decision
 // 030). Anything else returns nothing (the click is then a plain pill click).
-// A floating toast (decision 071) is tested first: its button, or nothing
-// for the rest of it, never what's under it. Over a row's open menu
+// A floating toast (decision 071) is tested first: its button, else its pill
+// (kToastDismiss, decision 200), never what's under it. Over a row's open menu
 // (decision 086): nothing; menuItemAt (core/menu.h) says which item.
 std::optional<Hit> hitTest(const Scene& scene, Vec2 point);
 // The same test over any elements (a window's page, decision 104), in their coordinates.

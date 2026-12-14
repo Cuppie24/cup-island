@@ -65,7 +65,7 @@ public:
     static constexpr const char* kStatsKey = "stats";     // saveStats
     static constexpr const char* kDaysOffKey = "daysoff"; // saveDaysOff
     static constexpr const char* kExportKey = "exportformat"; // the export question's last format, its index (decision 197)
-    static constexpr const char* kSidebarKey = "sidebar"; // "rail": the window's sidebar collapsed (decision 199); "": open
+    static constexpr const char* kSidebarKey = "sidebar"; // "rail": the window's sidebar collapsed (decision 202); "": open
     static constexpr const char* kWindowSeenKey = "windowseen"; // "1": the window was opened (decision 156); "": its button is new
 
     using Phase = PomodoroPhase;
@@ -102,7 +102,7 @@ private:
     PomodoroStats stats_;
     DaysOff daysOff_{};
     bool windowOpen_ = false;
-    bool collapsed_ = false;  // the window's sidebar a rail (decision 199), kept
+    bool collapsed_ = false;  // the window's sidebar a rail (decision 202), kept
     bool windowSeen_ = false; // ever opened: no "new" dot on the expand button (decision 156)
     // The last task or group deleted, for its toast's Undo (decisions 071, 121); the next change drops it.
     struct DeletedTask {

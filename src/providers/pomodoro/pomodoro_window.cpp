@@ -129,7 +129,7 @@ WindowSection groupCard(const TaskGroup& g, bool writing)
     return card;
 }
 
-// The timer (decision 199): its time and controls across the top, the phase's progress under them.
+// The timer (decision 202): its time and controls across the top, the phase's progress under them.
 // Only that until its own design is picked; it's the one page the floating timer stands for.
 WindowPage timerPage(const PomodoroWindowView& v)
 {
@@ -150,7 +150,7 @@ std::string tasksSummary(const TaskBoard& board)
     return (open == 0 ? std::string("Nothing to do") : std::to_string(open) + " to do") + where;
 }
 
-// The tasks (decisions 117, 199): a card per group, as many side by side as fit, then "New group".
+// The tasks (decisions 117, 202): a card per group, as many side by side as fit, then "New group".
 WindowPage tasksPage(const PomodoroWindowView& v)
 {
     static const TaskBoard none;
@@ -166,7 +166,7 @@ WindowPage tasksPage(const PomodoroWindowView& v)
     return page;
 }
 
-// The timer kept in sight on the other pages while a session is on (decision 199): its ring
+// The timer kept in sight on the other pages while a session is on (decision 202): its ring
 // and time, then stop, ⏸/▶ and skip, the card's own actions. A click on it opens the timer.
 std::optional<WindowFloat> floatingTimer(const PomodoroWindowView& v)
 {
@@ -229,7 +229,7 @@ WindowPage settingsPage(const PomodoroWindowView& v)
 WindowContent pomodoroWindow(const PomodoroWindowView& v)
 {
     std::optional<Color> accent = accentOf(v.session ? v.session->phase : Phase::Focus);
-    // No "Productivity" in the title bar: the sidebar's heading says it (decision 199).
+    // No "Productivity" in the title bar: the sidebar's heading says it (decision 202).
     return { .title = "Productivity",
              .accent = accent,
              .pages = { timerPage(v), tasksPage(v), statsPage(v), settingsPage(v) },

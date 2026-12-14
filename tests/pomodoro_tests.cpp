@@ -216,11 +216,11 @@ void windowTests()
     expect(w.content.collapsible && !w.content.rail && w.content.pages.size() == 4 && w.page == kPomodoroTimerPage &&
                w.content.pages[1].id == kPomodoroTasksPage && w.content.pages[2].id == kPomodoroStatsPage && w.content.pages[3].id == kPomodoroSettingsPage &&
                w.content.pages[3].atFoot,
-           "four pages in a sidebar that collapses, open at first: the timer first, then tasks, statistics, settings at its foot (decision 199)");
+           "four pages in a sidebar that collapses, open at first: the timer first, then tasks, statistics, settings at its foot (decision 202)");
     std::uint64_t raised = w.raised;
     island.openWindow();
     expect(island.registry.windows().open.size() == 1 && island.window()->raised != raised, "again: the same window, brought forward");
-    // Its sidebar's toggle (decision 199): collapsed to a rail and back, kept in the store.
+    // Its sidebar's toggle (decision 202): collapsed to a rail and back, kept in the store.
     island.inWindow(kWindowSidebar);
     expect(island.window()->content.rail && sidebar == "rail", "the toggle collapses the sidebar to a rail, kept for next time");
     island.inWindow(kWindowSidebar);
@@ -250,7 +250,7 @@ void windowTests()
                std::abs(steps->frame.x - (where->frame.x + where->frame.width) - t.looseItemSpacing) < 0.5f,
            "the round set against its end, the row's loose gap before the steps");
     expect(!textIn(timer, "New group") && !textIn(timer, "Timer") && !timer.floating, "the timer alone: no tasks, no page title, nothing floating");
-    // The tasks have a page of their own (decision 199): its title, how many to do, a card per group, "New group".
+    // The tasks have a page of their own (decision 202): its title, how many to do, a card per group, "New group".
     island.showPage(kPomodoroTasksPage);
     WindowScene tasks = island.windowScene();
     expect(island.window()->page == kPomodoroTasksPage && textIn(tasks, "Tasks") && textIn(tasks, "Nothing to do in 1 group.") &&
@@ -277,7 +277,7 @@ void windowTests()
            std::get<Button>(buttonIn(timer, pomodoro_action::kStop)->item).enabled, "running: its controls");
     island.showPage(kPomodoroStatsPage);
     expect(island.windowScene().floating && island.window()->content.floating->page == kPomodoroTimerPage,
-           "running, the timer floats over another page (decision 199)");
+           "running, the timer floats over another page (decision 202)");
     island.showPage(kPomodoroTimerPage);
 
     // Stop asks with the host's question over the window (decision 126): Cancel keeps it, Stop ends it.

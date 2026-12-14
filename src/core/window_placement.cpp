@@ -39,10 +39,20 @@ Rect keepOn(Rect r, Rect area)
     return r;
 }
 
+// No bigger than the work area (decision 201): Settings' big window on a
+// small or zoomed screen fits it, never under its minimum (then keepOn keeps
+// its top-left on). `least`: logical px.
+Rect fitOn(Rect r, const Screen& on, Vec2 least)
+{
+    r.width = std::max(std::min(r.width, on.workArea.width), least.x * on.scale);
+    r.height = std::max(std::min(r.height, on.workArea.height), least.y * on.scale);
+    return r;
+}
+
 Rect firstPlace(const WindowSpec& spec, Vec2 size, const Screen& on, Rect pill)
 {
     Rect area = on.workArea;
-    Rect r{ 0, 0, size.x * on.scale, size.y * on.scale };
+    Rect r = fitOn({ 0, 0, size.x * on.scale, size.y * on.scale }, on, windowMinSizeOf(spec));
     if (spec.start == WindowStart::Centre) {
         r.x = area.x + (area.width - r.width) / 2;
         r.y = area.y + (area.height - r.height) / 2;
@@ -77,6 +87,7 @@ Vec2 windowSize(WindowSize size)
     case WindowSize::Small: return t.windowSmallSize;
     case WindowSize::Medium: return t.windowMediumSize;
     case WindowSize::Large: return t.windowLargeSize;
+    case WindowSize::ExtraLarge: return t.windowExtraLargeSize;
     }
     return t.windowMediumSize;
 }
@@ -98,8 +109,9 @@ Rect placeWindow(const WindowSpec& spec, const std::vector<Screen>& screens, con
     if (on) {
         Vec2 least = windowMinSizeOf(spec);
         Vec2 logical = spec.resizable ? Vec2{ std::max(saved->frame.width, least.x), std::max(saved->frame.height, least.y) } : size;
-        r = keepOn({ on->workArea.x + saved->frame.x * on->scale, on->workArea.y + saved->frame.y * on->scale, logical.x * on->scale,
-                     logical.y * on->scale },
+        r = keepOn(fitOn({ on->workArea.x + saved->frame.x * on->scale, on->workArea.y + saved->frame.y * on->scale, logical.x * on->scale,
+                           logical.y * on->scale },
+                         *on, least),
                    on->workArea);
     } else {
         on = findScreen(screens, islandScreen);

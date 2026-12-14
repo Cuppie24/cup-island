@@ -44,7 +44,7 @@ src/core/       pure logic: island.h (state machine), alert_queue.h, content.h (
                 tokens.h (+ tokens_json.h, json_reader.h), easing.h, motion.h (the morph's spring, fling, stagger, decision 080),
                 open_windows.h (providers' own windows: which are open, when one may open, decision 104) + window_content.h (what's in one)
                 + window_placement.h (where one opens) + window_layout.h (one laid out: title bar, sidebar or rail, page; what a click means)
-                + window_page.h (a page: its header, title, sections or cards side by side, decision 117) + window_float.h (a pill floating over the other pages: Productivity's timer, decision 199) + window_keys.h (the keyboard in one)
+                + window_page.h (a page: its header, title, sections or cards side by side, decision 117) + window_float.h (a pill floating over the other pages: Productivity's timer, decision 202) + window_keys.h (the keyboard in one)
                 + window_fields.h (typing in one's fields, decision 105)
                 menu.h (a row's context menu: when it opens, its keys, where it goes, decision 086)
                 groups.h (grouped rows: a quiet label, one background, a name over its description, decision 090)
@@ -243,7 +243,7 @@ over the file's, so `tokens()` is always what's on screen.
   format is documented at the top of `tests/scenario_runner.cpp`.
 - **Pure helpers → `tests/unit_tests.cpp`, `content_tests.cpp` (layout, hit-testing), `list_card_tests.cpp` (Settings' List card), `group_tests.cpp` (grouped rows), `badge_tests.cpp` (notification dots),
   `page_row_tests.cpp` (the page row's buttons, the idle clock), `item_tests.cpp` (ring, steps, accent), `tokens_tests.cpp`,
-  `provider_tests.cpp` and `pomodoro_tests.cpp` (registry + provider through the real loop), `command_tests.cpp` (providers' commands through the registry), `search_command_tests.cpp` (commands among Search's results), `file_dialog_tests.cpp` and `search_picking_tests.cpp` (a file dialog in front, Search picking its file; decision 181), `pomodoro_stats_tests.cpp` (statistics, days off), `productivity_window_tests.cpp` (Productivity's sidebar and floating timer, decision 199),
+  `provider_tests.cpp` and `pomodoro_tests.cpp` (registry + provider through the real loop), `command_tests.cpp` (providers' commands through the registry), `search_command_tests.cpp` (commands among Search's results), `file_dialog_tests.cpp` and `search_picking_tests.cpp` (a file dialog in front, Search picking its file; decision 181), `pomodoro_stats_tests.cpp` (statistics, days off), `productivity_window_tests.cpp` (Productivity's sidebar and floating timer, decision 202),
   `media_tests.cpp` (media presenter), `lyrics_tests.cpp` (lyrics and the app's volume on media's card), `keyboard_tests.cpp` (arrow-key focus, shortcuts), `system_tests.cpp` (theme presenter), `settings_tests.cpp` and `shortcut_settings_tests.cpp` (Settings, its shortcuts page; `panel_host.h` is their Host), `todo_tests.cpp` (the to-do list end to end, on a fixture card: `todo_card_fixture.h`), `cover_tests.cpp` (the cover's colours on the island), `update_tests.cpp` (versions, offers, the updater's checks and install), `window_tests.cpp` (where a window opens; the registry between providers and their windows), `window_field_tests.cpp` (typing in a window, decision 105), `display_settle_tests.cpp` (a burst of display changes, a wake; decision 187).**
   A tiny `expect()`, no framework.
 - **Platform code** is verified by running the app (no automated tests yet).
@@ -292,7 +292,7 @@ over the file's, so `tokens()` is always what's on screen.
 | Theme toggle | presenter tested; the Windows reader needs Windows |
 | Pomodoro (first panel): focus rounds, breaks, pause/skip/stop, ring, phase dots | done, tested |
 | Pomodoro's window (decision 106): the card a timer at media's size with an expand button; the timer, today, to-dos, statistics and settings in a window, questions asked in place | core and provider tested; the window on Windows needs a run |
-| Productivity's window (decision 199): Timer, Tasks, Statistics and Settings pages; a sidebar that collapses to a rail, its heading in the title bar's bottom; the timer floating over the other pages while it runs | layout, hits and provider tested; the look needs a Windows run |
+| Productivity's window (decision 202): Timer, Tasks, Statistics and Settings pages; a sidebar that collapses to a rail, its heading in the title bar's bottom; the timer floating over the other pages while it runs | layout, hits and provider tested; the look needs a Windows run |
 | Progress ring, Steps, accent colour (decision 010) | done; rules tested, drawing needs Windows |
 | Text input (typing, paste) and Pomodoro's to-do list (decision 016) | done; rules tested, typing and drawing need Windows |
 | Release: no-console exe, static C++ runtime, tray icon with Exit, Inno Setup installer (decision 011) | done; needs a Windows build to verify |

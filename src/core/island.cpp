@@ -89,7 +89,7 @@ void settle(IslandState& s, Ms now)
         bool timedOut = now >= s.lastPointerAt + tokens().expandedIdleTimeout && !busy(s) && !s.stayOpen && !shownCardIgnoresIdle(s);
         if (timedOut || !expandedViewExists(s)) collapse(s);
     }
-    if (s.card.toast && toastDone(*s.card.toast, now)) s.card.toast.reset(); // a toast goes by itself (decision 071), unless held (198)
+    if (s.card.toast && toastDone(*s.card.toast, now)) s.card.toast.reset(); // a toast goes by itself (decision 071), unless held (199)
     dropStaleOverlays(s); // a draft, dialog or toast goes with its card
     dropStaleMenu(s);     // ...and a row's menu, or when its row changed (decision 086)
     focusFieldFirst(s);   // ...and a card that is its field has it at once (decision 079)

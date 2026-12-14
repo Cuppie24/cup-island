@@ -1,4 +1,4 @@
-# 199: Productivity's sidebar collapses, and the timer floats over its other pages
+# 202: Productivity's sidebar collapses, and the timer floats over its other pages
 
 Status: Accepted. Layout, hits and the provider tested on Linux; the toggle's
 glyph, the pill's shadow and slide, and hover need a run on Windows.

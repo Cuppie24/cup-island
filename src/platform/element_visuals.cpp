@@ -74,7 +74,7 @@ Color buttonColorOf(const Button& button, bool lit)
     return !button.enabled                                    ? t.buttonDisabledColor
            : (toggledOff && !button.secondary) || idle        ? t.buttonOffColor
            : button.destructive                               ? t.dangerColor
-           : button.iconInk                                   ? t.iconColor // a sidebar's toggle, as its pages' icons (decision 199)
+           : button.iconInk                                   ? t.iconColor // a sidebar's toggle, as its pages' icons (decision 202)
                                                               : t.buttonColor;
 }
 

@@ -15,7 +15,7 @@ namespace cup {
 
 // How big it first opens: a class, sized by tokens (windowSmallSize ...).
 // After that, the size the user left it at (window_placement.h).
-enum class WindowSize { Small, Medium, Large };
+enum class WindowSize { Small, Medium, Large, ExtraLarge };
 
 // Where it first opens. After that, where the user left it.
 enum class WindowStart { Centre, NearIsland };
@@ -111,7 +111,7 @@ struct WindowPage {
 };
 
 // A pill floating over the pane's bottom-right corner on every page but one
-// (decision 199): a running timer kept in sight while another page is open.
+// (decision 202): a running timer kept in sight while another page is open.
 // Its leading items (a ring, a time), a thin line, then its buttons; a click
 // on it outside its buttons shows `page`.
 struct WindowFloat {
@@ -131,12 +131,16 @@ struct WindowContent {
     // The sidebar as a rail of the pages' glyphs, windowRailWidth wide, the
     // window's title in its title bar instead (decision 117). Off: names too.
     bool rail = false;
-    // The sidebar collapses and expands (decision 199): its heading (the title) at its
+    // The sidebar collapses and expands (decision 202): its heading (the title) at its
     // top beside a toggle that sends kWindowSidebar; `rail` is its collapsed state,
     // the provider's to keep. The title bar then shows no title, collapsed or not.
     bool collapsible = false;
     // Over the page's bottom-right corner, except on its own page. None: nothing floats.
     std::optional<WindowFloat> floating;
+    // The sidebar and the page as one block in the window's middle, on one
+    // surface in windowPaneColor, the page up to windowCentredPageMaxWidth
+    // (decision 201): a big window's rows don't sit off to one side. Not with a rail.
+    bool centred = false;
     // Pinned under the pages, outside their scrolling: "Done", "Reset". Optional.
     std::vector<Row> footer;
     // A field to give the keys to, once (decision 134): each time focusRequest
