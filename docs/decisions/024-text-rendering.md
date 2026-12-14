@@ -33,6 +33,8 @@ transparent Composition surfaces. Three problems showed up on screen:
 - **Weights** (`titleFontWeight` 700, `bodyFontWeight` 600,
   `captionFontWeight` 600, `displayFontWeight` 450; were 600/500/500/350,
   raised a step at the user's ask: the island's text read too light).
+  (Captions moved to 700 in decision 195: at ~11 px a semibold stem
+  splits across two grey pixels.)
   Body and caption are semibold, not regular, to make up for light-on-dark
   thinning; the title is at Segoe UI Variable's heaviest. The weight is
   also set on Segoe UI Variable's weight axis (`IDWriteTextFormat3::SetFontAxisValues`),
