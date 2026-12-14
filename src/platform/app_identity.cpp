@@ -29,14 +29,14 @@ std::wstring exePath()
 
 // Loaded once for the process, at the sizes Windows asks for, and never
 // destroyed: a handful of icons, shared by every window that shows one.
-HICON icon(int resource, bool small)
+HICON icon(int resource, bool little) // "small" is a macro in rpcndr.h
 {
     static std::map<std::pair<int, bool>, HICON> loaded;
-    auto [it, added] = loaded.try_emplace({ resource, small }, nullptr);
+    auto [it, added] = loaded.try_emplace({ resource, little }, nullptr);
     if (added)
         it->second = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(resource), IMAGE_ICON,
-                                                   GetSystemMetrics(small ? SM_CXSMICON : SM_CXICON),
-                                                   GetSystemMetrics(small ? SM_CYSMICON : SM_CYICON), 0));
+                                                   GetSystemMetrics(little ? SM_CXSMICON : SM_CXICON),
+                                                   GetSystemMetrics(little ? SM_CYSMICON : SM_CYICON), 0));
     return it->second;
 }
 
@@ -74,7 +74,7 @@ bool giveWindowIdentity(HWND window, const WindowIdentity& identity)
 {
     // Its own icon in its title bar, Alt+Tab and its taskbar button.
     if (HICON big = icon(identity.iconResource, false)) SendMessageW(window, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
-    if (HICON small = icon(identity.iconResource, true)) SendMessageW(window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(small));
+    if (HICON little = icon(identity.iconResource, true)) SendMessageW(window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(little));
 
     IPropertyStore* store = nullptr;
     HRESULT hr = SHGetPropertyStoreForWindow(window, IID_PPV_ARGS(&store));
