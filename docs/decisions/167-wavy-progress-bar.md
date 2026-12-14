@@ -1,7 +1,8 @@
 # 167: A progress bar can be wavy
 
-Status: Accepted; amended by 184 (the ripples run past the knob at their
-own speed; only the pointer's moves keep them in place on the bar). Needs a
+Status: Accepted; amended by 184, then 202 (the ripples stay on the bar,
+played or dragged, and run past the knob only where it moves near their
+speed). Needs a
 Windows build and run: the platform code is uncompiled.
 
 **Context.** Media's bar was the one part of its card that looked the same
@@ -43,9 +44,9 @@ it.
 - **Which of them shows** isn't the animation's own time. The animation is
   held still (its `AnimationController` paused) and its progress is an
   expression: a clock (a scalar looping 0 to 1 once a ripple) less how far,
-  in waves, the pointer has moved the head since the wave rose (decision
-  184; it was the head's own distance, which on a short track stilled the
-  ripples against the knob). So while the head is dragged the ripples stay
+  in waves, the head has moved (decision 202, `wavePull`; 184 counted only
+  the pointer's moves, which on a short track carried the wave off with the
+  knob). So while the head is dragged the ripples stay
   where they are on the bar and keep running, and only the straightening
   follows the head.
 - **Rising** is the first stretch of the same animation: ten paths whose

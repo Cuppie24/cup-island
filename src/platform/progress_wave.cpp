@@ -94,16 +94,17 @@ PathKeyFrameAnimation risingThenRunning(Compositor const& c, const WaveParts& wa
 }
 
 // How far along risingThenRunning the line is: rising, by how far it has risen; risen, by the
-// clock, less how far drags have moved the head, in waves. A head dragged a wave's length to the
-// right shows the phase of a ripple earlier: on the bar, the ripples haven't moved. Not the head
-// itself: played on, it would carry the ripples away as fast as they run on a short track, and
-// they'd stand still against the knob (decision 184).
+// clock and Pull times the head's place, in waves (less Shift). Pull -1: a head a wave's length
+// further right, played or dragged, shows the phase of a ripple earlier, so on the bar the ripples
+// haven't moved; they run along it by the clock alone. Pull 0 (decision 184) hung them from the
+// head instead: on a short track the knob carried them off and they slid along with it (202).
 ExpressionAnimation shown(Compositor const& c, const WaveParts& wave)
 {
     auto at = c.CreateExpressionAnimation(
-        L"wave.Rise < 1 ? rise * wave.Rise : rise + (1 - rise) * ((wave.Clock - wave.Shift / length) - "
-        L"Floor(wave.Clock - wave.Shift / length))");
+        L"wave.Rise < 1 ? rise * wave.Rise : rise + (1 - rise) * ((wave.Clock + (wave.Pull * fill.Size.X - wave.Shift) / length) - "
+        L"Floor(wave.Clock + (wave.Pull * fill.Size.X - wave.Shift) / length))");
     at.SetReferenceParameter(L"wave", wave.state);
+    at.SetReferenceParameter(L"fill", wave.fill);
     at.SetScalarParameter(L"rise", kRise);
     at.SetScalarParameter(L"length", std::max(tokens().progressWaveLength, 1.0f));
     return at;
@@ -156,27 +157,49 @@ WaveParts createWave(Compositor const& c, ID2D1Factory* factory, Vec2 frame, Com
         wave.state.InsertScalar(L"Rise", 0.0f);
         wave.state.InsertScalar(L"Clock", 0.0f);
         wave.state.InsertScalar(L"Shift", 0.0f);
+        wave.state.InsertScalar(L"Pull", -1.0f);
     } catch (winrt::hresult_error const& e) {
         logLine("progress: no wave, a plain bar (0x%08lx %ls)", static_cast<unsigned long>(e.code()), e.message().c_str());
         return {};
     }
     wave.factory = factory;
     wave.frame = frame;
+    wave.fill = fill;
     return wave;
 }
 
 namespace {
 
-void rise(Compositor const& c, WaveParts& wave, bool atOnce)
+// How fast the ripples run, px a second: none with reduced motion.
+float rippleSpeed()
+{
+    const Tokens& t = tokens();
+    if (t.reducedMotion || t.progressWavePeriod <= Ms{ 0 }) return 0;
+    return t.progressWaveLength * 1000.0f / static_cast<float>(t.progressWavePeriod.count());
+}
+
+// Pull and Shift as one: the phase moves by neither (it's Pull * head - Shift that counts).
+void setPull(WaveParts& wave, float pull, float shift)
+{
+    wave.pull = pull;
+    wave.shift = shift;
+    wave.state.InsertScalar(L"Pull", pull);
+    wave.state.InsertScalar(L"Shift", shift);
+}
+
+void rise(Compositor const& c, WaveParts& wave, bool atOnce, WaveHead head)
 {
     const Tokens& t = tokens();
     wave.rise = atOnce ? Ms{ 0 } : std::max(t.progressWaveSettle, Ms{ 1 });
     wave.roseAt = std::chrono::steady_clock::now();
     wave.runs = !t.reducedMotion && t.progressWavePeriod > Ms{ 0 }; // reduced motion: it rises, and stays (decision 080)
-    wave.shift = 0;
     wave.state.StopAnimation(L"Rise");
     wave.state.StopAnimation(L"Clock");
-    wave.state.InsertScalar(L"Shift", 0.0f);
+    // Risen, the ripples start from the phase rising left them at, wherever the head is by then:
+    // Shift cancels Pull * the head's place as the rise ends. Rising, the expression reads neither.
+    float pull = wavePull(head.speed, rippleSpeed(), t.progressWaveSlip);
+    float risenAt = std::min(head.at + head.speed * static_cast<float>(wave.rise.count()) / 1000.0f, wave.frame.x);
+    setPull(wave, pull, pull * risenAt);
     wave.state.InsertScalar(L"Clock", 0.0f);
     wave.state.InsertScalar(L"Rise", atOnce ? 1.0f : 0.0f);
     if (!atOnce) {
@@ -212,7 +235,7 @@ void rise(Compositor const& c, WaveParts& wave, bool atOnce)
     controller.StartAnimation(L"Progress", shown(c, wave));
 }
 
-void lieDown(Compositor const& c, WaveParts& wave, bool atOnce)
+void lieDown(Compositor const& c, WaveParts& wave, bool atOnce, WaveHead head)
 {
     const Tokens& t = tokens();
     wave.state.StopAnimation(L"Rise");
@@ -232,9 +255,9 @@ void lieDown(Compositor const& c, WaveParts& wave, bool atOnce)
         phase = settling * risen;
     } else if (wave.runs) {
         float clock = fraction(static_cast<float>((since - wave.rise).count()) / static_cast<float>(t.progressWavePeriod.count()));
-        phase += kTurn * fraction(clock - wave.shift / std::max(t.progressWaveLength, 1.0f));
+        phase += kTurn * fraction(clock + (wave.pull * head.at - wave.shift) / std::max(t.progressWaveLength, 1.0f));
     } else {
-        phase += kTurn * fraction(-wave.shift / std::max(t.progressWaveLength, 1.0f));
+        phase += kTurn * fraction((wave.pull * head.at - wave.shift) / std::max(t.progressWaveLength, 1.0f));
     }
     // From there to flat, both ends given (decision 008): the ripples run on at their speed as
     // the swing dies away, as they did while it rose.
@@ -254,12 +277,25 @@ void lieDown(Compositor const& c, WaveParts& wave, bool atOnce)
 
 } // namespace
 
-void ripple(Compositor const& c, WaveParts& wave, bool playing, bool atOnce)
+void ripple(Compositor const& c, WaveParts& wave, bool playing, bool atOnce, WaveHead head)
 {
-    if (!wave.geometry || wave.rippling == playing) return;
+    if (!wave.geometry) return;
+    if (wave.rippling == playing) {
+        if (!playing) return;
+        // Playing on: a new rate or width changes how the ripples must go with the head. Shift takes
+        // up the difference where the head is, so the phase doesn't jump.
+        float pull = wavePull(head.speed, rippleSpeed(), tokens().progressWaveSlip);
+        if (std::abs(pull - wave.pull) < 0.001f) return;
+        try {
+            setPull(wave, pull, wave.shift + (pull - wave.pull) * head.at);
+        } catch (winrt::hresult_error const& e) {
+            logLine("progress: the wave couldn't take the knob's speed (0x%08lx %ls)", static_cast<unsigned long>(e.code()), e.message().c_str());
+        }
+        return;
+    }
     try {
-        if (playing) rise(c, wave, atOnce);
-        else lieDown(c, wave, atOnce);
+        if (playing) rise(c, wave, atOnce, head);
+        else lieDown(c, wave, atOnce, head);
     } catch (winrt::hresult_error const& e) {
         logLine("progress: the wave couldn't %s (0x%08lx %ls)", playing ? "rise" : "lie down", static_cast<unsigned long>(e.code()),
                 e.message().c_str());
@@ -267,13 +303,19 @@ void ripple(Compositor const& c, WaveParts& wave, bool playing, bool atOnce)
     wave.rippling = playing;
 }
 
+WaveHead waveHead(const Timeline& timeline, float width, std::optional<float> held, Ms now)
+{
+    return { held.value_or(timeline.fractionAt(now) * width), knobSpeed(timeline, width) };
+}
+
 void dragWave(WaveParts& wave, float moved)
 {
     // Flat: nothing runs to keep in place. Rising: its phase is the rise's alone (shown()), so
-    // the line goes with the head, and a shift kept from then would jolt it as the rise ends.
+    // the line goes with the head; Shift only keeps Pull * the head's place cancelled for when the
+    // rise ends. Risen: by as much again as the head moved, so on the bar the ripples stay put.
     if (!wave.geometry || wave.rippling != true || moved == 0) return;
-    if (std::chrono::steady_clock::now() - wave.roseAt < wave.rise) return;
-    wave.shift += moved;
+    bool rising = std::chrono::steady_clock::now() - wave.roseAt < wave.rise;
+    wave.shift += (rising ? wave.pull : 1 + wave.pull) * moved;
     try {
         wave.state.InsertScalar(L"Shift", wave.shift);
     } catch (winrt::hresult_error const& e) {

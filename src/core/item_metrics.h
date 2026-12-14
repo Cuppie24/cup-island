@@ -26,6 +26,14 @@ float waveSwing(); // the line, swinging progressWaveAmplitude to each side
 // line; as `phase` grows the ripples run towards the head. `swing` 0: flat.
 // The same number of points whatever the phase, so one line can turn into another.
 std::vector<Vec2> wavePoints(float length, float middle, float phase, float swing = 1);
+// How fast a bar's head moves as it plays, px a second: 0 paused or with no length.
+float knobSpeed(const Timeline& timeline, float width);
+// How a wavy bar's ripples go with its head (decision 202): their phase moves by `pull` times
+// the head's travel, in waves, as well as by their clock. -1: they stay on the bar, running at
+// their own speed `ripple` (px/s) while the knob goes through them. Except where the knob moves
+// within `slip` of that speed and they'd stand still against it: there they run past it at
+// `slip` times their speed, still close to their own speed on the bar.
+float wavePull(float knob, float ripple, float slip);
 // Step i's length on screen, from its StepLength (decision 107).
 float stepWidth(const Steps& steps, int i);
 // A primary button's circle (decision 064) and the glyph in it; a compact
