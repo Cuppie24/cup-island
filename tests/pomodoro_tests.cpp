@@ -393,10 +393,11 @@ void windowTests()
     // Its "…" (decision 142): a menu of Rename and Delete; Rename asks again, Cancel keeps it.
     const Placed* more = buttonIn(page, std::string(kWindowCardMenu) + "group-2");
     std::optional<Menu> menu = openCardMenu(*island.window(), "group-2");
-    expect(more && std::get<Button>(more->item).glyph == Glyph::More && menu && menu->items.size() == 4 && menu->items[0].label == "Rename" &&
-               menu->items[1].label == "Delete solved tasks" && !menu->items[1].enabled && menu->items[2].label == "Delete all tasks" &&
-               !menu->items[2].enabled && menu->items[3].label == "Delete" && menu->items[3].destructive,
-           "a group's \u2026 opens Rename, Delete solved tasks, Delete all tasks and Delete; the clears dim while it's empty");
+    expect(more && std::get<Button>(more->item).glyph == Glyph::More && menu && menu->items.size() == 5 && menu->items[0].label == "Rename" &&
+               menu->items[1].label == "Export\u2026" && !menu->items[1].enabled &&
+               menu->items[2].label == "Delete solved tasks" && !menu->items[2].enabled && menu->items[3].label == "Delete all tasks" &&
+               !menu->items[3].enabled && menu->items[4].label == "Delete" && menu->items[4].destructive,
+           "a group's \u2026 opens Rename, Export, Delete solved tasks, Delete all tasks and Delete; Export and the clears dim while it's empty");
     std::optional<Action> rename = menuChoice(page, *menu, 0);
     expect(rename && rename->actionId == std::string(task_action::kAskGroupName) + "2" && rename->windowId == PomodoroProvider::kWindowId,
            "Rename chosen: its action, from the window");
@@ -417,8 +418,8 @@ void windowTests()
     for (const std::string& tick : ticks())
         if (std::find(before.begin(), before.end(), tick) == before.end()) island.inWindow(tick); // the new one's box: ticked
     std::optional<Menu> tasksMenu = openCardMenu(*island.window(), "group-1");
-    expect(tasksMenu && tasksMenu->items.size() == 4 && tasksMenu->items[1].enabled && tasksMenu->items[2].enabled,
-           "with a solved task: both clears can be chosen");
+    expect(tasksMenu && tasksMenu->items.size() == 5 && tasksMenu->items[1].enabled && tasksMenu->items[2].enabled && tasksMenu->items[3].enabled,
+           "with a solved task: Export and both clears can be chosen");
     island.inWindow(inGroup(1, todo_action::kClearDone));
     const Dialog* clearing = island.window()->dialog ? &*island.window()->dialog : nullptr;
     expect(clearing && clearing->title == "Delete solved tasks in \u201CTasks\u201D?" && clearing->message == "1 solved task will be deleted." &&

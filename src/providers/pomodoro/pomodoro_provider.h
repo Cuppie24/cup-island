@@ -18,16 +18,35 @@
 #include "providers/pomodoro/task_board.h"
 
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 
 namespace cup {
 
+// A group exported to a file (decision 197): what the save dialog suggests, and what's written.
+struct TaskFile {
+    std::string name;     // "Work.md"
+    std::string fileType; // "Markdown file": the dialog's file type
+    std::string extension; // "md"
+    std::string text;     // UTF-8
+};
+enum class TaskFileSaved { Saved, Cancelled, Failed };
+
+// What the app does for it (decision 197): the clipboard and the save dialog are Windows'.
+// Unset (tests): nothing copied, no dialog.
+struct PomodoroHooks {
+    std::function<bool(const std::string& text)> copyText; // true: on the clipboard
+    // Asks where, then writes it; `done` later, on the UI thread, with the file's name if saved.
+    std::function<void(TaskFile file, std::function<void(TaskFileSaved saved, const std::string& fileName)> done)> saveFile;
+};
+
 class PomodoroProvider : public Provider {
 public:
     // `debug`: Debug builds, a "Fake statistics" row on the settings page (decision 061).
-    explicit PomodoroProvider(bool debug = false) : debug_(debug) {}
+    explicit PomodoroProvider(bool debug = false, PomodoroHooks hooks = {}) : hooks_(std::move(hooks)), debug_(debug) {}
     const char* id() const override { return "pomodoro"; }
     void start(Host& host) override; // publishes the dormant panel, and resumes a saved session
     void stop() override;            // keeps a running session to resume paused, removes the panel, closes the window
@@ -45,6 +64,7 @@ public:
     static constexpr const char* kPlanKey = "plan"; // focus and break lengths (savePlan)
     static constexpr const char* kStatsKey = "stats";     // saveStats
     static constexpr const char* kDaysOffKey = "daysoff"; // saveDaysOff
+    static constexpr const char* kExportKey = "exportformat"; // the export question's last format, its index (decision 197)
     static constexpr const char* kWindowSeenKey = "windowseen"; // "1": the window was opened (decision 156); "": its button is new
 
     using Phase = PomodoroPhase;
@@ -61,6 +81,8 @@ private:
     void openWindow();                          // from the card's expand button: opened, or brought forward
     // The tasks (pomodoro_tasks.cpp): a group.* or tasks.* action, or the Undo. True if it was one.
     bool taskAction(const Action& action);
+    // A group's export (pomodoro_export.cpp, decision 197): asked, saved or copied. True if it was one.
+    bool exportAction(const Action& action);
     void countTask(const TaskTarget& target);   // a task ticked or unticked: today's count
     void offerUndo();                           // the host's toast with Undo over the window, for what was just deleted
     void askName(const TaskGroup& group, bool made); // its name in a question over the window (decision 142): renamed, or just made
@@ -71,6 +93,7 @@ private:
     std::optional<int> fakeRow() const;        // what the settings page's debug row shows; nothing outside Debug builds
 
     Host* host_ = nullptr;
+    PomodoroHooks hooks_;
     std::optional<Session> session_;
     TaskBoard tasks_;
     PomodoroPlan plan_;

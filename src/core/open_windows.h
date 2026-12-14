@@ -93,9 +93,20 @@ std::optional<Ms> nextWindowToastEnd(const Windows& windows);
 
 // A window's question (decision 122): shown, in place of one it had. False: no such window.
 bool showWindowDialog(Windows& windows, const WindowKey& key, Dialog dialog);
-// Answered: gone. The action its provider gets: the confirm button's, or on Cancel or Esc its
+// How it was answered: its confirm button (Enter), its second answer (decision 197), or Cancel (Esc).
+enum class DialogAnswer { Confirm, Second, Cancel };
+// What its provider gets: the answer's action, and the choice picked (decision 197), sent as Action::value.
+struct WindowAnswer {
+    std::string action;
+    std::size_t chosen = 0;
+    bool operator==(const WindowAnswer&) const = default;
+};
+// Answered: gone. The action: the confirm button's, the second answer's, or on Cancel or Esc its
 // cancelAction (decision 194). None if that's empty, or the window has no question.
-std::optional<std::string> answerWindowDialog(Windows& windows, const WindowKey& key, bool confirmed);
+std::optional<WindowAnswer> answerWindowDialog(Windows& windows, const WindowKey& key, DialogAnswer answer);
+// One of its choices picked (decision 197): the question stays, that one lit. False: no question,
+// no such choice, or already picked.
+bool chooseInWindowDialog(Windows& windows, const WindowKey& key, std::size_t choice);
 
 // Letters, digits, '-', '_', '.', and not empty: safe in a file of places and in element keys.
 bool validWindowId(const std::string& id);

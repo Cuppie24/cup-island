@@ -10,6 +10,8 @@ namespace cup {
 // dialog instead of routing them to the card's provider.
 inline constexpr const char* kDialogConfirm = "dialog.confirm";
 inline constexpr const char* kDialogCancel = "dialog.cancel";
+inline constexpr const char* kDialogSecond = "dialog.second"; // a window question's second answer (Dialog::secondLabel)
+inline constexpr const char* kDialogChoice = "dialog.choice."; // + an index: one of a window question's choices picked (Dialog::choices)
 inline constexpr const char* kDialogField = "dialog.field"; // a window question's field (Dialog::field): never sent, its text rides on the confirm
 
 // Title, message, then Cancel and the confirm button, centred.

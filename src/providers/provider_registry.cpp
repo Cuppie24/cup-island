@@ -3,6 +3,7 @@
 #include "core/dialog.h"
 
 #include <algorithm>
+#include <charconv>
 
 #include "providers/file_store.h"
 
@@ -241,14 +242,27 @@ void ProviderRegistry::route(const Action& action)
     // A window's question answered (decision 122): its buttons are the host's, so only the
     // confirm button's action reaches the provider, as the island's dialog does (decision 020),
     // and a cancel only if the question named one (decision 194).
-    if (!action.windowId.empty() && (action.actionId == kDialogConfirm || action.actionId == kDialogCancel)) {
+    // Its second answer goes the same way, and either carries the choice picked as Action::value (decision 197).
+    bool second = action.actionId == kDialogSecond;
+    if (!action.windowId.empty() && (action.actionId == kDialogConfirm || action.actionId == kDialogCancel || second)) {
         WindowKey key{ action.providerId, action.windowId };
-        auto answered = answerWindowDialog(windows_, key, action.actionId == kDialogConfirm);
+        auto answered = answerWindowDialog(windows_, key, second ? DialogAnswer::Second
+                                                          : action.actionId == kDialogConfirm ? DialogAnswer::Confirm : DialogAnswer::Cancel);
         windowsChanged();
         if (!answered) return;
         Action answer = action;
-        answer.actionId = *answered;
+        answer.actionId = answered->action;
+        answer.value = static_cast<float>(answered->chosen);
         e->provider->onAction(answer);
+        return;
+    }
+    // One of its choices picked (decision 197): the host's, the question stays; the provider hears nothing yet.
+    if (!action.windowId.empty() && action.actionId.rfind(kDialogChoice, 0) == 0) {
+        std::size_t choice = 0;
+        const std::string& id = action.actionId;
+        auto [end, error] = std::from_chars(id.data() + std::char_traits<char>::length(kDialogChoice), id.data() + id.size(), choice);
+        if (error == std::errc{} && end == id.data() + id.size() && chooseInWindowDialog(windows_, { action.providerId, action.windowId }, choice))
+            windowsChanged();
         return;
     }
     // A window's toast answered (its Undo): it goes, as a card's does (decision 121).

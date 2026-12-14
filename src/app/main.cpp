@@ -54,6 +54,7 @@
 #include "platform/autostart.h"
 #include "platform/displays.h"
 #include "platform/render_layer.h"
+#include "platform/save_dialog.h"
 #include "platform/single_instance.h"
 #include "platform/stay_on_top.h"
 #include "platform/text_input.h"
@@ -1561,7 +1562,20 @@ int main()
     g_providers->add(std::make_unique<ThemeProvider>(postToUi));
     // Fake statistics on its settings page (decision 061): Debug builds, or any build started under a
     // debugger (Visual Studio's preset dropdown starts on Release, which has a pdb and debugs fine).
-    g_providers->add(std::make_unique<PomodoroProvider>(kDemoKeys || IsDebuggerPresent()));
+    // A group's export (decision 197): the clipboard, and Windows' Save As over Pomodoro's window, posted
+    // so its message loop runs after the click that asked is handled, never inside it.
+    PomodoroHooks pomodoroHooks{
+        .copyText = [](const std::string& text) { return writeClipboardText(g_inputHwnd, text); },
+        .saveFile = [postToUi](TaskFile file, std::function<void(TaskFileSaved, const std::string&)> done) {
+            postToUi([file = std::move(file), done = std::move(done)] {
+                HWND owner = app::windowHwnd({ "pomodoro", PomodoroProvider::kWindowId });
+                SaveResult r = saveTextFile(owner ? owner : g_inputHwnd, { file.name, file.fileType, file.extension, file.text });
+                done(r.outcome == SaveOutcome::Saved ? TaskFileSaved::Saved : r.outcome == SaveOutcome::Cancelled ? TaskFileSaved::Cancelled : TaskFileSaved::Failed,
+                     r.fileName);
+            });
+        },
+    };
+    g_providers->add(std::make_unique<PomodoroProvider>(kDemoKeys || IsDebuggerPresent(), std::move(pomodoroHooks)));
     auto settings = std::make_unique<SettingsProvider>(SettingsHooks{
         .applyTheme = applyTheme,
         .copyLogs = [] { return copyLogToClipboard(g_inputHwnd); },

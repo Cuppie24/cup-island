@@ -133,6 +133,14 @@ struct Dialog {
     // Over a window only (decision 165): an icon over the title, saying what
     // kind of question it is at a glance (a gauge: this costs performance).
     std::optional<Glyph> glyph;
+    // Over a window only (decision 197): options picked in place (Segments) above the buttons,
+    // `chosen` lit. The host keeps the pick; the answer's Action::value is its index.
+    std::vector<std::string> choices;
+    std::size_t chosen = 0;
+    // Over a window only (decision 197): a second answer between Cancel and the confirm button
+    // ("Copy to clipboard" beside "Export"). Empty label: none. It sends `secondAction`.
+    std::string secondLabel;
+    std::string secondAction;
     bool operator==(const Dialog&) const = default;
 };
 
