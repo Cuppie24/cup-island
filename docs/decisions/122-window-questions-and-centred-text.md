@@ -24,7 +24,8 @@ the cards lit a row of the card to the left.
   `kDialogConfirm` / `kDialogCancel`; the registry answers it and only the
   confirm action reaches the provider, as on a card (decision 020).
   Pomodoro asks before deleting a group with tasks ("Delete “Work”? Its 3
-  tasks go with it."); an empty group goes at once, with its Undo toast.
+  tasks go with it."); an empty group goes at once, with its Undo toast
+  (confirmed, one with tasks has the same toast: decision 205).
 - **Text centred on its capitals**: every single line (`drawString`, a
   layout's one line, a field's text, caret and selection) is moved by
   `figureNudge`, as times were (decision 094). Segoe UI's line box has more
