@@ -52,7 +52,7 @@ void placementTests()
     expect(placeWindow(spec, { screens[0] }, "A", pill, saved) == near, "its screen gone: placed afresh on the island's");
     Rect huge = placeWindow(spec, screens, "A", pill, SavedPlace{ "B", { 1000, 900, 2000, 2000 } });
     expect(huge == Rect{ 1920, 0, 1280, 984 }, "a saved size bigger than its screen: the work area, on it");
-    // Decision 199: Settings' big window on a small or zoomed screen fits its work area.
+    // Decision 201: Settings' big window on a small or zoomed screen fits its work area.
     WindowSpec big{ .id = "w", .size = WindowSize::ExtraLarge, .resizable = false };
     expect(windowSize(WindowSize::ExtraLarge) == t.windowExtraLargeSize, "ExtraLarge is its token");
     Rect zoomed = placeWindow(big, screens, "A", pill, std::nullopt);
