@@ -184,6 +184,7 @@ struct Tokens {
     float compactPrimaryGlyphSize = 18;
     float playGlyphNudge = 0.08f;  // a primary ▶ moved right by this share of its width: a triangle's optical centre (decision 071)
     Vec2 toastPadding{ 14, 6 };    // a toast: room around its text and button inside its pill (decision 071)
+    float toastBarHeight = 2;      // ...its countdown bar, along the pill's bottom (decision 198); 0: none
     // A row's menu (decision 086): drawn in islandColor, its lit item in buttonHoverColor, its lines in trackColor.
     float menuMinWidth = 200;      // ...at least this wide, at most menuMaxWidth: as its longest label and shortcut
     float menuMaxWidth = 340;

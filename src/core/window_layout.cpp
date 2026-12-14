@@ -149,7 +149,7 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
     // Its toast (decision 121): a pill at the page's bottom, the island's own (toast.h), over the page.
     if (w.toast) {
         s.toast = placeToast(*w.toast, fields, { s.pane.width, s.pane.height }, s.pane.height - t.windowPagePadding.y, now, measure);
-        s.toastUntil = w.toast->until;
+        s.toastUntil = toastEnd(*w.toast); // none while held (decision 198)
     }
     // Its question (decision 122): over everything under the title bar, which stays usable.
     if (w.dialog) s.dialog = placeWindowDialog(*w.dialog, size, bar, fields, now, measure);

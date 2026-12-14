@@ -1,6 +1,7 @@
 #include "core/card_overlays.h"
 
 #include "core/dialog.h"
+#include "core/toast.h"
 #include "core/text_edit.h"
 #include "core/tokens.h"
 
@@ -74,11 +75,15 @@ void showToast(IslandState& s, const ToastShown& e, Ms now)
     CardOverlays* over = overlaysOf(s, e.toast.activityId);
     if (!over) return; // its card isn't on screen
     over->toast = e.toast;
-    over->toast->until = now + tokens().toastDuration;
+    startToast(*over->toast, now);
 }
 
 void closeDialog(IslandState& s) { s.card.dialog.reset(); }
 void closeToast(IslandState& s) { s.card.toast.reset(); }
+void holdToast(IslandState& s, const ToastHeld& e, Ms now)
+{
+    if (s.card.toast) holdToast(*s.card.toast, e.held, now);
+}
 
 void dropStaleOverlays(IslandState& s)
 {

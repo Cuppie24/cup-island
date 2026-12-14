@@ -72,6 +72,8 @@ public:
     void windowPageShown(const WindowKey& key, const std::string& pageId);
     // Windows' toasts whose time is up go (decision 121): the windows' own timers call it.
     void expireWindowToasts(Ms now);
+    // The pointer came onto a window's toast, or left it (decision 198): its clock stops, or runs on.
+    void holdWindowToast(const WindowKey& key, bool held, Ms now);
 
     // What providers published with Host::publishCommands (decision 160).
     const Commands& commands() const { return commands_; }

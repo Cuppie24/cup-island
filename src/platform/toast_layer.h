@@ -3,6 +3,8 @@
 // above its content, its text and button on it (Scene::toast). Like a toast
 // from a toaster, it slides up from behind the card's bottom edge as it
 // fades in, and back down as it fades out, over toastSlideDuration.
+// A thin bar along its bottom counts down the time it has left, and stops
+// while the pointer holds it (decision 198).
 
 #include "core/layout.h"
 #include "platform/element_visuals.h"
@@ -30,6 +32,8 @@ public:
 private:
     void animate(bool in, float slide);
     void applyShadow();        // toastShadowBlur, -Offset, -Color
+    void placeBar(Rect frame, float radius);
+    void runBar(const ToastScene& toast, Ms now); // counting down, or held still
     void paintShadowMask(Vec2 size, float radius); // the pill's shape for the shadow, redrawn when it changes
 
     wuc::Compositor compositor_{ nullptr };
@@ -49,6 +53,15 @@ private:
     wuc::CompositionColorBrush fill_{ nullptr };
     wuc::CompositionColorBrush edge_{ nullptr }; // trackColor, as the menu's
     Shine shine_;                                // over it on liquid glass: a shiny edge (decision 165)
+    // The countdown bar (decision 198): a sprite along the pill's bottom, clipped to its rounded
+    // shape, scaled from its left end; Composition never reports where it is (decision 008), so
+    // each change starts from the fraction worked out here.
+    wuc::ContainerVisual barFrame_{ nullptr };
+    wuc::CompositionRoundedRectangleGeometry barClip_{ nullptr };
+    wuc::SpriteVisual bar_{ nullptr };
+    wuc::CompositionColorBrush barFill_{ nullptr };
+    Ms barUntil_{ -1 };            // what it last ran for: a re-layout with the same doesn't restart it
+    std::optional<Ms> barHeld_;
     ElementVisuals elements_;
     bool shown_ = false;
     float slide_ = 0; // the shown one's: how far it goes back down

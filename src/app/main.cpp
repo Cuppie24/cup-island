@@ -487,6 +487,14 @@ void dispatch(const Event& event, const char* reason)
     if (!island) app::settleFilePicker(); // the dialog's island: its card opening or closing changes where it hangs (decision 181)
 }
 
+// The pointer on the card's toast holds it (decision 198): its clock and countdown bar stop until it leaves.
+void holdToastUnder(const app::Surface& s)
+{
+    if (!s.scene.toast) return;
+    bool over = s.pointer.at && s.scene.toast->frame.contains(*s.pointer.at);
+    if (over != s.scene.toast->heldLeft.has_value()) dispatch(ToastHeld{ over }, over ? "toast held" : "toast let go");
+}
+
 void toggleProvider(const char* id)
 {
     if (g_providers->isRunning(id)) g_providers->stop(id);
@@ -740,6 +748,7 @@ void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
     }
     Vec2 point = toLocal(s, canvasPoint);
     s.pointer.at = inside && onShape(s, canvasPoint) ? std::optional<Vec2>(point) : std::nullopt;
+    holdToastUnder(s);
     if (s.pointer.held && !s.pointer.left && !onPressed(s, canvasPoint, inside)) pressLeft(s);
     if (const Placed* field = s.pointer.selecting.empty() || !g_state.draft ? nullptr : findElement(s, s.pointer.selecting)) {
         std::size_t at = s.renderer->caretAt(*field, point); // off either end: its first or last character
@@ -1322,6 +1331,7 @@ InteractionCallbacks pointerAndKeys(Seat seat)
     callbacks.onPointerLeft = [seat] {
         At at(seat);
         g_island.pointer.at.reset();
+        holdToastUnder(g_island);
         updateHover(g_island);
     };
     callbacks.onKeyDown = [seat, note](WPARAM key) {

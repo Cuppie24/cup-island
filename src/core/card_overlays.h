@@ -16,6 +16,7 @@ void showDialog(IslandState& state, const DialogShown& e, Ms now); // only over 
 void showToast(IslandState& state, const ToastShown& e, Ms now);
 void closeDialog(IslandState& state);
 void closeToast(IslandState& state);
+void holdToast(IslandState& state, const ToastHeld& e, Ms now); // the pointer on it, or off (decision 198)
 
 // The question, note and menu over a card: the island's, while that card is
 // the one shown. nullptr: it isn't on screen.

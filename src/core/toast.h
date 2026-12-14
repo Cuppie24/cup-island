@@ -13,6 +13,15 @@ namespace cup {
 // The toast on this card, if one is up.
 const Toast* toastOn(const IslandState& state, const std::string& activityId);
 
+// The pointer on it holds it (decision 198): its clock stops with the time it
+// has left and runs on from there once the pointer leaves. Started: its
+// duration from now.
+void startToast(Toast& toast, Ms now);
+void holdToast(Toast& toast, bool held, Ms now);
+// When it goes by itself; none while it's held.
+std::optional<Ms> toastEnd(const Toast& toast);
+bool toastDone(const Toast& toast, Ms now);
+
 // Where it floats: a pill as wide as its text and button (at most the card's
 // width less its padding), centred, its bottom `bottom` (the content's
 // bottom edge); its text quiet and its action a button in it. It slides up

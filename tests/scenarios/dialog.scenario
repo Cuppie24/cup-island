@@ -51,3 +51,17 @@ toast notes                         -> Expanded toast=notes
 toast-acted                         -> Expanded toast=none
 toast notes                         -> Expanded toast=notes
 esc                                 -> Idle toast=none
+
+scenario: the pointer on a toast holds it; off it, the time it had left runs on (decision 198)
+panel notes keep
+click
+card notes                          -> Expanded expanded=notes
+toast notes                         -> Expanded toast=notes
+wait 3000                           -> Expanded toast=notes
+toast-hover                         -> Expanded toast=notes
+wait 4000                           -> Expanded toast=notes
+pointer                             -> Expanded toast=notes
+wait 4000                           -> Expanded toast=notes
+toast-leave                         -> Expanded toast=notes
+wait 1999                           -> Expanded toast=notes
+wait 1                              -> Expanded toast=none

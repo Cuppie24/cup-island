@@ -1,5 +1,6 @@
 #include "core/open_windows.h"
 
+#include "core/toast.h"
 #include "core/tokens.h"
 
 #include <algorithm>
@@ -108,8 +109,16 @@ bool showWindowToast(Windows& w, const WindowKey& key, Toast toast, Ms now)
 {
     OpenWindow* o = find(w, key);
     if (!o) return false;
-    toast.until = now + tokens().toastDuration;
+    startToast(toast, now);
     o->toast = std::move(toast);
+    return true;
+}
+
+bool holdWindowToast(Windows& w, const WindowKey& key, bool held, Ms now)
+{
+    OpenWindow* o = find(w, key);
+    if (!o || !o->toast || o->toast->heldLeft.has_value() == held) return false;
+    holdToast(*o->toast, held, now);
     return true;
 }
 
@@ -125,7 +134,7 @@ bool expireWindowToasts(Windows& w, Ms now)
 {
     bool any = false;
     for (OpenWindow& o : w.open)
-        if (o.toast && o.toast->until <= now) {
+        if (o.toast && toastDone(*o.toast, now)) {
             o.toast.reset();
             any = true;
         }
@@ -136,7 +145,7 @@ std::optional<Ms> nextWindowToastEnd(const Windows& w)
 {
     std::optional<Ms> next;
     for (const OpenWindow& o : w.open)
-        if (o.toast && (!next || o.toast->until < *next)) next = o.toast->until;
+        if (auto end = o.toast ? toastEnd(*o.toast) : std::nullopt; end && (!next || *end < *next)) next = end;
     return next;
 }
 

@@ -139,6 +139,19 @@ void toastTests()
     showWindowToast(windows, { "p", "w" }, { .text = "again" }, Ms{ 0 });
     expect(!expireWindowToasts(windows, t.toastDuration - Ms{ 1 }) && expireWindowToasts(windows, t.toastDuration) && !windows.open[0].toast,
            "toast: gone when its time is up");
+    // The pointer on it holds it (decision 198): no end while held; off it, the time it had left from then.
+    showWindowToast(windows, { "p", "w" }, { .text = "held" }, Ms{ 0 });
+    expect(windows.open[0].toast->duration == t.toastDuration, "toast: its whole time, for its countdown bar");
+    expect(holdWindowToast(windows, { "p", "w" }, true, Ms{ 1000 }) && !holdWindowToast(windows, { "p", "w" }, true, Ms{ 1500 }) &&
+               windows.open[0].toast->heldLeft == t.toastDuration - Ms{ 1000 } && !nextWindowToastEnd(windows),
+           "toast: held, its clock stopped with the time it had left");
+    expect(!expireWindowToasts(windows, Ms{ 60000 }) && windows.open[0].toast, "toast: held, it stays past its time");
+    WindowScene heldScene = windowLayout(windows.open[0], { 900, 600 }, 0, Ms{ 60000 }, measure);
+    expect(heldScene.toast && heldScene.toast->heldLeft == t.toastDuration - Ms{ 1000 } && !windowDeadline(heldScene), "toast: held, its bar stays and no timer runs");
+    expect(holdWindowToast(windows, { "p", "w" }, false, Ms{ 60000 }) && nextWindowToastEnd(windows) == Ms{ 60000 } + t.toastDuration - Ms{ 1000 },
+           "toast: let go, the rest of its time from then");
+    expect(!expireWindowToasts(windows, Ms{ 59999 } + t.toastDuration - Ms{ 1000 }) && expireWindowToasts(windows, Ms{ 60000 } + t.toastDuration - Ms{ 1000 }),
+           "toast: then it goes");
 
     // A time label that plays: the window's timer wakes for its next second.
     WindowContent timed = content;
