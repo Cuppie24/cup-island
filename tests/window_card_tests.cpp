@@ -149,7 +149,7 @@ void toastTests()
     showWindowToast(windows, { "p", "w" }, { .text = "again", .actionLabel = "Undo", .actionId = "undo" }, Ms{ 0 });
     expect(!expireWindowToasts(windows, t.toastDuration - Ms{ 1 }) && expireWindowToasts(windows, t.toastDuration) && !windows.open[0].toast,
            "toast: gone when its time is up");
-    // A note alone (decision 201): sooner, and no countdown bar; one with a button has one, its round ends inside the pill's.
+    // A note alone (decision 204): sooner, and no countdown bar; one with a button has one, its round ends inside the pill's.
     showWindowToast(windows, { "p", "w" }, { .text = "Copied" }, Ms{ 0 });
     WindowScene note = windowLayout(windows.open[0], { 900, 600 }, 0, Ms{ 0 }, measure);
     expect(windows.open[0].toast->duration == t.toastNoteDuration && t.toastNoteDuration < t.toastDuration && note.toast && note.toast->bar.width == 0,
@@ -163,7 +163,7 @@ void toastTests()
         float inside = std::hypot(endX - (t.dividerThickness + r), endY - (size.y - cy));
         expect(bar.width > 0 && bar.height == t.toastBarHeight && std::abs(bar.y + bar.height - (size.y - t.dividerThickness)) < 0.01f &&
                    std::abs(bar.x + bar.width / 2 - size.x / 2) < 0.01f && inside <= r + 0.01f && inside >= r - 0.5f,
-               "toast: its bar rests on the edge along the bottom, its round ends on the curve of the pill's (decision 201)");
+               "toast: its bar rests on the edge along the bottom, its round ends on the curve of the pill's (decision 204)");
     }
     // The pointer on it holds it (decision 199): no end while held; off it, the time it had left from then.
     showWindowToast(windows, { "p", "w" }, { .text = "held", .actionLabel = "Undo", .actionId = "undo" }, Ms{ 0 });

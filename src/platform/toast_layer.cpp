@@ -37,7 +37,7 @@ void ToastLayer::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Co
     background_.BorderMode(wuc::CompositionBorderMode::Soft);
     background_.Shapes().Append(pill);
     layer_.Children().InsertAtBottom(background_);
-    // Its countdown bar (decisions 199, 201), over the pill and under its text and button: a shape with
+    // Its countdown bar (decisions 199, 204), over the pill and under its text and button: a shape with
     // round ends of its own, inside the pill's, drawn smooth. (Cut by a geometric clip, its ends came
     // out stepped: a clip isn't antialiased.) Soft, as the pill (decision 161).
     barShape_ = c.CreateRoundedRectangleGeometry();
@@ -101,7 +101,7 @@ void ToastLayer::press(bool down)
     else playScale(compositor_, layer_, 1.0f, t.pressReleaseDuration, t.pressReleaseEase);
 }
 
-// Where core put it (ToastScene::bar, the toast's coordinates); none: a note's, hidden (decision 201).
+// Where core put it (ToastScene::bar, the toast's coordinates); none: a note's, hidden (decision 204).
 void ToastLayer::placeBar(Rect f, Rect bar)
 {
     barVisual_.IsVisible(bar.width > 0);
@@ -127,7 +127,7 @@ void ToastLayer::runBar(const ToastScene& toast, Ms now)
     float whole = static_cast<float>(std::max(toast.duration, Ms{ 1 }).count());
     float from = toast.duration > Ms{ 0 } ? std::clamp(static_cast<float>(left.count()) / whole, 0.0f, 1.0f) : 0.0f;
     fadeColor(barFill_, held ? t.buttonColor : t.captionTextColor, t.toastSlideDuration);
-    // Its length shrinks from the right, not a scale: a scale would squash its round ends (decision 201).
+    // Its length shrinks from the right, not a scale: a scale would squash its round ends (decision 204).
     barShape_.StopAnimation(L"Size");
     barShape_.Size({ from * barLength_, barHeight_ });
     if (held || left <= Ms{ 0 } || barLength_ <= 0) return;

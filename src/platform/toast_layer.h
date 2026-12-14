@@ -56,7 +56,7 @@ private:
     wuc::CompositionColorBrush fill_{ nullptr };
     wuc::CompositionColorBrush edge_{ nullptr }; // trackColor, as the menu's
     Shine shine_;                                // over it on liquid glass: a shiny edge (decision 165)
-    // The countdown bar (decisions 199, 201): a round-ended shape along the pill's bottom, inside
+    // The countdown bar (decisions 199, 204): a round-ended shape along the pill's bottom, inside
     // its curve, shortened from the right; Composition never reports how long it is (decision 008),
     // so each change starts from the fraction worked out here.
     wuc::ShapeVisual barVisual_{ nullptr };

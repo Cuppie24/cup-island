@@ -113,7 +113,7 @@ struct ToastScene {
     Ms duration{};
     std::optional<Ms> heldLeft;
     // ...where it is, full (the toast's own coordinates): resting on the pill's edge along its bottom,
-    // its round ends where they meet the curve of the pill's ends (decision 201). Empty: no bar.
+    // its round ends where they meet the curve of the pill's ends (decision 204). Empty: no bar.
     Rect bar;
     std::vector<Placed> elements; // keys "toast/..."
     bool operator==(const ToastScene&) const = default;

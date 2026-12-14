@@ -18,7 +18,7 @@ const Toast* toastOn(const IslandState& s, const std::string& activityId)
 
 void startToast(Toast& toast, Ms now)
 {
-    // A note only says something: read, it may go. One with an action (Undo) waits for it (decision 201).
+    // A note only says something: read, it may go. One with an action (Undo) waits for it (decision 204).
     toast.duration = toast.actionLabel.empty() ? tokens().toastNoteDuration : tokens().toastDuration;
     toast.until = now + toast.duration;
     toast.heldLeft.reset();
@@ -87,7 +87,7 @@ ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, f
     float top = std::round(bottom - h);
     ToastScene scene{ .frame = { std::round((cardSize.x - w) / 2), top, w, h }, .radius = h / 2, .slide = cardSize.y - top,
                       .until = toast.until, .duration = toast.duration, .heldLeft = toast.heldLeft,
-                      .bar = toast.actionLabel.empty() ? Rect{} : toastBarFrame({ w, h }, h / 2) }; // a note has no bar (decision 201)
+                      .bar = toast.actionLabel.empty() ? Rect{} : toastBarFrame({ w, h }, h / 2) }; // a note has no bar (decision 204)
     Slot slot{ note };
     Rect inner{ scene.frame.x + pad.x, scene.frame.y + pad.y, std::max(0.0f, w - 2 * pad.x), height };
     placeSlot({ "toast", &slot, inner }, source, std::max(0.0f, scene.radius - pad.y), now, scene.elements, measure);

@@ -74,7 +74,7 @@ toast notes                         -> Expanded toast=notes
 toast-hover                         -> Expanded toast=notes
 toast-acted                         -> Expanded toast=none
 
-scenario: a toast that's only a note goes sooner than one with Undo (decision 201)
+scenario: a toast that's only a note goes sooner than one with Undo (decision 204)
 panel notes keep
 click
 card notes                          -> Expanded expanded=notes
