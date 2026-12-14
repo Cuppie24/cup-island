@@ -312,6 +312,7 @@ const Field kFields[] = {
     { "pressReleaseEase", &Tokens::pressReleaseEase },
     { "alertDurationMs", &Tokens::alertDuration, true },
     { "toastDurationMs", &Tokens::toastDuration, true },
+    { "toastNoteDurationMs", &Tokens::toastNoteDuration, true },
     { "toastSlideDurationMs", &Tokens::toastSlideDuration, true },
     { "menuOpenMs", &Tokens::menuOpenDuration },
     { "windowOpenGraceMs", &Tokens::windowOpenGrace },

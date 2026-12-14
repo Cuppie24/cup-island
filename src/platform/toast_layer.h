@@ -35,7 +35,7 @@ public:
 private:
     void animate(bool in, float slide);
     void applyShadow();        // toastShadowBlur, -Offset, -Color
-    void placeBar(Rect frame, float radius);
+    void placeBar(Rect frame, Rect bar);
     void runBar(const ToastScene& toast, Ms now); // counting down, or held still
     void paintShadowMask(Vec2 size, float radius); // the pill's shape for the shadow, redrawn when it changes
 
@@ -56,13 +56,14 @@ private:
     wuc::CompositionColorBrush fill_{ nullptr };
     wuc::CompositionColorBrush edge_{ nullptr }; // trackColor, as the menu's
     Shine shine_;                                // over it on liquid glass: a shiny edge (decision 165)
-    // The countdown bar (decision 199): a sprite along the pill's bottom, clipped to its rounded
-    // shape, scaled from its left end; Composition never reports where it is (decision 008), so
-    // each change starts from the fraction worked out here.
-    wuc::ContainerVisual barFrame_{ nullptr };
-    wuc::CompositionRoundedRectangleGeometry barClip_{ nullptr };
-    wuc::SpriteVisual bar_{ nullptr };
+    // The countdown bar (decisions 199, 201): a round-ended shape along the pill's bottom, inside
+    // its curve, shortened from the right; Composition never reports how long it is (decision 008),
+    // so each change starts from the fraction worked out here.
+    wuc::ShapeVisual barVisual_{ nullptr };
+    wuc::CompositionRoundedRectangleGeometry barShape_{ nullptr };
     wuc::CompositionColorBrush barFill_{ nullptr };
+    float barLength_ = 0; // ToastScene::bar's, full
+    float barHeight_ = 0;
     Ms barUntil_{ -1 };            // what it last ran for: a re-layout with the same doesn't restart it
     std::optional<Ms> barHeld_;
     ElementVisuals elements_;
