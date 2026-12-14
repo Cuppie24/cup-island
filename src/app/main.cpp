@@ -51,12 +51,14 @@
 #include "platform/log.h"
 #include "platform/interaction_layer.h"
 #include "platform/pill_renderer.h"
+#include "platform/app_identity.h"
 #include "platform/autostart.h"
 #include "platform/displays.h"
 #include "platform/render_layer.h"
 #include "platform/save_dialog.h"
 #include "platform/single_instance.h"
 #include "platform/stay_on_top.h"
+#include "platform/text_format.h"
 #include "platform/text_input.h"
 #include "platform/tray_icon.h"
 #include "platform/crash_report.h"
@@ -65,6 +67,7 @@
 #include "providers/demo/demo_media_provider.h"
 #include "providers/file_store.h"
 #include "providers/media/smtc_media_provider.h"
+#include "providers/own_apps.h"
 #include "providers/pomodoro/pomodoro_provider.h"
 #include "providers/search/search_provider.h"
 #include "providers/search/windows_apps.h"
@@ -1425,11 +1428,27 @@ void buildDialogIsland(HINSTANCE instance, ProviderRegistry::ServiceCaller servi
     });
 }
 
+// The app of its own this launch asks for (decision 198): "--app <id>", from
+// its Start menu shortcut or a pin. Null: the island alone.
+const OwnApp* launchedAs() { return launchedApp(launchArguments()); }
+
+// An app of its own asked for: its window opens, or comes to the front, as
+// from its provider's own button (so it may open now, decision 104).
+void openOwnApp(const OwnApp& app, const char* why)
+{
+    logLine("%s: opening %s", why, app.name.c_str());
+    g_providers->route(openingOf(app));
+}
+
 int main()
 {
+    const OwnApp* launched = launchedAs();
     // First, before the log: a turned-away second copy must not touch the
     // running island's log (startLog() rotates it).
-    if (!becomeTheOnlyInstance()) return 0;
+    if (!becomeTheOnlyInstance(launched ? static_cast<int>(launched - ownApps().data()) : -1)) return 0;
+    // Before any window (decision 198): the island's own taskbar identity,
+    // whichever shortcut started it.
+    setProcessIdentity(widen(kIslandAppUserModelId));
     startLog();
     watchForCrashes();
     wchar_t exePath[MAX_PATH]{};
@@ -1503,6 +1522,9 @@ int main()
     callbacks.onShowRequested = [] {
         logLine("launched again: opening the island");
         dispatch(IslandOpened{}, "launched again");
+    };
+    callbacks.onOwnAppRequested = [](int number) {
+        if (number >= 0 && number < static_cast<int>(ownApps().size())) openOwnApp(ownApps()[number], "launched again");
     };
 
     Rect bounds = interactiveBounds(g_island.scene);
@@ -1751,6 +1773,7 @@ int main()
     ShowWindow(render.hwnd, SW_SHOWNOACTIVATE);
     ShowWindow(g_inputHwnd, SW_SHOW);
     stayOnTop({ render.hwnd, g_inputHwnd }); // re-raised whenever another app comes to the front
+    if (launched) openOwnApp(*launched, "launched"); // from Productivity's shortcut or pin (decision 198)
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0)) {

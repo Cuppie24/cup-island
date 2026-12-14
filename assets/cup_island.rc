@@ -3,6 +3,10 @@
 // The .ico must hold every size Windows asks for (16-256 px), each scaled
 // ahead of time: given only one, Windows resizes it with a cheap filter.
 1 ICON "cup_island.ico"
+// Productivity's (decision 198): the Pomodoro window as an app of its own, its
+// taskbar button, pin and Start menu shortcut (IconIndex 1 in the installer:
+// the second icon). Its number is OwnApp::iconResource (providers/own_apps.cpp).
+2 ICON "productivity.ico"
 
 // The grab cursors (decision 144): an open hand over what drags a window's card,
 // a closed one while it's carried. Chromium's (BSD): THIRD-PARTY-NOTICES.txt.

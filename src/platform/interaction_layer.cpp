@@ -218,6 +218,10 @@ try {
         call(layer.callbacks.onShowRequested);
         return 0;
     }
+    if (message == openOwnAppMessage()) {
+        call(layer.callbacks.onOwnAppRequested, static_cast<int>(wParam));
+        return 0;
+    }
     if (message == watchdogPing()) { // posted: handled only once this thread is back in its loop (decision 144)
         answerWatchdog();
         return 0;

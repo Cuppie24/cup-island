@@ -7,6 +7,7 @@
 // and core's (windowHitTest), never decided here.
 
 #include "core/window_layout.h"
+#include "platform/app_identity.h"
 #include "platform/element_visuals.h"
 #include "platform/graphics_device.h"
 #include "platform/menu_layer.h"
@@ -46,6 +47,9 @@ public:
     // `resizable` and `maximizable` as the provider asked (WindowSpec).
     bool create(HINSTANCE instance, wuc::Compositor const& compositor, GraphicsDevice& device, Rect frame, Vec2 minSize,
                 bool keepOnTop, bool resizable, bool maximizable, ProviderWindowCallbacks callbacks);
+    // An app of its own on the taskbar (decision 198): after create(), before
+    // it's shown. Given back to Windows as it's destroyed.
+    void setIdentity(const WindowIdentity& identity);
     void draw(const WindowScene& scene, Ms now); // its backgrounds and items, at once
     // The first time: `draw` builds its content, and the window shows, with
     // the keys, once the compositor has committed what it drew. Shown before
@@ -97,6 +101,7 @@ private:
     void paintBackground(); // islandColor, see-through as glass
 
     HWND hwnd_{};
+    bool ownIdentity_ = false; // setIdentity() took: cleared before it's destroyed
     ProviderWindowCallbacks callbacks_;
     Vec2 minSize_;
     bool resizable_ = true;
