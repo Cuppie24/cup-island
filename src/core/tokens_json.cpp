@@ -126,6 +126,7 @@ const Field kFields[] = {
     { "dividerThickness", &Tokens::dividerThickness },
     { "toastPadding", &Tokens::toastPadding },
     { "toastBarHeight", &Tokens::toastBarHeight },
+    { "toastPressScale", &Tokens::toastPressScale },
     { "menuMinWidth", &Tokens::menuMinWidth },
     { "menuMaxWidth", &Tokens::menuMaxWidth },
     { "menuItemHeight", &Tokens::menuItemHeight },

@@ -5,6 +5,7 @@
 
 #include "core/layout.h"
 #include "core/motion.h"
+#include "core/toast.h"
 #include "core/tokens.h"
 #include "platform/blob.h"
 #include "platform/graphics_device.h"
@@ -65,8 +66,17 @@ public:
     }
     void setHoveredRow(const std::string& row) { pill_.elements().setHoveredRow(row); }
     void setHoveredTab(const std::optional<std::string>& tab) { pill_.elements().setHoveredTab(tab); } // decision 072
-    void pressElement(const std::string& key) { elementsFor(key).press(key); }
-    void releaseElement(const std::string& key) { elementsFor(key).release(key); }
+    // The toast's pill (kToastKey, decision 200) is pressed as a whole; anything else is an element.
+    void pressElement(const std::string& key)
+    {
+        if (key == kToastKey) pill_.pressToast(true);
+        else elementsFor(key).press(key);
+    }
+    void releaseElement(const std::string& key)
+    {
+        if (key == kToastKey) pill_.pressToast(false);
+        else elementsFor(key).release(key);
+    }
     void scrubElement(const std::string& key, float fraction, Ms now) { elementsFor(key).scrub(key, fraction, now); }
     void endScrub(const std::string& key, std::optional<float> seekTo, Ms now) { elementsFor(key).endScrub(key, seekTo, now); }
 

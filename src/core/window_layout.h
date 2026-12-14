@@ -44,7 +44,7 @@ struct WindowScene {
     std::optional<Rect> headerRule;  // the line under the page's header (WindowPage::header), page coordinates
     // Its toast (decision 121), floating over the page's bottom: pane coordinates, unscrolled. When it goes.
     std::optional<ToastScene> toast;
-    std::optional<Ms> toastUntil; // none while the pointer holds it (decision 198)
+    std::optional<Ms> toastUntil; // none while the pointer holds it (decision 199)
     std::optional<WindowDialogScene> dialog; // its question (decision 122): over everything under the title bar
     std::optional<MenuScene> menu; // a card's open menu (decision 142), window coordinates: the app's, set after windowLayout
     std::vector<Movable> movables;   // what can be dragged on the page (decision 129), page coordinates

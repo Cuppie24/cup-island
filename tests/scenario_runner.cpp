@@ -30,7 +30,7 @@
 //                                                                    (providers' commands, decision 160; stop-provider removes them)
 //            tabrow top|bottom                                                       (Settings' Tab row, decision 048)
 //            ask <card>  close-dialog                                               (a provider's dialog, decision 020)
-//            toast <card>  toast-acted  toast-hover  toast-leave                   (a provider's toast, decisions 071, 198)
+//            toast <card>  toast-acted  toast-hover  toast-leave                   (a provider's toast, decisions 071, 199)
 //            menu <card> <row> [pointer]  menu-step <1|-1>  menu-end first|last      (a row's menu, decision 086: by the keys, or a right-click)
 //            menu-letter <c>  menu-light <n>|none  menu-close
 //            edit <card> <action> <text> [at=<n>]                                   (a Text edited in place, decision 029)

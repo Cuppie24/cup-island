@@ -37,7 +37,7 @@ void ToastLayer::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Co
     background_.BorderMode(wuc::CompositionBorderMode::Soft);
     background_.Shapes().Append(pill);
     layer_.Children().InsertAtBottom(background_);
-    // Its countdown bar (decision 198), over the pill and under its text and button.
+    // Its countdown bar (decision 199), over the pill and under its text and button.
     barClip_ = c.CreateRoundedRectangleGeometry();
     barFrame_ = c.CreateContainerVisual();
     barFrame_.Clip(c.CreateGeometricClip(barClip_)); // the pill's round ends cut it, as they cut its edge
@@ -78,6 +78,7 @@ void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
         shape_.Size({ std::max(0.0f, f.width - 2 * half), std::max(0.0f, f.height - 2 * half) });
         shape_.CornerRadius({ std::max(0.0f, toast->radius - half), std::max(0.0f, toast->radius - half) });
         placeShine(shine_, { 0, 0, f.width, f.height }, toast->radius);
+        layer_.CenterPoint({ f.x + f.width / 2, f.y + f.height / 2, 0 }); // a press shrinks it about its middle
         caster_.Offset({ f.x, f.y, 0 });
         caster_.Size({ f.width, f.height });
         paintShadowMask({ f.width, f.height }, toast->radius);
@@ -85,9 +86,17 @@ void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
         runBar(*toast, now);
     }
     if (!toast) barUntil_ = Ms{ -1 }, barHeld_.reset(); // the next one's bar starts afresh
+    if (toast && !shown_) layer_.Scale({ 1, 1, 1 }); // a press on the last one doesn't carry over
     if (toast) slide_ = toast->slide;
     if (toast.has_value() != shown_) animate(toast.has_value(), slide_); // a new one over a shown one just takes its place
     shown_ = toast.has_value();
+}
+
+void ToastLayer::press(bool down)
+{
+    const Tokens& t = tokens();
+    if (down) playScale(compositor_, layer_, t.toastPressScale, t.pressDownDuration, t.pressDownEase);
+    else playScale(compositor_, layer_, 1.0f, t.pressReleaseDuration, t.pressReleaseEase);
 }
 
 void ToastLayer::placeBar(Rect f, float radius)

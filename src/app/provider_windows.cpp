@@ -5,6 +5,7 @@
 
 #include "core/dialog.h"
 #include "core/menu.h"
+#include "core/toast.h"
 #include "core/tokens.h"
 #include "core/tokens_json.h"
 #include "core/window_drag.h"
@@ -209,7 +210,7 @@ void relayout(Shown& s)
     showHover(s); // what's lit follows the new layout: a row under the pointer, a focused field's (decision 122)
 }
 
-// The pointer on its toast holds it (decision 198): its clock and countdown bar stop until it leaves.
+// The pointer on its toast holds it (decision 199): its clock and countdown bar stop until it leaves.
 void holdToastUnder(Shown& s)
 {
     if (!s.scene.toast) return;
@@ -320,7 +321,9 @@ void act(Shown& s, const WindowHit& hit)
     ProviderRegistry& registry = *g_hooks.registry;
     switch (hit.part) {
     case WindowPart::Content:
-        if (s.scene.dialog && answersDialog(hit.hit->action.actionId))
+        if (hit.hit->action.actionId == kToastDismiss) // its toast's pill clicked (decision 200): it goes, its provider untold
+            registry.closeWindowToast(s.key);
+        else if (s.scene.dialog && answersDialog(hit.hit->action.actionId))
             answer(s, hit.hit->action.actionId == kDialogConfirm ? kDialogConfirm : hit.hit->action.actionId == kDialogSecond ? kDialogSecond : kDialogCancel); // its field's text with it
         else if (!openMenu(s, hit.hit->action.actionId))
             registry.route(hit.hit->action);

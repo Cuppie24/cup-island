@@ -86,7 +86,9 @@ const OpenWindow* findWindow(const Windows& windows, const WindowKey& key);
 bool showWindowToast(Windows& windows, const WindowKey& key, Toast toast, Ms now);
 // Its button clicked (`actionId` is the toast's): gone. False: no such toast.
 bool answerWindowToast(Windows& windows, const WindowKey& key, const std::string& actionId);
-// The pointer on its toast, or off it (decision 198): its clock stops, or runs on. True if that changed it.
+// Its toast's pill clicked (kToastDismiss, decision 200): gone. False: none there.
+bool closeWindowToast(Windows& windows, const WindowKey& key);
+// The pointer on its toast, or off it (decision 199): its clock stops, or runs on. True if that changed it.
 bool holdWindowToast(Windows& windows, const WindowKey& key, bool held, Ms now);
 // Toasts whose time is up (not held), gone. True if any went.
 bool expireWindowToasts(Windows& windows, Ms now);

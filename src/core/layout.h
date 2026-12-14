@@ -108,7 +108,7 @@ struct ToastScene {
     Rect frame;    // pill coordinates
     float radius = 0;
     float slide = 0; // how far it slides up into place: from just below the card's bottom edge
-    // Its countdown bar (decision 198): full at until - duration, empty at until; held, it stays at heldLeft.
+    // Its countdown bar (decision 199): full at until - duration, empty at until; held, it stays at heldLeft.
     Ms until{};
     Ms duration{};
     std::optional<Ms> heldLeft;

@@ -52,7 +52,7 @@ toast-acted                         -> Expanded toast=none
 toast notes                         -> Expanded toast=notes
 esc                                 -> Idle toast=none
 
-scenario: the pointer on a toast holds it; off it, the time it had left runs on (decision 198)
+scenario: the pointer on a toast holds it; off it, the time it had left runs on (decision 199)
 panel notes keep
 click
 card notes                          -> Expanded expanded=notes
@@ -65,3 +65,11 @@ wait 4000                           -> Expanded toast=notes
 toast-leave                         -> Expanded toast=notes
 wait 1999                           -> Expanded toast=notes
 wait 1                              -> Expanded toast=none
+
+scenario: a click on a toast's pill sends it away at once, held or not (decision 200)
+panel notes keep
+click
+card notes                          -> Expanded expanded=notes
+toast notes                         -> Expanded toast=notes
+toast-hover                         -> Expanded toast=notes
+toast-acted                         -> Expanded toast=none

@@ -487,7 +487,7 @@ void dispatch(const Event& event, const char* reason)
     if (!island) app::settleFilePicker(); // the dialog's island: its card opening or closing changes where it hangs (decision 181)
 }
 
-// The pointer on the card's toast holds it (decision 198): its clock and countdown bar stop until it leaves.
+// The pointer on the card's toast holds it (decision 199): its clock and countdown bar stop until it leaves.
 void holdToastUnder(const app::Surface& s)
 {
     if (!s.scene.toast) return;
@@ -531,6 +531,11 @@ void act(const Action& action)
 {
     if (action.actionId == kDialogConfirm || action.actionId == kDialogCancel) { // host-owned names: never a provider's
         answerDialog(action.actionId == kDialogConfirm);
+        return;
+    }
+    if (action.actionId == kToastDismiss) { // its pill clicked (decision 200): it goes; the host's, never its provider's
+        dispatch(ToastClosed{}, "toast clicked away");
+        dispatch(PointerMoved{}, "action");
         return;
     }
     g_providers->route(action);
@@ -665,12 +670,12 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
         s.pointer.scrubFraction = hit->action.value;
         s.renderer->scrubElement(hit->key, s.pointer.scrubFraction, now());
         routeLevel(*s.pointer.scrub, s.pointer.scrubFraction); // a volume: set from the press on
-    } else if (element) {
+    } else if (element || (hit && hit->key == kToastKey)) { // the toast's pill is pressed as a whole (decision 200)
         s.pointer.pressedKey = hit->key;
         s.pointer.textPress = point;
         s.renderer->pressElement(hit->key);
         // A row that can be reordered: dragged far enough, it's picked up instead of clicked.
-        if (element->list && !element->list->moveAction.empty()) {
+        if (element && element->list && !element->list->moveAction.empty()) {
             s.pointer.listPress = *element;
             s.pointer.listPressY = point.y;
         }

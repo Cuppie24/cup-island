@@ -1,5 +1,6 @@
 #include "platform/provider_window.h"
 
+#include "core/toast.h"
 #include "core/tokens.h"
 #include "platform/log.h"
 #include "platform/render_layer.h"
@@ -380,7 +381,11 @@ void ProviderWindow::setHovered(const std::string& key, std::optional<std::size_
     }
 }
 
-void ProviderWindow::press(const std::string& key) { visualsFor(key).press(key); }
+void ProviderWindow::press(const std::string& key) // its toast's pill as a whole (decision 200), else an element
+{
+    if (key == kToastKey) toast_.press(true);
+    else visualsFor(key).press(key);
+}
 
 HCURSOR ProviderWindow::grabCursor() const
 {
@@ -400,7 +405,11 @@ void ProviderWindow::setGrabCursor(Grab grab)
     POINT at{};
     if (GetCursorPos(&at) && WindowFromPoint(at) == hwnd_) SetCursor(grab == Grab::None ? LoadCursorW(nullptr, IDC_ARROW) : grabCursor());
 }
-void ProviderWindow::release(const std::string& key) { visualsFor(key).release(key); }
+void ProviderWindow::release(const std::string& key)
+{
+    if (key == kToastKey) toast_.press(false);
+    else visualsFor(key).release(key);
+}
 
 void ProviderWindow::rememberNormal()
 {
