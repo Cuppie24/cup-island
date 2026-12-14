@@ -35,6 +35,11 @@ void boardTests()
     expect(saved == "# Tasks\n[x] Write\n[ ] Test\n# Work\n# Group 3\n", "saved: each group's name over its tasks");
     TaskBoard again = TaskBoard::load(saved);
     expect(again.save() == saved && again.groups().size() == 3, "loaded back the same");
+    // A group with tasks deleted and undone (decision 205): back in its place, its tasks and ticks as they were.
+    auto full = again.removeGroup(again.groups()[0].id);
+    expect(full && full->index == 0 && again.save() == "# Work\n# Group 3\n", "a group with tasks deleted");
+    again.restoreGroup(*full);
+    expect(again.save() == saved, "undone: first again, Write still ticked, Test still open");
     TaskBoard old = TaskBoard::load("[ ] one\n[x] two\n");
     expect(old.groups().size() == 1 && old.groups()[0].name == "Tasks" && old.groups()[0].tasks.items().size() == 2,
            "a list saved before groups: one Tasks group");

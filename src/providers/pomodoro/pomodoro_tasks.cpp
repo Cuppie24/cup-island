@@ -53,7 +53,7 @@ bool PomodoroProvider::taskAction(const Action& action)
         return true;
     }
     // A group with tasks asks first, in a question over the window (decision 122); an empty one, or
-    // one confirmed, goes at once. An empty one's Undo is a toast; a confirmed one needs none.
+    // one confirmed, goes at once. Either way its Undo is a toast (decision 205).
     bool confirmed = startsWith(id, task::kDeleteGroupConfirmed);
     if (confirmed || startsWith(id, task::kDeleteGroup)) {
         std::uint64_t group = 0;
@@ -70,7 +70,7 @@ bool PomodoroProvider::taskAction(const Action& action)
         }
         if (auto gone = tasks_.removeGroup(group)) {
             deleted_ = std::move(*gone);
-            if (!confirmed) offerUndo();
+            offerUndo();
         }
         changed();
         return true;
