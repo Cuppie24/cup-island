@@ -40,9 +40,10 @@ struct PlacedPage {
 
 // The page's items in `out` (page coordinates: the pane's top-left
 // unscrolled), `paneWidth` wide. `accent`: the window's, for a header's
-// progress (WindowPage::headerProgress).
+// progress (WindowPage::headerProgress). `maxWidth`: its rows' widest (none:
+// windowPageMaxWidth; a centred window's is wider, decision 199).
 PlacedPage placePage(const WindowPage& page, float paneWidth, const Source& fields, Ms now, const MeasureText& measure, std::vector<Placed>& out,
-                     std::optional<Color> accent = std::nullopt);
+                     std::optional<Color> accent = std::nullopt, std::optional<float> maxWidth = std::nullopt);
 
 // A card's header: from its top to its title row's bottom, its whole width
 // (page coordinates). It picks the card up (decision 143) and a right-click

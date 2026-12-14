@@ -351,7 +351,7 @@ Panel settingsPanel(const SettingsView& view)
 
 WindowContent settingsWindow(const SettingsView& v)
 {
-    WindowContent window{ .title = "Settings" };
+    WindowContent window{ .title = "Settings", .centred = true }; // a big window, its pages in the middle (decision 199)
     window.pages = { appearancePage(v), generalPage(v), updatesPage(v) };
     // A page within a page takes its parent's place in the sidebar.
     auto& appearance = window.pages[0];

@@ -15,7 +15,7 @@ namespace cup {
 
 // How big it first opens: a class, sized by tokens (windowSmallSize ...).
 // After that, the size the user left it at (window_placement.h).
-enum class WindowSize { Small, Medium, Large };
+enum class WindowSize { Small, Medium, Large, ExtraLarge };
 
 // Where it first opens. After that, where the user left it.
 enum class WindowStart { Centre, NearIsland };
@@ -120,6 +120,10 @@ struct WindowContent {
     // The sidebar as a rail of the pages' glyphs, windowRailWidth wide, the
     // window's title in its title bar instead (decision 117). Off: names too.
     bool rail = false;
+    // The sidebar and the page as one block in the window's middle, on one
+    // surface in windowPaneColor, the page up to windowCentredPageMaxWidth
+    // (decision 199): a big window's rows don't sit off to one side. Not with a rail.
+    bool centred = false;
     // Pinned under the pages, outside their scrolling: "Done", "Reset". Optional.
     std::vector<Row> footer;
     // A field to give the keys to, once (decision 134): each time focusRequest

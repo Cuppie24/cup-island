@@ -34,21 +34,23 @@ Placed placedButton(const std::string& key, Glyph glyph, const char* action, Rec
 // The sidebar: the window's title over an entry per page, each its glyph
 // and name; or, as a rail, the glyphs alone (decision 117). Pages atFoot
 // stack up from its bottom.
-float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, Ms now, const MeasureText& measure)
+// `x`, `width`: where it is (centred, decision 199: in the window's middle, not its own column).
+// Returns its right edge.
+float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, float x, float width, Ms now, const MeasureText& measure)
 {
     const Tokens& t = tokens();
     const auto& pages = w.content.pages;
     Source source{ .providerId = w.key.providerId };
     bool rail = w.content.rail;
-    float left = std::round(std::min(rail ? t.windowRailWidth : t.windowSidebarWidth, s.size.x / 2));
-    s.sidebar = Rect{ 0, bar, left, std::max(0.0f, s.size.y - bar) };
+    float left = width;
+    if (!w.content.centred || rail) s.sidebar = Rect{ x, bar, left, std::max(0.0f, s.size.y - bar) }; // centred: on the pane's surface
     s.rail = rail;
     float inset = t.windowSidebarInset, entryWidth = rail ? std::min(t.windowNavHeight, left - 2 * inset) : std::max(0.0f, left - 2 * inset);
-    float entryX = rail ? std::round((left - entryWidth) / 2) : inset;
+    float entryX = x + (rail ? std::round((left - entryWidth) / 2) : inset);
     float top = bar + inset;
     if (!rail) {
         Slot header = windowStyled({ row({ Text{ .value = w.content.title, .style = TextStyle::Title } }) });
-        placeSlot({ "side", &header, { inset + 10, bar, std::max(0.0f, left - 2 * inset - 10), t.windowSidebarHeader } }, source, 0, now,
+        placeSlot({ "side", &header, { x + inset + 10, bar, std::max(0.0f, left - 2 * inset - 10), t.windowSidebarHeader } }, source, 0, now,
                   s.sidebarItems, measure);
         top = bar + t.windowSidebarHeader;
     }
@@ -65,7 +67,25 @@ float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, Ms now, const
         s.nav.push_back({ entry, page.id, page.id == w.page, page.badge || page.badgeAccent, page.badgeAccent });
         y += t.windowNavHeight + 4;
     }
-    return left;
+    return x + left;
+}
+
+// Across the window: where the sidebar starts and how wide it is, and the
+// page's widest. Centred (decision 199): the sidebar and the page, a page's
+// padding between them, as one block in the middle; narrower than that block,
+// it starts at the left and the page gives way.
+struct Columns {
+    float sidebarX = 0, sidebarWidth = 0, pageMaxWidth = 0;
+};
+Columns columns(const OpenWindow& w, float width)
+{
+    const Tokens& t = tokens();
+    if (w.content.pages.size() < 2) return { 0, 0, t.windowPageMaxWidth };
+    if (w.content.rail || !w.content.centred)
+        return { 0, std::round(std::min(w.content.rail ? t.windowRailWidth : t.windowSidebarWidth, width / 2)), t.windowPageMaxWidth };
+    float side = std::round(std::min(t.windowCentredSidebarWidth, width / 2));
+    float block = side + t.windowPagePadding.x + t.windowCentredPageMaxWidth;
+    return { std::round(std::max(0.0f, (width - block) / 2)), side, t.windowCentredPageMaxWidth };
 }
 
 } // namespace
@@ -96,7 +116,12 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
                                         { size.x - 2 * button, 0, button, bar }, w));
     s.chrome.push_back(placedButton("chrome/close/0", Glyph::CloseWindow, kWindowClose, { size.x - button, 0, button, bar }, w));
 
-    float left = w.content.pages.size() > 1 ? placeSidebar(s, w, bar, now, measure) : 0;
+    Columns cols = columns(w, size.x);
+    float left = cols.sidebarWidth > 0 ? placeSidebar(s, w, bar, cols.sidebarX, cols.sidebarWidth, now, measure) : 0;
+    // The page's side: to the window's right edge; centred, as wide as its page and padding.
+    float paneWidth = std::max(0.0f, size.x - left);
+    if (w.content.centred && cols.sidebarWidth > 0 && !w.content.rail)
+        paneWidth = std::min(paneWidth, cols.pageMaxWidth + 2 * t.windowPagePadding.x);
     // No sidebar header to name the window: its title in the bar, as Windows puts one.
     if (left == 0 || w.content.rail) {
         Slot title = windowStyled({ row({ Text{ .value = w.content.title, .style = TextStyle::Caption } }) });
@@ -111,15 +136,19 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
     float bottom = size.y;
     Slot footer = windowStyled(w.content.footer);
     if (!footer.empty()) {
-        Rect area{ left + t.windowPagePadding.x, 0, std::max(0.0f, size.x - left - 2 * t.windowPagePadding.x), 0 };
+        Rect area{ left + t.windowPagePadding.x, 0, std::max(0.0f, paneWidth - 2 * t.windowPagePadding.x), 0 };
         float height = slotHeight(footer, area, source, measure) + 2 * t.groupItemPadding;
         bottom = std::round(std::max(bar, size.y - height));
-        s.footerBar = Rect{ left, bottom, size.x - left, size.y - bottom };
+        s.footerBar = Rect{ left, bottom, paneWidth, size.y - bottom };
         area.y = bottom;
         area.height = height;
         placeSlot({ "footer", &footer, area }, source, t.windowNavRadius, now, s.footer, measure);
     }
-    s.pane = { left, bar, std::max(0.0f, size.x - left), std::max(0.0f, bottom - bar) };
+    s.pane = { left, bar, paneWidth, std::max(0.0f, bottom - bar) };
+    // windowPaneColor: beside the sidebar's own column, under the bar; centred, the whole window, bar too, as one surface.
+    s.paneFill = left == 0 ? Rect{ 0, bar, size.x, std::max(0.0f, size.y - bar) }
+                 : s.sidebar ? Rect{ left, bar, std::max(0.0f, size.x - left), std::max(0.0f, size.y - bar) }
+                             : Rect{ 0, 0, size.x, size.y };
 
     const WindowPage* page = shownPage(w);
     if (!page) return s;
@@ -130,7 +159,7 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
         fields.keptText = &typing->kept;
     }
     s.backAction = page->backAction;
-    PlacedPage placed = placePage(*page, s.pane.width, fields, now, measure, s.page, w.content.accent);
+    PlacedPage placed = placePage(*page, s.pane.width, fields, now, measure, s.page, w.content.accent, cols.pageMaxWidth);
     float content = placed.height;
     s.headerRule = placed.rule;
     s.movables = std::move(placed.movables);
