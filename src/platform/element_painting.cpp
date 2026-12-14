@@ -123,6 +123,8 @@ const wchar_t* codepoint(Glyph glyph)
     case Glyph::VolumeMid: return L"\uE994"; // Volume2
     case Glyph::VolumeLow: return L"\uE993"; // Volume1
     case Glyph::Muted: return L"\uE74F";  // Mute
+    case Glyph::Tasks: return L"\uE9D5";   // CheckList: Productivity's tasks page (decision 199)
+    case Glyph::Sidebar: return L"\uE90C"; // DockLeft: a pane at the left, a sidebar's toggle (decision 199)
     case Glyph::Sync: return L"\uE895";   // Sync: a page of lyrics back to the line being sung
     case Glyph::Lyrics: return L"\uED1E"; // Subtitles: lines of words, media's lyrics button (decision 180)
     case Glyph::Gauge: return L"\uEC4A";    // SpeedHigh: something costs performance (liquid glass's question, decision 165)

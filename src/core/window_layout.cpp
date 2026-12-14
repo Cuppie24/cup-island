@@ -6,6 +6,7 @@
 #include "core/toast.h"
 #include "core/tokens.h"
 #include "core/window_fields.h"
+#include "core/window_float.h"
 #include "core/window_page.h"
 
 #include <algorithm>
@@ -33,7 +34,9 @@ Placed placedButton(const std::string& key, Glyph glyph, const char* action, Rec
 
 // The sidebar: the window's title over an entry per page, each its glyph
 // and name; or, as a rail, the glyphs alone (decision 117). Pages atFoot
-// stack up from its bottom.
+// stack up from its bottom. Collapsible (decision 199): the title a heading
+// lifted into the title bar's bottom, the toggle at its right; collapsed, the
+// toggle alone at the rail's top, at the same height.
 float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, Ms now, const MeasureText& measure)
 {
     const Tokens& t = tokens();
@@ -46,7 +49,16 @@ float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, Ms now, const
     float inset = t.windowSidebarInset, entryWidth = rail ? std::min(t.windowNavHeight, left - 2 * inset) : std::max(0.0f, left - 2 * inset);
     float entryX = rail ? std::round((left - entryWidth) / 2) : inset;
     float top = bar + inset;
-    if (!rail) {
+    if (w.content.collapsible) {
+        float headTop = std::round(bar - t.windowHeadingLift), head = std::round(t.windowHeadingHeight), toggle = t.smallButtonSize;
+        // As bright and as big as the pages' icons under it (decision 199).
+        Button button{ .glyph = Glyph::Sidebar, .actionId = kWindowSidebar, .compact = true, .iconInk = true };
+        Slot heading = windowStyled({ rail ? row({ button }, Align::Center)
+                                           : Row{ .items = { Text{ .value = w.content.title, .style = TextStyle::Title } }, .trailing = { button } } });
+        Rect frame = rail ? Rect{ std::round((left - toggle) / 2), headTop, toggle, head } : Rect{ inset + 10, headTop, std::max(0.0f, left - 2 * inset - 10), head };
+        placeSlot({ "side", &heading, frame }, source, toggle / 2, now, s.sidebarItems, measure);
+        top = headTop + head;
+    } else if (!rail) {
         Slot header = windowStyled({ row({ Text{ .value = w.content.title, .style = TextStyle::Title } }) });
         placeSlot({ "side", &header, { inset + 10, bar, std::max(0.0f, left - 2 * inset - 10), t.windowSidebarHeader } }, source, 0, now,
                   s.sidebarItems, measure);
@@ -97,8 +109,9 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
     s.chrome.push_back(placedButton("chrome/close/0", Glyph::CloseWindow, kWindowClose, { size.x - button, 0, button, bar }, w));
 
     float left = w.content.pages.size() > 1 ? placeSidebar(s, w, bar, now, measure) : 0;
-    // No sidebar header to name the window: its title in the bar, as Windows puts one.
-    if (left == 0 || w.content.rail) {
+    // No sidebar header to name the window: its title in the bar, as Windows puts one. A
+    // collapsible sidebar names it itself, and collapsed it's just the window's icons (decision 199).
+    if (left == 0 || (w.content.rail && !w.content.collapsible)) {
         Slot title = windowStyled({ row({ Text{ .value = w.content.title, .style = TextStyle::Caption } }) });
         // As wide as its text, not the bar: a resize then doesn't repaint it (decision 120).
         float room = std::max(0.0f, size.x - buttons * button - 2 * t.windowSidebarInset);
@@ -144,6 +157,13 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
     dots.size = { s.pane.width, content };
     dots.elements = s.page;
     s.badges = badgeCentres(dots);
+    // The floating pill (decision 199), on every page but its own; the page scrolls on past it, so it
+    // never hides the page's end.
+    if (w.content.floating && w.content.floating->page != page->id) {
+        s.floating = placeWindowFloat(*w.content.floating, { s.pane.width, s.pane.height }, fields, now, measure);
+        s.floatPage = w.content.floating->page;
+        content += std::max(0.0f, t.windowFloatHeight + t.windowFloatInset - t.windowPagePadding.y);
+    }
     s.maxScroll = std::max(0.0f, content - s.pane.height);
     s.scroll = std::clamp(scroll, 0.0f, s.maxScroll);
     // Its toast (decision 121): a pill at the page's bottom, the island's own (toast.h), over the page.
@@ -156,11 +176,17 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
     return s;
 }
 
+bool overFloating(const WindowScene& s, Vec2 point)
+{
+    Vec2 inPane{ point.x - s.pane.x, point.y - s.pane.y };
+    return (s.toast && s.toast->frame.contains(inPane)) || (s.floating && s.floating->frame.contains(inPane));
+}
+
 Vec2 toPage(const WindowScene& s, Vec2 point) { return { point.x - s.pane.x, point.y - s.pane.y + s.scroll }; }
 
 std::string windowCardAt(const WindowScene& s, Vec2 point)
 {
-    if (s.dialog || !s.pane.contains(point)) return {};
+    if (s.dialog || !s.pane.contains(point) || overFloating(s, point)) return {};
     Vec2 at = toPage(s, point);
     for (const Placed& p : s.page)
         if (std::holds_alternative<GroupFill>(p.item) && p.key.ends_with("/fill") && p.frame.contains(at)) return p.key.substr(0, p.key.size() - 5);
@@ -181,7 +207,7 @@ std::optional<Ms> windowDeadline(const WindowScene& s)
 std::string windowRowAt(const WindowScene& s, Vec2 point)
 {
     if (s.dialog) return {}; // under a question nothing is lit (decision 122)
-    if (s.toast && s.toast->frame.contains({ point.x - s.pane.x, point.y - s.pane.y })) return {}; // over the toast: no row under it
+    if (overFloating(s, point)) return {}; // over the toast or the floating timer: no row under it
     if (!s.pane.contains(point)) return {};
     Vec2 at = toPage(s, point);
     auto prefix = [](const std::string& key) { return key.substr(0, key.rfind('/')); };
@@ -225,6 +251,9 @@ WindowHit windowHitTest(const WindowScene& s, Vec2 point)
         WindowPart part = button->actionId == kWindowClose ? WindowPart::Close : button->actionId == kWindowMaximize ? WindowPart::Maximize : WindowPart::Minimize;
         return { part, Hit{ {}, p.key }, {} };
     }
+    // A collapsible sidebar's toggle (decision 199): before the title bar, whose bottom its heading reaches into.
+    if (!s.dialog)
+        if (auto hit = stamped(hitIn(s.sidebarItems, point))) return { WindowPart::Content, hit };
     if (s.titleBar.contains(point)) return { WindowPart::Caption };
     if (s.dialog) { // a question: only its buttons take a click, nothing under it (decision 122)
         auto hit = stamped(hitIn(s.dialog->elements, point));
@@ -235,6 +264,13 @@ WindowHit windowHitTest(const WindowScene& s, Vec2 point)
         if (s.toast->frame.contains(inPane)) {
             auto hit = stamped(hitIn(s.toast->elements, inPane));
             return hit ? WindowHit{ WindowPart::Content, hit } : WindowHit{};
+        }
+    }
+    if (s.floating) { // the floating timer (decision 199): its buttons, else its page
+        Vec2 inPane{ point.x - s.pane.x, point.y - s.pane.y };
+        if (s.floating->frame.contains(inPane)) {
+            auto hit = stamped(hitIn(s.floating->elements, inPane));
+            return hit ? WindowHit{ WindowPart::Content, hit } : WindowHit{ WindowPart::Page, std::nullopt, s.floatPage };
         }
     }
     for (const NavEntry& n : s.nav)

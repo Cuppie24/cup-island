@@ -1,0 +1,155 @@
+// Productivity's window (decision 199): a sidebar that collapses to a rail,
+// its heading lifted into the title bar's bottom with the toggle beside it,
+// and the timer floating over the other pages while a session is on.
+
+#include "core/hit_test.h"
+#include "core/tokens.h"
+#include "core/window_float.h"
+#include "core/window_layout.h"
+#include "expect.h"
+#include "providers/pomodoro/pomodoro_provider.h"
+#include "providers/pomodoro/pomodoro_window.h"
+
+#include <cmath>
+#include <string>
+
+namespace cup::test {
+namespace {
+
+namespace act = pomodoro_action;
+
+const Vec2 kSize{ 880, 620 };
+
+OpenWindow productivity(const PomodoroWindowView& view, const std::string& page)
+{
+    return { .key = { "pomodoro", PomodoroProvider::kWindowId }, .content = pomodoroWindow(view), .page = page };
+}
+
+const Placed* sideButton(const WindowScene& s)
+{
+    for (const Placed& p : s.sidebarItems)
+        if (auto* b = std::get_if<Button>(&p.item); b && b->actionId == kWindowSidebar) return &p;
+    return nullptr;
+}
+
+const Placed* sideText(const WindowScene& s, const std::string& value)
+{
+    for (const Placed& p : s.sidebarItems)
+        if (auto* x = std::get_if<Text>(&p.item); x && x->value == value) return &p;
+    return nullptr;
+}
+
+bool chromeHasText(const WindowScene& s)
+{
+    for (const Placed& p : s.chrome)
+        if (std::holds_alternative<Text>(p.item)) return true;
+    return false;
+}
+
+float middle(const Rect& r) { return r.y + r.height / 2; }
+Vec2 centre(const Rect& r) { return { r.x + r.width / 2, r.y + r.height / 2 }; }
+
+void sidebarTests()
+{
+    const Tokens& t = tokens();
+    float bar = std::round(t.windowTitleBarHeight);
+    float headTop = std::round(bar - t.windowHeadingLift), head = std::round(t.windowHeadingHeight);
+    TaskBoard board;
+    PomodoroWindowView view{ .tasks = &board };
+
+    // Open: 200 wide, "Productivity" its heading, lifted into the title bar's bottom; the toggle at its right.
+    WindowScene open = windowLayout(productivity(view, kPomodoroTimerPage), kSize, 0, Ms{ 0 });
+    const Placed* heading = sideText(open, "Productivity");
+    const Placed* toggle = sideButton(open);
+    expect(!open.rail && open.sidebar && open.sidebar->width == t.windowSidebarWidth && open.nav.size() == 4, "open: the sidebar, a page each");
+    expect(heading && std::get<Text>(heading->item).style == TextStyle::WindowTitle && std::abs(middle(heading->frame) - (headTop + head / 2)) < 0.5f,
+           "its heading: the window's title, windowHeadingLift up into the title bar's bottom");
+    expect(!chromeHasText(open), "no title in the title bar: the heading says it");
+    expect(toggle && std::get<Button>(toggle->item).glyph == Glyph::Sidebar && std::get<Button>(toggle->item).iconInk &&
+               std::get<Button>(toggle->item).compact && std::abs(middle(toggle->frame) - middle(heading->frame)) < 0.5f &&
+               std::abs(toggle->frame.x + toggle->frame.width - (t.windowSidebarWidth - t.windowSidebarInset)) < 0.5f,
+           "the toggle: as bright and big as the pages' icons, on the heading's middle, at the sidebar's right");
+    expect(open.nav[0].frame.y == headTop + head && open.nav[1].page == kPomodoroTasksPage && open.nav[3].page == kPomodoroSettingsPage &&
+               open.nav[3].frame.y > open.nav[2].frame.y + 100,
+           "the pages straight under it; settings at the foot");
+    WindowHit hit = windowHitTest(open, centre(toggle->frame));
+    expect(hit.part == WindowPart::Content && hit.hit && hit.hit->action.actionId == kWindowSidebar &&
+               hit.hit->action.windowId == PomodoroProvider::kWindowId && hit.hit->action.providerId == "pomodoro",
+           "a click on the toggle goes to the provider, from its window");
+    expect(windowHitTest(open, { toggle->frame.x + toggle->frame.width / 2, std::max(0.0f, bar - 2) }).part == WindowPart::Content,
+           "...even where it reaches into the title bar");
+
+    // Collapsed: a rail of icons, the toggle alone at its top at the same height; still no title anywhere.
+    view.collapsed = true;
+    WindowScene rail = windowLayout(productivity(view, kPomodoroTimerPage), kSize, 0, Ms{ 0 });
+    const Placed* railToggle = sideButton(rail);
+    expect(rail.rail && rail.sidebar && rail.sidebar->width == t.windowRailWidth && !sideText(rail, "Productivity") && !chromeHasText(rail),
+           "collapsed: windowRailWidth, no heading and no title in the bar");
+    expect(railToggle && std::abs(middle(railToggle->frame) - middle(toggle->frame)) < 0.5f &&
+               std::abs(centre(railToggle->frame).x - t.windowRailWidth / 2) < 0.5f && rail.nav[0].frame.y == open.nav[0].frame.y,
+           "...its toggle centred at the rail's top, where the open one is; the pages where they were");
+}
+
+void floatingTests()
+{
+    const Tokens& t = tokens();
+    TaskBoard board;
+    PomodoroSession session{ .timeline = { .position = Ms{ 6 * 60000 }, .duration = Ms{ 25 * 60000 }, .playing = true } };
+    PomodoroWindowView view{ .session = session, .tasks = &board };
+    auto measure = [](const Text& x) { return 9.0f * static_cast<float>(x.value.size()); };
+
+    WindowScene timer = windowLayout(productivity(view, kPomodoroTimerPage), kSize, 0, Ms{ 0 }, measure);
+    expect(!timer.floating, "on the timer's own page, nothing floats");
+    WindowScene tasks = windowLayout(productivity(view, kPomodoroTasksPage), kSize, 0, Ms{ 0 }, measure);
+    expect(tasks.floating && tasks.floatPage == kPomodoroTimerPage, "on another page, the timer floats");
+    const ToastScene& pill = *tasks.floating;
+    expect(pill.frame.height == t.windowFloatHeight && pill.radius == t.windowFloatHeight / 2 &&
+               std::abs(pill.frame.x + pill.frame.width - (tasks.pane.width - t.windowFloatInset)) < 0.5f &&
+               std::abs(pill.frame.y + pill.frame.height - (tasks.pane.height - t.windowFloatInset)) < 0.5f && pill.until == Ms{ 0 },
+           "a pill windowFloatHeight tall, windowFloatInset in from the pane's bottom-right corner; no countdown bar");
+    const Placed *ring = nullptr, *time = nullptr, *line = nullptr;
+    std::vector<const Placed*> buttons;
+    for (const Placed& p : pill.elements) {
+        expect(isFloatKey(p.key) && pill.frame.contains(centre(p.frame)), "inside it, a floating key: " + p.key);
+        if (std::holds_alternative<Progress>(p.item)) ring = &p;
+        if (std::holds_alternative<Text>(p.item)) time = &p;
+        if (std::holds_alternative<Divider>(p.item)) line = &p;
+        if (std::holds_alternative<Button>(p.item)) buttons.push_back(&p);
+    }
+    expect(ring && ring->frame.width == t.windowFloatRingSize && time && std::get<Text>(time->item).value == "19:00" && line &&
+               line->frame.height == t.windowFloatDividerHeight && ring->frame.x < time->frame.x && time->frame.x < line->frame.x,
+           "a ring, the time left, a thin line");
+    expect(buttons.size() == 3 && std::get<Button>(buttons[0]->item).actionId == act::kStop && std::get<Button>(buttons[1]->item).primary &&
+               std::get<Button>(buttons[1]->item).glyph == Glyph::Pause && std::get<Button>(buttons[2]->item).actionId == act::kSkip &&
+               line->frame.x < buttons[0]->frame.x && buttons[0]->frame.x < buttons[1]->frame.x && buttons[1]->frame.x < buttons[2]->frame.x,
+           "then stop, ⏸ (the primary) and skip");
+    auto inWindow = [&](Vec2 inPane) { return Vec2{ inPane.x + tasks.pane.x, inPane.y + tasks.pane.y }; };
+    WindowHit pause = windowHitTest(tasks, inWindow(centre(buttons[1]->frame)));
+    expect(pause.part == WindowPart::Content && pause.hit->action.actionId == act::kPause && pause.hit->action.windowId == PomodoroProvider::kWindowId,
+           "its buttons act, from the window");
+    WindowHit body = windowHitTest(tasks, inWindow(centre(time->frame)));
+    expect(body.part == WindowPart::Page && body.page == kPomodoroTimerPage && windowRowAt(tasks, inWindow(centre(time->frame))).empty(),
+           "a click on it elsewhere opens the timer's page; nothing under it lights");
+    WindowScene settings = windowLayout(productivity(view, kPomodoroSettingsPage), kSize, 0, Ms{ 0 }, measure);
+    expect(settings.floating && settings.floating->frame == pill.frame, "on every other page, in the same place");
+
+    PomodoroSession paused = session;
+    paused.timeline.playing = false;
+    WindowScene stopped = windowLayout(productivity({ .session = paused, .tasks = &board }, kPomodoroTasksPage), kSize, 0, Ms{ 0 }, measure);
+    bool play = false;
+    for (const Placed& p : stopped.floating->elements)
+        if (auto* b = std::get_if<Button>(&p.item); b && b->primary && b->glyph == Glyph::Play) play = true;
+    expect(play, "paused, it stays, with ▶");
+    WindowScene dormant = windowLayout(productivity({ .tasks = &board }, kPomodoroTasksPage), kSize, 0, Ms{ 0 }, measure);
+    expect(!dormant.floating, "no session: nothing floats");
+}
+
+} // namespace
+
+void runProductivityWindowTests()
+{
+    sidebarTests();
+    floatingTests();
+}
+
+} // namespace cup::test

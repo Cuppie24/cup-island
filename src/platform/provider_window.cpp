@@ -1,6 +1,7 @@
 #include "platform/provider_window.h"
 
 #include "core/tokens.h"
+#include "core/window_float.h"
 #include "platform/log.h"
 #include "platform/render_layer.h"
 
@@ -157,6 +158,7 @@ bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& composito
     rowHover_ = layer(compositor_, scroller_); // over the row's items: a faint tint, like the island's lit rows
     footerLayer_ = layer(compositor_, root_);
     toast_.build(compositor_, device, root_, footerLayer_); // over the page and footer, under the title bar's buttons
+    floating_.build(compositor_, device, root_, footerLayer_); // ...and the floating timer under the toast (decision 199)
     dialogDecor_ = layer(compositor_, root_); // a question over all of that (decision 122), still under the title bar's buttons
     dialogLayer_ = layer(compositor_, root_);
     dialog_.init(compositor_, device, dialogLayer_);
@@ -201,6 +203,9 @@ void ProviderWindow::draw(const WindowScene& scene, Ms now)
     toast_.frame().Offset({ std::round(scene.pane.x), std::round(scene.pane.y), 0 }); // pane coordinates; hidden under its bottom edge
     toast_.frame().Size({ scene.pane.width, scene.pane.height });
     toast_.show(scene.toast, now);
+    floating_.frame().Offset({ std::round(scene.pane.x), std::round(scene.pane.y), 0 }); // as the toast: it slides up from the pane's bottom
+    floating_.frame().Size({ scene.pane.width, scene.pane.height });
+    floating_.show(scene.floating, now);
     // A question (decision 122): the window dimmed under the title bar, a panel, its words and buttons.
     dialogDecor_.Children().RemoveAll();
     if (scene.dialog) {
@@ -349,6 +354,7 @@ void ProviderWindow::refresh(bool coloursOnly)
 {
     for (ElementVisuals* v : { &sidebar_, &page_, &footer_, &chrome_ }) v->refresh(coloursOnly);
     toast_.refresh(coloursOnly);
+    floating_.refresh(coloursOnly);
     dialog_.refresh(coloursOnly);
     menu_.refresh(coloursOnly);
     paintBackground();
@@ -361,6 +367,7 @@ ElementVisuals& ProviderWindow::visualsFor(const std::string& key)
 {
     if (key.rfind("chrome/", 0) == 0) return chrome_;
     if (key.rfind("toast/", 0) == 0) return toast_.elements();
+    if (isFloatKey(key)) return floating_.elements();
     if (key.rfind("dialog/", 0) == 0) return dialog_;
     if (key.rfind("footer/", 0) == 0) return footer_;
     if (key.rfind("side/", 0) == 0 || key.rfind("nav", 0) == 0) return sidebar_;
@@ -370,7 +377,7 @@ ElementVisuals& ProviderWindow::visualsFor(const std::string& key)
 void ProviderWindow::setHovered(const std::string& key, std::optional<std::size_t> nav, std::optional<Rect> row, float rowRadius,
                                 const std::string& pageRow, const std::string& pageCard)
 {
-    for (ElementVisuals* v : { &sidebar_, &page_, &footer_, &chrome_, &toast_.elements(), &dialog_ }) v->setHovered(v == &visualsFor(key) ? key : std::string());
+    for (ElementVisuals* v : { &sidebar_, &page_, &footer_, &chrome_, &toast_.elements(), &floating_.elements(), &dialog_ }) v->setHovered(v == &visualsFor(key) ? key : std::string());
     page_.setHoveredRow(pageRow, pageCard); // a task's delete on its row (decision 120), a card's handle on its card (decision 129)
     if (nav != hoveredNav_ || row != hoveredRow_) {
         hoveredNav_ = nav;

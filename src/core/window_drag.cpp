@@ -28,7 +28,7 @@ std::size_t insertAt(const std::vector<T>& items, std::size_t index, Moves moves
 
 std::optional<Movable> movableAt(const WindowScene& s, Vec2 point)
 {
-    if (s.dialog || !s.pane.contains(point)) return std::nullopt;
+    if (s.dialog || !s.pane.contains(point) || overFloating(s, point)) return std::nullopt; // a pill over the page is no card (decision 199)
     Vec2 at = toPage(s, point);
     for (const Placed& p : s.page) // a card's handle first: it's over the card's top row
         if (p.key.size() > 7 && p.key.ends_with("/handle") && p.hitFrame.contains(at)) {

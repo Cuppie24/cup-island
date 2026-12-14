@@ -129,13 +129,34 @@ WindowSection groupCard(const TaskGroup& g, bool writing)
     return card;
 }
 
+// The timer (decision 199): its time and controls across the top, the phase's progress under them.
+// Only that until its own design is picked; it's the one page the floating timer stands for.
 WindowPage timerPage(const PomodoroWindowView& v)
 {
-    WindowPage page{ .id = kPomodoroTimerPage, .title = "Timer", .glyph = Glyph::Timer, .titled = false, .header = timerHeader(v), .cards = true };
+    WindowPage page{ .id = kPomodoroTimerPage, .title = "Timer", .glyph = Glyph::Timer, .titled = false, .header = timerHeader(v) };
     // Under the header, the phase's progress, edge to edge (decision 122); dormant, an empty bar.
     page.headerProgress = v.session ? v.session->timeline : Timeline{ .duration = v.plan.focus };
+    return page;
+}
+
+// "4 to do in 2 groups." under the tasks page's title.
+std::string tasksSummary(const TaskBoard& board)
+{
+    std::size_t open = 0, groups = board.groups().size();
+    for (const TaskGroup& g : board.groups())
+        open += static_cast<std::size_t>(std::count_if(g.tasks.items().begin(), g.tasks.items().end(), [](const Todo& t) { return !t.done; }));
+    if (groups == 0) return "No groups yet.";
+    std::string where = " in " + std::to_string(groups) + (groups == 1 ? " group." : " groups.");
+    return (open == 0 ? std::string("Nothing to do") : std::to_string(open) + " to do") + where;
+}
+
+// The tasks (decisions 117, 199): a card per group, as many side by side as fit, then "New group".
+WindowPage tasksPage(const PomodoroWindowView& v)
+{
     static const TaskBoard none;
-    for (const TaskGroup& g : (v.tasks ? *v.tasks : none).groups()) page.sections.push_back(groupCard(g, v.writingIn == g.id));
+    const TaskBoard& board = v.tasks ? *v.tasks : none;
+    WindowPage page{ .id = kPomodoroTasksPage, .title = "Tasks", .subtitle = tasksSummary(board), .glyph = Glyph::Tasks, .cards = true };
+    for (const TaskGroup& g : board.groups()) page.sections.push_back(groupCard(g, v.writingIn == g.id));
     // Quiet (decision 122): a dashed outline, no fill; a caption's words; the whole row its button.
     page.sections.push_back({ .rows = { Row{ .items = { Button{ .glyph = Glyph::Plus, .actionId = task_action::kNewGroup, .compact = true, .secondary = true },
                                                       Text{ "New group", TextStyle::Caption } },
@@ -143,6 +164,20 @@ WindowPage timerPage(const PomodoroWindowView& v)
                               .id = "new",
                               .dashed = true });
     return page;
+}
+
+// The timer kept in sight on the other pages while a session is on (decision 199): its ring
+// and time, then stop, ⏸/▶ and skip, the card's own actions. A click on it opens the timer.
+std::optional<WindowFloat> floatingTimer(const PomodoroWindowView& v)
+{
+    if (!v.session) return std::nullopt;
+    const Timeline& timeline = v.session->timeline;
+    return WindowFloat{ .page = kPomodoroTimerPage,
+                        .leading = { Progress{ .timeline = timeline, .shape = ProgressShape::Ring },
+                                     TimeLabel{ .timeline = timeline, .countdown = true, .style = TextStyle::Title } },
+                        .buttons = { Button{ .glyph = Glyph::Stop, .actionId = act::kStop, .compact = true },
+                                     Button{ .glyph = timeline.playing ? Glyph::Pause : Glyph::Play, .actionId = act::kPause, .compact = true, .primary = true },
+                                     Button{ .glyph = Glyph::Next, .actionId = act::kSkip, .compact = true } } };
 }
 
 // Today, then the personal records (decisions 061, 064), each a table: what
@@ -194,7 +229,13 @@ WindowPage settingsPage(const PomodoroWindowView& v)
 WindowContent pomodoroWindow(const PomodoroWindowView& v)
 {
     std::optional<Color> accent = accentOf(v.session ? v.session->phase : Phase::Focus);
-    return { .title = "Productivity", .accent = accent, .pages = { timerPage(v), statsPage(v), settingsPage(v) }, .rail = true };
+    // No "Productivity" in the title bar: the sidebar's heading says it (decision 199).
+    return { .title = "Productivity",
+             .accent = accent,
+             .pages = { timerPage(v), tasksPage(v), statsPage(v), settingsPage(v) },
+             .rail = v.collapsed,
+             .collapsible = true,
+             .floating = floatingTimer(v) };
 }
 
 } // namespace cup

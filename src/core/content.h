@@ -23,7 +23,7 @@ using Ms = std::chrono::milliseconds;
 enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Source, Music, Warning, Timer, Stop, Home,
                    Sun, Moon, Copy, Checked, Unchecked, Delete, Edit, OpenApp, Settings, ChevronLeft, ChevronRight, Download, Centre,
                    Minus, Plus, Pin, Pinned, Fire, Chart, ChevronDown, Search, File, Folder, Close, Refresh, Reset,
-                   Palette, Sliders, Expand, Maximize, Restore, Minimize, CloseWindow, Grip, More, Gauge, Volume, VolumeLow, VolumeMid, Muted, Lyrics, Sync };
+                   Palette, Sliders, Expand, Maximize, Restore, Minimize, CloseWindow, Grip, More, Gauge, Volume, VolumeLow, VolumeMid, Muted, Lyrics, Sync, Sidebar, Tasks };
 
 // Display: a big number, the card's centre (a timer). Heading: a group's label over its rows (Settings'
 // "General", "Dark"): small and quiet, since the group's background already sets it apart (decision 090).
@@ -164,6 +164,9 @@ struct Button {
     // Secondary: a glyph in buttonOffColor that brightens to buttonColor under
     // the pointer: settings, steppers, less-used controls (decision 064).
     bool secondary = false;
+    // Its glyph in iconColor, as bright as the icons beside it: a sidebar's
+    // toggle among its pages' icons (decision 199).
+    bool iconInk = false;
     // Primary: the card's one main action (Pomodoro's ▶ / ⏸), a filled circle
     // primaryButtonSize wide, its glyph in the island's colour (decision 064).
     // Compact too: compactPrimaryButtonSize, in a row of controls (media's ▶, decision 094).

@@ -124,6 +124,7 @@ private:
     std::function<void()> shown_;
     ElementVisuals sidebar_, page_, footer_, chrome_;
     ToastLayer toast_; // over the pane, clipped to it (decision 121)
+    ToastLayer floating_; // the floating timer (decision 199): a pill like the toast, under it
     // A question (decision 122): its scrim and panel (rebuilt with each draw), its items over them.
     wuc::ContainerVisual dialogDecor_{ nullptr }, dialogLayer_{ nullptr };
     ElementVisuals dialog_;

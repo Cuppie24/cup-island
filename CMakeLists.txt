@@ -62,6 +62,7 @@ add_library(cup_core STATIC
     src/core/tokens.cpp
     src/core/tokens_json.cpp
     src/core/window_keys.cpp
+    src/core/window_float.cpp
     src/core/window_layout.cpp
     src/core/window_page.cpp
     src/core/window_dialog.cpp
@@ -156,6 +157,7 @@ if(CUP_BUILD_TESTS)
         tests/placement_tests.cpp
         tests/pomodoro_stats_tests.cpp
         tests/pomodoro_tests.cpp
+        tests/productivity_window_tests.cpp
         tests/provider_tests.cpp
         tests/unit_tests.cpp
         tests/update_tests.cpp

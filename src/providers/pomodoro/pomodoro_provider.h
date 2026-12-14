@@ -65,6 +65,7 @@ public:
     static constexpr const char* kStatsKey = "stats";     // saveStats
     static constexpr const char* kDaysOffKey = "daysoff"; // saveDaysOff
     static constexpr const char* kExportKey = "exportformat"; // the export question's last format, its index (decision 197)
+    static constexpr const char* kSidebarKey = "sidebar"; // "rail": the window's sidebar collapsed (decision 199); "": open
     static constexpr const char* kWindowSeenKey = "windowseen"; // "1": the window was opened (decision 156); "": its button is new
 
     using Phase = PomodoroPhase;
@@ -79,6 +80,7 @@ private:
     void showAll();                             // the card that's up (the session's, or the dormant one) and the window
     void showWindow();                          // the window's content, if it's open
     void openWindow();                          // from the card's expand button: opened, or brought forward
+    PomodoroWindowView windowView() const;      // what the window shows, now
     // The tasks (pomodoro_tasks.cpp): a group.* or tasks.* action, or the Undo. True if it was one.
     bool taskAction(const Action& action);
     // A group's export (pomodoro_export.cpp, decision 197): asked, saved or copied. True if it was one.
@@ -100,6 +102,7 @@ private:
     PomodoroStats stats_;
     DaysOff daysOff_{};
     bool windowOpen_ = false;
+    bool collapsed_ = false;  // the window's sidebar a rail (decision 199), kept
     bool windowSeen_ = false; // ever opened: no "new" dot on the expand button (decision 156)
     // The last task or group deleted, for its toast's Undo (decisions 071, 121); the next change drops it.
     struct DeletedTask {

@@ -233,9 +233,9 @@ void showHover(Shown& s)
         // Lit only over its shape (decision 130): a click still takes all of its area. On the page, in page coordinates.
         for (const Placed& p : s.scene.page)
             if (p.key == key && !lightsAt(p, toPage(s.scene, *s.pointer))) key.clear();
-        if (hit.part == WindowPart::Page)
+        if (hit.part == WindowPart::Page) // its entry, not the floating timer that shows the same page (decision 199)
             for (std::size_t i = 0; i < s.scene.nav.size(); ++i)
-                if (s.scene.nav[i].page == hit.page) nav = i;
+                if (s.scene.nav[i].page == hit.page && s.scene.nav[i].frame.contains(*s.pointer)) nav = i;
         // A list item lights as a whole wherever the pointer is on it, between its items too (decisions 090, 121).
         for (const Placed& p : s.scene.page)
             if (p.listRow && !pageRow.empty() && p.key.rfind(pageRow + "/", 0) == 0 && p.key.find('/', pageRow.size() + 1) == std::string::npos)
