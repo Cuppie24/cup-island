@@ -122,7 +122,7 @@ struct WindowContent {
     bool rail = false;
     // The sidebar and the page as one block in the window's middle, on one
     // surface in windowPaneColor, the page up to windowCentredPageMaxWidth
-    // (decision 199): a big window's rows don't sit off to one side. Not with a rail.
+    // (decision 201): a big window's rows don't sit off to one side. Not with a rail.
     bool centred = false;
     // Pinned under the pages, outside their scrolling: "Done", "Reset". Optional.
     std::vector<Row> footer;

@@ -34,7 +34,7 @@ Placed placedButton(const std::string& key, Glyph glyph, const char* action, Rec
 // The sidebar: the window's title over an entry per page, each its glyph
 // and name; or, as a rail, the glyphs alone (decision 117). Pages atFoot
 // stack up from its bottom.
-// `x`, `width`: where it is (centred, decision 199: in the window's middle, not its own column).
+// `x`, `width`: where it is (centred, decision 201: in the window's middle, not its own column).
 // Returns its right edge.
 float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, float x, float width, Ms now, const MeasureText& measure)
 {
@@ -71,7 +71,7 @@ float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, float x, floa
 }
 
 // Across the window: where the sidebar starts and how wide it is, and the
-// page's widest. Centred (decision 199): the sidebar and the page, a page's
+// page's widest. Centred (decision 201): the sidebar and the page, a page's
 // padding between them, as one block in the middle; narrower than that block,
 // it starts at the left and the page gives way.
 struct Columns {

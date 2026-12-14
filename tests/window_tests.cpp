@@ -273,7 +273,7 @@ void layoutTests()
     WindowScene alone = windowLayout(single, size, 0, Ms{ 0 }, measure);
     expect(!alone.sidebar && alone.nav.empty() && alone.pane.x == 0 && alone.pane.width == 900, "window: one page, no sidebar");
 
-    // Centred (decision 199): the sidebar and the page one block in the window's middle, on one surface.
+    // Centred (decision 201): the sidebar and the page one block in the window's middle, on one surface.
     {
         OpenWindow mid = sample();
         mid.content.centred = true;

@@ -46,7 +46,7 @@ Vec2 windowMinSizeOf(const WindowSpec& spec);
 
 // The window's frame, physical px: its size class's size, or a resizable
 // one's saved size (never under windowMinSize), no bigger than its screen's
-// work area (decision 199). Saved on a screen that's gone, or never saved: by
+// work area (decision 201). Saved on a screen that's gone, or never saved: by
 // its `start`, on the island's screen. Kept on its screen: whole if it fits,
 // else (its minimum is bigger than the screen) its top-left corner is. Where an `open`
 // window's top-left already is, it moves windowCascade right and down.

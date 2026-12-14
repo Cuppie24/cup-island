@@ -39,7 +39,7 @@ Rect keepOn(Rect r, Rect area)
     return r;
 }
 
-// No bigger than the work area (decision 199): Settings' big window on a
+// No bigger than the work area (decision 201): Settings' big window on a
 // small or zoomed screen fits it, never under its minimum (then keepOn keeps
 // its top-left on). `least`: logical px.
 Rect fitOn(Rect r, const Screen& on, Vec2 least)

@@ -1,4 +1,4 @@
-# 199: Settings in a bigger window, its pages in the middle
+# 201: Settings in a bigger window, its pages in the middle
 
 Status: Accepted (amends 104). The look on Windows needs a run.
 

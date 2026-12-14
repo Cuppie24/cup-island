@@ -101,7 +101,7 @@ struct Tokens {
     Vec2 windowSmallSize{ 420, 360 };
     Vec2 windowMediumSize{ 640, 480 };
     Vec2 windowLargeSize{ 880, 620 };
-    Vec2 windowExtraLargeSize{ 1180, 760 }; // Settings (decision 199): roomy, its sidebar and page centred in it
+    Vec2 windowExtraLargeSize{ 1180, 760 }; // Settings (decision 201): roomy, its sidebar and page centred in it
     Vec2 windowMinSize{ 320, 240 };   // no smaller, by its frame or the provider's ask
     Vec2 pomodoroWindowMinSize{ 720, 520 }; // Pomodoro's window (decision 149): its rail, a page's padding and one card at windowCardMinWidth
     float windowIslandGap = 16;       // WindowStart::NearIsland: this far under the pill
@@ -117,7 +117,7 @@ struct Tokens {
     float windowNavHeight = 40; // a page's entry in the sidebar
     float windowPageMaxWidth = 600; // a page's content no wider: rows of settings don't need a wide screen
     float windowNavRadius = 8; // the picked page's highlight
-    // WindowContent::centred (decision 199): the sidebar and the page as one block in the window's middle.
+    // WindowContent::centred (decision 201): the sidebar and the page as one block in the window's middle.
     float windowCentredSidebarWidth = 220;
     float windowCentredPageMaxWidth = 720;
     float windowRailWidth = 64; // WindowContent::rail: the pages' glyphs alone, the title in the title bar (decision 117)
