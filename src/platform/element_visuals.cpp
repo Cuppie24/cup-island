@@ -94,6 +94,8 @@ std::optional<Color> inkOf(const Item& item, bool lit)
     if (!button) return std::nullopt;
     // As paint() draws it: the first that applies.
     auto emoji = [](const std::string& s) { return std::any_of(s.begin(), s.end(), [](unsigned char c) { return c >= 0xF0; }); };
+    if (button->pill && button->filled) return button->enabled ? t.islandColor : t.buttonDisabledColor; // on its fill (decision 202)
+    if (button->pill) return buttonColorOf(*button, lit);
     if (button->primary) return t.islandColor;
     if (button->round || emoji(button->label)) return std::nullopt;
     if (button->quiet) return t.captionTextColor;
@@ -110,7 +112,10 @@ std::optional<Color> buttonFillOf(const Placed& p, bool lit)
     auto* button = std::get_if<Button>(&p.item);
     if (!button) return std::nullopt;
     const Tokens& t = tokens();
-    if (button->primary) {
+    // A pill's rounded fill (decision 202): a filled one's as a primary's, softer under the pointer;
+    // a quiet one's tileColor, brighter under it.
+    if (button->pill && !button->filled) return lit && button->enabled ? t.tabSelectedColor : t.tileColor;
+    if (button->primary || button->pill) {
         Color fill = button->enabled ? t.buttonColor : t.buttonDisabledColor;
         if (lit && button->enabled) fill.a = static_cast<std::uint8_t>(std::lround(fill.a * std::clamp(t.primaryHoverOpacity, 0.0f, 1.0f)));
         return fill;
@@ -352,7 +357,7 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
         view.hover = parts.hover;
         // Lit by its row, or by its fill: stays hidden. A text edited in place has none (decision 122): its selection shows it.
         auto* input = std::get_if<TextInput>(&placed.item);
-        view.highlight = placed.litByRow || placed.noHoverShape || (button && button->primary) || (input && input->inPlace) ? nullptr : parts.highlight;
+        view.highlight = placed.litByRow || placed.noHoverShape || (button && (button->primary || button->pill)) || (input && input->inPlace) ? nullptr : parts.highlight;
         view.glyphHost = parts.glyph;
         if (shiny_ && input && solidBacked(*input)) {
             // On the island, a search card's field: the island's colour, solid, under its see-through box, in the
@@ -648,11 +653,20 @@ void ElementVisuals::syncFill(View& view, Ms duration)
         auto visual = compositor_.CreateShapeVisual();
         visual.Size(toFloat2(size));
         if (fill) {
-            auto circle = compositor_.CreateEllipseGeometry();
-            circle.Center({ size.x / 2, size.y / 2 });
-            circle.Radius({ r, r });
             view.buttonFill = compositor_.CreateColorBrush(toUiColor(*fill)); // new: set, not faded
-            auto shape = compositor_.CreateSpriteShape(circle);
+            wuc::CompositionGeometry geometry{ nullptr };
+            if (button && button->pill) { // the whole frame, its ends round (decision 202)
+                auto pill = compositor_.CreateRoundedRectangleGeometry();
+                pill.Size(toFloat2(size));
+                pill.CornerRadius({ size.y / 2, size.y / 2 });
+                geometry = pill;
+            } else {
+                auto circle = compositor_.CreateEllipseGeometry();
+                circle.Center({ size.x / 2, size.y / 2 });
+                circle.Radius({ r, r });
+                geometry = circle;
+            }
+            auto shape = compositor_.CreateSpriteShape(geometry);
             shape.FillBrush(view.buttonFill);
             visual.Shapes().Append(shape);
         }
@@ -700,7 +714,8 @@ void ElementVisuals::paint(View& view)
         } else if (auto* button = std::get_if<Button>(&item)) {
             Color color = white.value_or(buttonColorOf(*button, view.lit));
             // A primary's and a toggle's circle is a shape under this (syncFill, decision 101).
-            if (button->primary) paintPrimaryButton(dc, dw, *button, pixelSize(size), white);
+            if (button->pill) paintPillButton(dc, dw, *button, pixelSize(size), white.value_or(*inkOf(item, view.lit))); // decision 202
+            else if (button->primary) paintPrimaryButton(dc, dw, *button, pixelSize(size), white);
             else if (button->round) paintRoundButton(dc, dw, *button, size);
             else if (button->quiet) paintLabel(dc, dw, button->label, size, white.value_or(t.captionTextColor), TextStyle::Caption); // a way into more (decision 063)
             else if (!button->label.empty()) paintLabel(dc, dw, button->label, size, color);
@@ -891,7 +906,7 @@ void ElementVisuals::showHover(const std::string& key, bool on)
         float grown = note ? tokens().noteHoverScale : tokens().lineHoverScale;
         if (!tokens().reducedMotion) playScale(compositor_, view.visual, on ? grown : 1.0f, tokens().hoverFadeDuration, tokens().morphEase);
     }
-    if (auto* button = std::get_if<Button>(&view.placed.item); button && (button->secondary || button->primary) && view.lit != on) {
+    if (auto* button = std::get_if<Button>(&view.placed.item); button && (button->secondary || button->primary || button->pill) && view.lit != on) {
         view.lit = on; // grey to full strength and back (decision 064); a primary's fill softens (decision 066)
         paint(view);
         syncFill(view, tokens().hoverFadeDuration);

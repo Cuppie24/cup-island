@@ -224,6 +224,10 @@ struct Tokens {
     float editInset = 6;          // editable Text is drawn this far in from its stretch, which its field fills when edited (decision 043)
     float buttonLabelPadding = 10; // a text button: its label plus this on each side        // hover circle; the click area also takes in half the gaps around it
     float buttonGlyphSize = 16;
+    float pillButtonHeight = 36;   // Button::pill (decision 202): a glyph and a label on a rounded fill, a window question's answers
+    float pillButtonPadding = 16;  // ...its content this far in from each end, at least
+    float pillGlyphSize = 16;      // ...its glyph
+    float pillGlyphGap = 8;        // ...between its glyph and its label
     float largeButtonSize = 40;      // Button::large: a card's main controls beside its ▶ (media's skips, decision 107)
     float largeButtonGlyphSize = 20;
     float buttonPressScale = 0.85f;
