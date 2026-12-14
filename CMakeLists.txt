@@ -99,6 +99,7 @@ add_library(cup_providers STATIC
     src/providers/system/system_panels.cpp
     src/providers/system/window_theme.cpp
     src/providers/file_store.cpp
+    src/providers/own_apps.cpp
     src/providers/search/launchables.cpp
     src/providers/search/result_menu.cpp
     src/providers/search/result_rows.cpp
@@ -181,6 +182,7 @@ if(CUP_BUILD_TESTS)
         tests/window_drag_tests.cpp
         tests/task_board_tests.cpp
         tests/window_field_tests.cpp
+        tests/own_app_tests.cpp
     )
     target_link_libraries(cup_tests PRIVATE cup_providers cup_indexer)
     target_compile_definitions(cup_tests PRIVATE
@@ -279,6 +281,7 @@ if(WIN32)
         src/platform/pill_renderer.cpp
         src/platform/render_layer.cpp
         src/platform/single_instance.cpp
+        src/platform/app_identity.cpp
         src/platform/spring_motion.cpp
         src/platform/text_input.cpp
         src/platform/save_dialog.cpp
@@ -306,7 +309,7 @@ if(WIN32)
     )
     # The icon isn't an #include, so the build doesn't see it change on its own.
     set_source_files_properties(assets/cup_island.rc PROPERTIES OBJECT_DEPENDS
-        "${CMAKE_SOURCE_DIR}/assets/cup_island.ico;${CMAKE_SOURCE_DIR}/assets/grab.cur;${CMAKE_SOURCE_DIR}/assets/grabbing.cur")
+        "${CMAKE_SOURCE_DIR}/assets/cup_island.ico;${CMAKE_SOURCE_DIR}/assets/productivity.ico;${CMAKE_SOURCE_DIR}/assets/grab.cur;${CMAKE_SOURCE_DIR}/assets/grabbing.cur")
     target_include_directories(CupIsland PRIVATE "${CMAKE_BINARY_DIR}/generated") # cup_version.h, for the code and the .rc
     target_link_libraries(CupIsland PRIVATE cup_providers WindowsApp CoreMessaging User32 Advapi32 Ole32 OleAut32 Dbghelp d3d11 d3dcompiler d2d1 dxguid dwrite dxgi dwmapi shell32 Shcore wevtapi)
     # Release: a GUI app, no console window (quit from the tray icon). Debug keeps

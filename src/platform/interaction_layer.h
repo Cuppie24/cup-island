@@ -38,6 +38,7 @@ struct InteractionCallbacks {
     std::function<void(Vec2 point, float notches)> onWheel; // wheel notches over the pill (fractions from touchpads); positive = down
     std::function<void(TimerId)> onTimer;
     std::function<void()> onShowRequested; // the app was launched again (single_instance.h)
+    std::function<void(int ownApp)> onOwnAppRequested; // ...as an app of its own: its number (decision 198)
     std::function<void()> onDisplaysChanged; // a monitor was plugged, unplugged, resized or rearranged
     std::function<void()> onScreenBack;      // the screen came back on after being off, or the PC woke (decision 187)
     std::function<void()> onAnimationSettingChanged; // Windows' "Animation effects" was turned on or off (decision 080)
