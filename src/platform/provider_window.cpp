@@ -186,8 +186,8 @@ void ProviderWindow::draw(const WindowScene& scene, Ms now)
     bool glide = scene.size.x == scene_.size.x && scene.size.y == scene_.size.y && picked(scene) == picked(scene_) && !scene_.page.empty();
     scene_ = scene;
     background_.Size(toFloat2(scene.size));
-    paneBackground_.Size({ scene.pane.width, scene.size.y - scene.pane.y });
-    paneBackground_.Offset({ scene.pane.x, scene.pane.y, 0 });
+    paneBackground_.Size({ scene.paneFill.width, scene.paneFill.height });
+    paneBackground_.Offset({ scene.paneFill.x, scene.paneFill.y, 0 });
     pane_.Size({ scene.pane.width, scene.pane.height });
     pane_.Offset({ std::round(scene.pane.x), std::round(scene.pane.y), 0 }); // on whole pixels, or every item in it is resampled (blurred)
     scroller_.Offset({ 0, -std::round(scene.scroll), 0 }); // the page moves as a whole: scrolling redraws nothing

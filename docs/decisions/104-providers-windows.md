@@ -40,7 +40,7 @@ back. Windows share the *platform* around the island, not the island.
   reorder, row menus, the dial, tables. One page: no sidebar; several: a
   sidebar. New items are added to `Item` for both, reviewed once (PS §5.3).
 - **How it's asked for** (`WindowSpec`): an id (the provider's own name,
-  one window per id), a size class (`windowSmallSize` … `windowLargeSize`;
+  one window per id), a size class (`windowSmallSize` … `windowExtraLargeSize`, decision 201;
   the host owns sizes, decision 014), `Centre` or `NearIsland`,
   `resizable`, `maximizable`, `keepOnTop` (a timer kept in view), and a
   page to show. Not resizable: one size, no sizing frame, so Windows doesn't

@@ -33,12 +33,13 @@ struct WindowScene {
     std::string title;               // WindowContent::title: the title bar's text for Windows, Alt-Tab
     Rect titleBar;                   // drags the window, but not over its buttons
     std::vector<Placed> chrome;      // minimize, maximize and close at the bar's right; with a rail, the title at its left (window coordinates)
-    std::optional<Rect> sidebar;     // several pages: in islandColor; none: no sidebar
+    std::optional<Rect> sidebar;     // several pages: in islandColor; none: no sidebar, or centred on the pane's colour
     bool rail = false;               // ...the pages' glyphs alone (WindowContent::rail)
     std::vector<Placed> sidebarItems; // the window's title and each page's glyph and name
     std::vector<NavEntry> nav;
     float navRadius = 0;
     Rect pane;                       // where the page shows: clipped to it, scrolled in it (window coordinates)
+    Rect paneFill;                   // in windowPaneColor: under the bar right of a sidebar; centred (WindowContent::centred), all of it
     std::vector<Placed> page;        // the page's items, page coordinates: the pane's top-left unscrolled
     std::vector<Vec2> badges;        // dots on the page's buttons (Button::badge, decision 038), page coordinates: where badgeCentres puts them
     std::optional<Rect> headerRule;  // the line under the page's header (WindowPage::header), page coordinates

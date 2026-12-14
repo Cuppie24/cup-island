@@ -51,7 +51,18 @@ void placementTests()
            "a saved size under its own minimum: that minimum, at its screen's scale");
     expect(placeWindow(spec, { screens[0] }, "A", pill, saved) == near, "its screen gone: placed afresh on the island's");
     Rect huge = placeWindow(spec, screens, "A", pill, SavedPlace{ "B", { 1000, 900, 2000, 2000 } });
-    expect(huge.x == 1920 && huge.y == 0, "too big for its screen: its top-left corner stays on it");
+    expect(huge == Rect{ 1920, 0, 1280, 984 }, "a saved size bigger than its screen: the work area, on it");
+    // Decision 201: Settings' big window on a small or zoomed screen fits its work area.
+    WindowSpec big{ .id = "w", .size = WindowSize::ExtraLarge, .resizable = false };
+    expect(windowSize(WindowSize::ExtraLarge) == t.windowExtraLargeSize, "ExtraLarge is its token");
+    Rect zoomed = placeWindow(big, screens, "A", pill, std::nullopt);
+    expect(zoomed.width == std::min(1920.0f, t.windowExtraLargeSize.x * 1.5f) && zoomed.height == std::min(1040.0f, t.windowExtraLargeSize.y * 1.5f) &&
+               zoomed.x >= 0 && zoomed.y >= 0 && zoomed.x + zoomed.width <= 1920 && zoomed.y + zoomed.height <= 1040,
+           "too big for its screen: no bigger than the work area, all of it on it");
+    std::vector<Screen> tiny{ { "S", { 0, 0, 300, 200 }, 1 } };
+    Rect least = placeWindow(big, tiny, "S", pill, std::nullopt);
+    expect(least.width == t.windowMinSize.x && least.height == t.windowMinSize.y && least.x == 0 && least.y == 0,
+           "a screen under its minimum: the minimum, its top-left corner on it");
 
     float step = t.windowCascade * 1.5f;
     Rect second = placeWindow(spec, screens, "A", pill, std::nullopt, { near });
@@ -261,6 +272,27 @@ void layoutTests()
     single.content.pages.pop_back();
     WindowScene alone = windowLayout(single, size, 0, Ms{ 0 }, measure);
     expect(!alone.sidebar && alone.nav.empty() && alone.pane.x == 0 && alone.pane.width == 900, "window: one page, no sidebar");
+
+    // Centred (decision 201): the sidebar and the page one block in the window's middle, on one surface.
+    {
+        OpenWindow mid = sample();
+        mid.content.centred = true;
+        float bar = t.windowTitleBarHeight, side = t.windowCentredSidebarWidth, pad = t.windowPagePadding.x;
+        WindowScene c = windowLayout(mid, { 1180, 760 }, 0, Ms{ 0 }, measure);
+        float x0 = std::round((1180 - (side + pad + t.windowCentredPageMaxWidth)) / 2);
+        expect(!c.sidebar && c.paneFill == Rect{ 0, 0, 1180, 760 }, "centred: no sidebar column, one surface in the pane's colour");
+        expect(c.nav.size() == 2 && c.nav[0].frame.x == x0 + t.windowSidebarInset && c.pane.x == x0 + side &&
+                   c.pane.width == t.windowCentredPageMaxWidth + 2 * pad,
+               "centred: the sidebar and the page side by side, the block in the middle");
+        float widest = 0;
+        for (const Placed& p : c.page)
+            if (std::holds_alternative<GroupFill>(p.item)) widest = std::max(widest, p.frame.width);
+        expect(widest == t.windowCentredPageMaxWidth, "centred: its rows windowCentredPageMaxWidth wide");
+        WindowScene narrow = windowLayout(mid, { 700, 500 }, 0, Ms{ 0 }, measure);
+        expect(narrow.nav[0].frame.x == t.windowSidebarInset && narrow.pane.x == side && narrow.pane.width == 700 - side,
+               "centred, narrower than its block: from the left, the page gives way");
+        expect(s.paneFill == Rect{ s.pane.x, bar, 900 - s.pane.x, 700 - bar }, "not centred: the pane's colour beside the sidebar");
+    }
 
     // A window's text a step up from the island's (decision 112): no plain Title, Body or Caption in it.
     WindowScene styled = windowLayout(sample(), size, 0, Ms{ 0 }, measure);
