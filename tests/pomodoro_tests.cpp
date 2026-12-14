@@ -249,6 +249,7 @@ void windowTests()
     };
     const std::string writeTask = std::string(task_action::kWriteTask) + "1", taskWritten = std::string(task_action::kTaskWritten) + "1";
     const Placed* addTask = buttonIn(timer, writeTask);
+    float addTaskY = addTask ? addTask->frame.y : -1; // read now: `timer` is reassigned below, which frees what addTask points at
     expect(addTask && textIn(timer, "Add task") && std::get<Button>(addTask->item).glyph == Glyph::Plus && addTask->litByRow && !writingField(timer),
            "Add task: '+ Add task', a button lit by its row, the whole row its click; no field yet");
 
@@ -283,7 +284,6 @@ void windowTests()
     // Tasks (decisions 105, 132, 193): "Add task" turns into a row being written, in its place, with the keys;
     // Enter adds one above it and keeps the row, empty, at the bottom.
     WindowTyping typing;
-    float addTaskY = addTask->frame.y;
     island.inWindow(writeTask);
     WindowScene page = island.windowScene();
     const Placed* row = writingField(page);

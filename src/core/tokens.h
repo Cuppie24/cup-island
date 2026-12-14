@@ -157,7 +157,7 @@ struct Tokens {
     // (Windows 11) takes any value in between; other fonts use the nearest weight they have.
     float titleFontWeight = 700;   // bold: Segoe UI Variable's heaviest
     float bodyFontWeight = 600;    // semibold: text on the island reads heavier than on a page (decision 024)
-    float captionFontWeight = 600;
+    float captionFontWeight = 700; // bold: at ~11 px a semibold stem is split across two grey pixels (decision 195)
     float displayFontWeight = 300; // big and still the lightest, like a clock face
     float cardTitleFontWeight = 800;
     // A page of lyrics (decision 180): its lines, and the one being sung; five lines to the page.
@@ -170,7 +170,7 @@ struct Tokens {
     float pageTitleFontWeight = 800; // heavier: the page's one name (decision 112)
     float windowTitleFontWeight = 700;
     float windowBodyFontWeight = 600;
-    float windowCaptionFontWeight = 600;
+    float windowCaptionFontWeight = 700; // as captionFontWeight (decision 195)
     // Darkens antialiased text strokes (DirectWrite's grayscale enhanced
     // contrast): 0 = none, 1 = Windows' usual, higher = bolder-looking edges.
     float textContrast = 1.5f;
