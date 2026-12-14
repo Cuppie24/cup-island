@@ -24,6 +24,7 @@ struct ProviderWindowCallbacks {
     std::function<void()> onPointerLeft;
     std::function<void(Vec2 point)> onPressDown;
     std::function<void(Vec2 point, bool inside)> onPressRelease; // inside: let go over the window
+    std::function<void(Vec2 point)> onRightClick;                // the right button let go over it (decision 196)
     std::function<void(Vec2 point, float notches)> onWheel;      // positive: away from the user
     std::function<void(WPARAM key)> onKeyDown;
     std::function<void(wchar_t character)> onChar; // typed text (WM_CHAR), for a focused field (decision 105)
