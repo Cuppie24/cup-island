@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -458,6 +459,7 @@ struct Tokens {
     Ms recolorMedium{ 2000 };
     Ms recolorSlow{ 4000 };
     FadeSpeed fadeSpeed = FadeSpeed::Medium; // the user's pick: set by the app from Settings, not by tokens.json
+    std::optional<Ms> recolorFor; // this one recolour over the morph's time, not the fade's (decision 193): set by the app for one commit, not by tokens.json
 
     // Press feedback: squash on mouse-down, spring back with overshoot (y > 1) on release.
     float pressScale = 0.96f;

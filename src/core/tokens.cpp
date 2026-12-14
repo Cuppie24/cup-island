@@ -19,6 +19,7 @@ std::optional<Bezier> recolorCurve(const Tokens& t, Ms duration)
 
 Ms recolorDuration(const Tokens& t)
 {
+    if (t.recolorFor) return *t.recolorFor; // with the morph (decision 193)
     switch (t.fadeSpeed) {
     case FadeSpeed::Fast: return t.recolorFast;
     case FadeSpeed::Slow: return t.recolorSlow;

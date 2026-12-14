@@ -46,7 +46,10 @@ const Tokens* windowTokens();
 
 // The playing cover's colour (decision 051): its palette goes over the
 // theme's, now and after every reload; nullopt = the theme alone. Returns true if tokens changed.
-bool setTint(std::optional<CoverTint> cover);
+// `over`: this recolour over that time, not the picked fade's (decision 193); call
+// settleRecolor() once its visuals have been recoloured, so later fades take theirs again.
+bool setTint(std::optional<CoverTint> cover, std::optional<Ms> over = std::nullopt);
+void settleRecolor();
 
 // How fast colours fade (decision 053): the Settings pick, kept over every
 // reload like the theme. Returns true if tokens changed.
