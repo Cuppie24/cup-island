@@ -75,6 +75,63 @@ void menuTests()
     expect(!placeWindowMenu(changed, laid(changed), *menu, Ms{ 0 }, measure), "its card gone: it closes");
 }
 
+// Decision 196: a right-click on a card's header opens its menu at the pointer, below it or above it.
+void rightClickTests()
+{
+    OpenWindow w = board();
+    WindowScene s = laid(w);
+    const Placed* more = buttonFor(s, std::string(kWindowCardMenu) + "g1");
+    const Placed* fill = nullptr;
+    const Placed* row = nullptr;
+    for (const Placed& p : s.page) {
+        if (p.key == "card.g1/fill") fill = &p;
+        if (auto* t = std::get_if<Text>(&p.item); t && t->value == "Row" && p.key.rfind("card.g1/", 0) == 0) row = &p;
+    }
+    expect(more && fill && row, "a board: card g1's \u2026, background and row");
+    auto window = [&](Vec2 page) { return Vec2{ page.x + s.pane.x, page.y + s.pane.y - s.scroll }; };
+    Vec2 header = window({ fill->frame.x + fill->frame.width / 2, more->frame.y + more->frame.height / 2 });
+    expect(cardHeaderAt(s, header) == std::optional<std::string>("g1"), "the header's middle: that card's");
+    expect(cardHeaderAt(s, window({ more->frame.x + 1, more->frame.y + 1 })) == std::optional<std::string>("g1"), "...its \u2026 too");
+    expect(!cardHeaderAt(s, window({ row->frame.x + 1, row->frame.y + row->frame.height / 2 })), "a row under it: not the header");
+    WindowScene asked = s;
+    asked.dialog = WindowDialogScene{};
+    expect(!cardHeaderAt(asked, header), "under a question: nothing");
+
+    std::optional<Menu> menu = openCardMenu(w, s, "g1", header);
+    expect(menu && menu->at && menu->items.size() == 2, "opened at the pointer");
+    auto placed = placeWindowMenu(w, s, *menu, Ms{ 0 }, measure);
+    expect(placed && std::abs(placed->frame.x - header.x) < 0.5f && std::abs(placed->frame.y - header.y) < 0.5f &&
+               placed->from == header,
+           "its top-left at the pointer, growing from it");
+
+    // Near the pane's bottom: above the pointer, its bottom-left there.
+    Menu lower = *menu;
+    lower.at->y += 300;
+    Vec2 point{ header.x, header.y + 300 };
+    WindowScene low = s;
+    low.pane.height = point.y - low.pane.y + placed->frame.height / 2;
+    auto above = placeWindowMenu(w, low, lower, Ms{ 0 }, measure);
+    expect(above && std::abs(above->frame.y + above->frame.height - point.y) < 0.5f && std::abs(above->frame.x - point.x) < 0.5f &&
+               above->from == point,
+           "no room below: above the pointer");
+    // No room either way: the side with more, kept in the pane.
+    WindowScene tight = s;
+    tight.pane.height = header.y - tight.pane.y + placed->frame.height / 2;
+    auto kept = placeWindowMenu(w, tight, *menu, Ms{ 0 }, measure);
+    expect(kept && kept->frame.y >= tight.pane.y - 0.5f && kept->frame.y + kept->frame.height <= tight.pane.y + tight.pane.height + 0.5f,
+           "no room either way: kept in the pane");
+    // Near the pane's right: to the pointer's left.
+    WindowScene narrow = s;
+    narrow.pane.width = header.x - narrow.pane.x + placed->frame.width / 2;
+    auto left = placeWindowMenu(w, narrow, *menu, Ms{ 0 }, measure);
+    expect(left && std::abs(left->frame.x + left->frame.width - header.x) < 0.5f, "no room to the right: to its left");
+    // Scrolled: it stays at its spot on the card.
+    WindowScene scrolled = s;
+    scrolled.scroll += 10;
+    auto moved = placeWindowMenu(w, scrolled, *menu, Ms{ 0 }, measure);
+    expect(moved && std::abs(moved->frame.y - (header.y - 10)) < 0.5f, "the page scrolled: it moves with it");
+}
+
 void fieldTests()
 {
     OpenWindow w = board();
@@ -113,6 +170,7 @@ void fieldTests()
 void runWindowMenuTests()
 {
     menuTests();
+    rightClickTests();
     fieldTests();
 }
 

@@ -134,6 +134,9 @@ LRESULT ProviderWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
             call(callbacks_.onPressRelease, Vec2{ -1, -1 }, false);
         }
         return 0;
+    case WM_RBUTTONUP: // a card's menu at the pointer (decision 196); on the way up, as Windows' own menus
+        if (!pressed_) call(callbacks_.onRightClick, pointOf(lParam));
+        return 0;
     case WM_MOUSEWHEEL: {
         POINT p{ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
         ScreenToClient(hwnd_, &p);

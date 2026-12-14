@@ -44,6 +44,12 @@ struct PlacedPage {
 PlacedPage placePage(const WindowPage& page, float paneWidth, const Source& fields, Ms now, const MeasureText& measure, std::vector<Placed>& out,
                      std::optional<Color> accent = std::nullopt);
 
+// A card's header: from its top to its title row's bottom, its whole width
+// (page coordinates). It picks the card up (decision 143) and a right-click
+// there opens its menu (decision 196). `name`: its items' key prefix,
+// "card.<id>"; `card`: its frame. Empty: it has no title row.
+Rect cardHeader(const std::vector<Placed>& page, const std::string& name, Rect card);
+
 // The key of a card's drag handle (WindowSection::moveAction): "<slot>/handle".
 inline constexpr const char* kWindowCardMenu = "window.menu."; // + a card's id: its "…" (WindowSection::menu, decision 142), opened by the host
 inline constexpr const char* kWindowDragHandle = "window.drag"; // its action: never sent, a press on it starts a drag

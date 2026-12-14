@@ -287,13 +287,7 @@ PlacedPage placePage(const WindowPage& page, float paneWidth, const Source& fiel
         recordMovables(section, name, f, cards[i], out, first, placed);
         if (!section.moveAction.empty()) {
             // Its header picks it up too (decision 143): from its top to its title row's bottom, its whole width.
-            Rect grip;
-            std::string title = name + "/title/";
-            for (std::size_t k = first; k < out.size(); ++k)
-                if (out[k].key.rfind(title, 0) == 0) {
-                    Rect r = out[k].listRow.value_or(out[k].hitFrame);
-                    grip = { f.x, f.y, f.width, std::max(grip.height, r.y + r.height - f.y) };
-                }
+            Rect grip = cardHeader(out, name, f);
             placed.movables.push_back({ .card = true, .key = name, .section = section.id, .index = movableCards++, .frame = f, .action = section.moveAction,
                                         .grip = grip });
             out.push_back(dragHandle(name, f, fields));
@@ -301,6 +295,18 @@ PlacedPage placePage(const WindowPage& page, float paneWidth, const Source& fiel
     }
     placed.height = bottom + pad.y;
     return placed;
+}
+
+Rect cardHeader(const std::vector<Placed>& page, const std::string& name, Rect card)
+{
+    Rect header;
+    std::string title = name + "/title/";
+    for (const Placed& p : page)
+        if (p.key.rfind(title, 0) == 0) {
+            Rect r = p.listRow.value_or(p.hitFrame);
+            header = { card.x, card.y, card.width, std::max(header.height, r.y + r.height - card.y) };
+        }
+    return header;
 }
 
 } // namespace cup

@@ -279,6 +279,19 @@ bool openMenu(Shown& s, const std::string& actionId)
     return true;
 }
 
+// A right-click (decision 196): on a card's header, its menu at the pointer;
+// anywhere else, an open menu closes.
+void rightClick(Shown& s, Vec2 p)
+{
+    const OpenWindow* w = findWindow(g_hooks.registry->windows(), s.key);
+    auto card = cardHeaderAt(s.scene, p);
+    std::optional<Menu> menu = card && w ? openCardMenu(*w, s.scene, *card, p) : std::nullopt;
+    if (!menu && !s.menu) return;
+    s.menu = menu;
+    relayout(s);
+    showHover(s);
+}
+
 void act(Shown& s, const WindowHit& hit)
 {
     ProviderRegistry& registry = *g_hooks.registry;
@@ -554,6 +567,9 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
             pressAt(*s, pick->down);
         }
         releaseAt(*s, p, inside);
+    };
+    c.onRightClick = [id](Vec2 p) {
+        if (Shown* s = find(id); s && !s->drag && !s->pick) rightClick(*s, p);
     };
     c.onWheel = [id](Vec2, float notches) {
         Shown* s = find(id);
