@@ -60,6 +60,9 @@ styles; the window's layout swaps in its own step, so nothing to remember.
 | A group's label (`Heading`) | | 15 at 600 |
 | A page's name (`PageTitle`) | | 26 at 800 |
 
+A window question's answers as pills (decision 199): `Button::pill`, 36 high,
+a 16 px glyph 8 from its label, sharing an even row; the one to press `filled`.
+
 Room (window-only tokens): a grouped row 11 above and below its content
 (`groupItemPadding`), groups 16 apart (`sectionGap`), their corners 14; the
 sidebar 200 wide, entries 40 high; a switch 40 × 22, segments 32, key caps 26.

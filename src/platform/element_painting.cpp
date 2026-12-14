@@ -453,6 +453,29 @@ void paintPrimaryButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button
     paintGlyph(dc, dw, button.glyph, primaryGlyphOf(button), size, ink.value_or(tokens().islandColor), /* precise */ true); // centred on its circle
 }
 
+void paintPillButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button& button, Vec2 size, const Color& color)
+{
+    const Tokens& t = tokens();
+    // Its glyph and label as one line, centred together on the pill (decision 199): measured, then placed.
+    Text text{ .value = button.label, .style = TextStyle::Body };
+    auto f = formatOf(dw, text);
+    std::wstring label = widen(button.label);
+    float labelWidth = 0;
+    winrt::com_ptr<IDWriteTextLayout> layout;
+    if (!label.empty() && SUCCEEDED(dw->CreateTextLayout(label.c_str(), static_cast<UINT32>(label.size()), f.get(), 100000.0f, size.y, layout.put()))) {
+        DWRITE_TEXT_METRICS metrics{};
+        if (SUCCEEDED(layout->GetMetrics(&metrics))) labelWidth = std::ceil(metrics.widthIncludingTrailingWhitespace);
+    }
+    float glyph = t.pillGlyphSize, gap = label.empty() ? 0.0f : t.pillGlyphGap;
+    float x = std::max(0.0f, std::round((size.x - (glyph + gap + labelWidth)) / 2));
+    D2D1_MATRIX_3X2_F was{};
+    dc->GetTransform(&was);
+    dc->SetTransform(D2D1::Matrix3x2F::Translation(x, 0) * was);
+    paintGlyph(dc, dw, button.glyph, t.pillGlyphSize, Vec2{ glyph, size.y }, color);
+    dc->SetTransform(was);
+    if (!label.empty()) drawString(dc, dw, f.get(), label, D2D1::RectF(x + glyph + gap, 0, std::min(size.x, x + glyph + gap + labelWidth + 1), size.y), color);
+}
+
 void paintRoundButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button& button, Vec2 size)
 {
     const Tokens& t = tokens();
