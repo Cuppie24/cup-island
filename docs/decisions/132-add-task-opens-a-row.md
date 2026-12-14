@@ -1,6 +1,6 @@
 # 132: "Add task" opens a row under it
 
-Status: Accepted (amends 125 and 127: the field no longer turns into the row). Core tested; the glide is verified only on Windows.
+Status: Accepted (amends 125 and 127: the field no longer turns into the row). Amended by 193: the button is at the bottom, and turns into the row again. Core tested; the glide is verified only on Windows.
 
 **Context.** Clicked, "+ Add task" turned into the task row being written
 (decision 125): the button was gone while writing, and a second task meant

@@ -81,9 +81,9 @@ std::vector<Row> timerHeader(const PomodoroWindowView& v)
 }
 
 // A group's card (decisions 117, 121): its name, edited in place, its delete
-// at the end on hover; "Add task", the row being written under it if it's
-// open (decision 132), then its tasks: open ones first, then solved ones,
-// struck (decision 071). A task's box ticks it, a click on its text edits it,
+// at the end on hover; its tasks: open ones first, then solved ones, struck
+// (decision 071); then "Add task", or the row being written in its place
+// (decisions 132, 193). A task's box ticks it, a click on its text edits it,
 // its delete shows on hover.
 WindowSection groupCard(const TaskGroup& g, bool writing)
 {
@@ -101,19 +101,6 @@ WindowSection groupCard(const TaskGroup& g, bool writing)
                   MenuItem{ .label = "Delete", .actionId = task::kDeleteGroup + gid, .destructive = true, .group = 2 } };
     card.moveAction = task::kMoveGroup + gid; // dragged by its handle among the groups (decision 129)
     card.takesRows = true;                    // ...and a task from another group dropped in it
-    // "+ Add task" is a button, the whole row its click, its + where a task's box is (decision 132);
-    // it stays. Clicked, a task row being written opens under it with the keys: an unticked box,
-    // its text where a task's is (decision 125). Enter adds one and keeps it for the next; left,
-    // what's in it is added and the row goes; left blank or Esc'd, it just goes.
-    // Lower than a task's row (decision 141): it's there on every group, so it takes less room.
-    card.rows.push_back(Row{ .items = { Button{ .glyph = Glyph::Plus, .actionId = task::kWriteTask + gid, .compact = true, .low = true, .secondary = true },
-                                        Text{ "Add task", TextStyle::Caption } },
-                             .clickAnywhere = true,
-                             .id = "add" });
-    if (writing)
-        card.rows.push_back(Row{ .items = { TextInput{ .actionId = inGroup(g.id, todo::kAdd), .placeholder = "New task", .focusedIcon = Glyph::Unchecked,
-                                                       .maxLength = tokens().todoMaxLength, .leaveAction = task::kTaskWritten + gid, .autoFocus = true } },
-                                 .id = "writing" });
     for (const Todo& t : items) {
         std::string id = std::to_string(t.id);
         Button box{ .glyph = t.done ? Glyph::Checked : Glyph::Unchecked, .actionId = inGroup(g.id, todo::kToggle + id), .compact = true };
@@ -123,6 +110,20 @@ WindowSection groupCard(const TaskGroup& g, bool writing)
         // Dragged to another place in its group, or into another (decision 129).
         card.rows.push_back(Row{ .items = { box, text }, .trailing = { remove }, .moveAction = task::kMoveTask + gid + "." + id, .id = "task-" + id });
     }
+    // Under its tasks, "+ Add task" (decision 193): a button, the whole row its click, its + where a
+    // task's box is (decision 132). Clicked, it turns into a task row being written, in its place, with
+    // the keys: an unticked box, its text where a task's is (decision 125). Enter adds one above it and
+    // keeps it, empty, for the next; left, what's in it is added and the button is back; left blank or
+    // Esc'd, it's just the button again. Lower than a task's row (decision 141): it's on every group.
+    if (writing)
+        card.rows.push_back(Row{ .items = { TextInput{ .actionId = inGroup(g.id, todo::kAdd), .placeholder = "New task", .focusedIcon = Glyph::Unchecked,
+                                                       .maxLength = tokens().todoMaxLength, .leaveAction = task::kTaskWritten + gid, .autoFocus = true } },
+                                 .id = "writing" });
+    else
+        card.rows.push_back(Row{ .items = { Button{ .glyph = Glyph::Plus, .actionId = task::kWriteTask + gid, .compact = true, .low = true, .secondary = true },
+                                            Text{ "Add task", TextStyle::Caption } },
+                                 .clickAnywhere = true,
+                                 .id = "add" });
     return card;
 }
 

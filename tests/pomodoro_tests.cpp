@@ -280,14 +280,16 @@ void windowTests()
     island.registry.route({ "pomodoro", PomodoroProvider::kPanelId, pomodoro_action::kStopConfirmed, 0 });
     island.send(DialogClosed{});
 
-    // Tasks (decisions 105, 132): "Add task" opens a row under it, with the keys; Enter adds one and keeps them.
+    // Tasks (decisions 105, 132, 193): "Add task" turns into a row being written, in its place, with the keys;
+    // Enter adds one above it and keeps the row, empty, at the bottom.
     WindowTyping typing;
+    float addTaskY = addTask->frame.y;
     island.inWindow(writeTask);
     WindowScene page = island.windowScene();
     const Placed* row = writingField(page);
-    addTask = buttonIn(page, writeTask);
-    expect(row && addTask && row->frame.y > addTask->frame.y && std::get<TextInput>(row->item).actionId == inGroup(1, todo_action::kAdd),
-           "clicked, Add task stays, a row being written under it");
+    expect(row && !buttonIn(page, writeTask) && !textIn(page, "Add task") && std::abs(row->frame.y - addTaskY) < 0.5f &&
+               std::get<TextInput>(row->item).actionId == inGroup(1, todo_action::kAdd),
+           "clicked, Add task turns into a row being written, in its place");
     expect(focusArrived(typing, page) && typing.draft && typing.draft->actionId == inGroup(1, todo_action::kAdd), "...with the keys at once");
     typeText(typing, page, "Write the report");
     FieldOutcome enter = cup::fieldKey(typing, page, FieldKey::Enter, false, false);
@@ -296,16 +298,18 @@ void windowTests()
     page = island.windowScene();
     const Placed* task = textIn(page, "Write the report");
     expect(task && std::get<Text>(task->item).editAction == inGroup(1, std::string(todo_action::kEdit) + "1"), "added: in its group, edited in place");
-    expect(writingField(page) && !focusArrived(typing, page) && typing.draft, "...and the row stays, for the next one");
-    {
-        // "+ Add task" is lower than a task's row, its + right over the tasks' boxes (decision 141).
-        const Placed* plus = buttonIn(page, writeTask);
-        const Placed* tick = buttonIn(page, inGroup(1, std::string(todo_action::kToggle) + "1"));
-        const Tokens& tk = tokens();
-        expect(plus && tick && plus->frame.height == tk.lowButtonHeight && tick->frame.height == tk.smallButtonSize &&
-                   plus->frame.height < tick->frame.height && plus->frame.x == tick->frame.x && plus->frame.width == tick->frame.width,
-               "Add task: a lower row than a task's, its + where their boxes are");
-    }
+    expect(writingField(page) && !focusArrived(typing, page) && typing.draft && typing.draft->text.empty() && !buttonIn(page, writeTask),
+           "...and the row stays, emptied, for the next one");
+    expect(writingField(page)->frame.y > task->frame.y, "...under the task it added: the last row");
+    typeText(typing, page, "Second one");
+    enter = cup::fieldKey(typing, page, FieldKey::Enter, false, false);
+    if (enter.send) island.registry.route(*enter.send);
+    page = island.windowScene();
+    const Placed* second = textIn(page, "Second one");
+    expect(second && second->frame.y > textIn(page, "Write the report")->frame.y && writingField(page)->frame.y > second->frame.y,
+           "a second Enter: added under the first, the row still last");
+    island.inWindow(inGroup(1, std::string(todo_action::kDelete) + "2")); // back to the one task the rest of the test expects
+    page = island.windowScene();
     // Written, it's drawn as the task it adds (decision 125): a task row's height, a box, no field box.
     WindowScene written = windowLayout(*island.window(), { 1000, 2000 }, 0, island.now, {}, &typing);
     const Placed *addField = writingField(written), *box = buttonIn(written, inGroup(1, std::string(todo_action::kToggle) + "1"));
@@ -320,7 +324,16 @@ void windowTests()
     expect(left && left->actionId == taskWritten && left->text == "Left without Enter" && !typing.draft, "leaving the row sends what's in it");
     if (left) island.registry.route(*left);
     page = island.windowScene();
-    expect(textIn(page, "Left without Enter") && !writingField(page), "...added, and the row gone");
+    expect(textIn(page, "Left without Enter") && !writingField(page), "...added, and the button back in its place");
+    {
+        // "+ Add task" is lower than a task's row, its + right over the tasks' boxes (decision 141).
+        const Placed* plus = buttonIn(page, writeTask);
+        const Placed* tick = buttonIn(page, inGroup(1, std::string(todo_action::kToggle) + "1"));
+        const Tokens& tk = tokens();
+        expect(plus && tick && plus->frame.height == tk.lowButtonHeight && tick->frame.height == tk.smallButtonSize &&
+                   plus->frame.height < tick->frame.height && plus->frame.x == tick->frame.x && plus->frame.width == tick->frame.width,
+               "Add task: a lower row than a task's, its + where their boxes are");
+    }
     // Left blank, nothing is added and the row goes; Esc drops what's in it.
     island.inWindow(writeTask);
     page = island.windowScene();
@@ -339,7 +352,7 @@ void windowTests()
     if (esc.send) island.registry.route(*esc.send);
     page = island.windowScene();
     expect(esc.letGo && esc.send && esc.send->text.empty() && !writingField(page) && !textIn(page, "Dropped"), "Esc: dropped, the row gone");
-    island.inWindow(inGroup(1, std::string(todo_action::kDelete) + "2")); // back to the one task the rest of the test expects
+    island.inWindow(inGroup(1, std::string(todo_action::kDelete) + "3")); // back to the one task the rest of the test expects
     expect(textIn(page, "1") == nullptr, "no count beside the group's name (decision 121)");
     const Placed* remove = buttonIn(page, inGroup(1, std::string(todo_action::kDelete) + "1"));
     expect(remove && std::get<Button>(remove->item).revealOnHover, "its delete shows on hover");
