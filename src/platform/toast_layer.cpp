@@ -37,15 +37,17 @@ void ToastLayer::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Co
     background_.BorderMode(wuc::CompositionBorderMode::Soft);
     background_.Shapes().Append(pill);
     layer_.Children().InsertAtBottom(background_);
-    // Its countdown bar (decision 199), over the pill and under its text and button.
-    barClip_ = c.CreateRoundedRectangleGeometry();
-    barFrame_ = c.CreateContainerVisual();
-    barFrame_.Clip(c.CreateGeometricClip(barClip_)); // the pill's round ends cut it, as they cut its edge
+    // Its countdown bar (decisions 199, 204), over the pill and under its text and button: a shape with
+    // round ends of its own, inside the pill's, drawn smooth. (Cut by a geometric clip, its ends came
+    // out stepped: a clip isn't antialiased.) Soft, as the pill (decision 161).
+    barShape_ = c.CreateRoundedRectangleGeometry();
     barFill_ = c.CreateColorBrush(toUiColor(t.captionTextColor));
-    bar_ = c.CreateSpriteVisual();
-    bar_.Brush(barFill_);
-    barFrame_.Children().InsertAtTop(bar_);
-    layer_.Children().InsertAbove(barFrame_, background_);
+    auto bar = c.CreateSpriteShape(barShape_);
+    bar.FillBrush(barFill_);
+    barVisual_ = c.CreateShapeVisual();
+    barVisual_.BorderMode(wuc::CompositionBorderMode::Soft);
+    barVisual_.Shapes().Append(bar);
+    layer_.Children().InsertAbove(barVisual_, background_);
     // Its shadow, under it. DropShadow.Mask is Windows 10 1607 (decision 015).
     device_ = &device;
     shadow_ = c.CreateDropShadow();
@@ -82,7 +84,7 @@ void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
         caster_.Offset({ f.x, f.y, 0 });
         caster_.Size({ f.width, f.height });
         paintShadowMask({ f.width, f.height }, toast->radius);
-        placeBar(f, toast->radius);
+        placeBar(f, toast->bar);
         runBar(*toast, now);
     }
     if (!toast) barUntil_ = Ms{ -1 }, barHeld_.reset(); // the next one's bar starts afresh
@@ -99,15 +101,17 @@ void ToastLayer::press(bool down)
     else playScale(compositor_, layer_, 1.0f, t.pressReleaseDuration, t.pressReleaseEase);
 }
 
-void ToastLayer::placeBar(Rect f, float radius)
+// Where core put it (ToastScene::bar, the toast's coordinates); none: a note's, hidden (decision 204).
+void ToastLayer::placeBar(Rect f, Rect bar)
 {
-    float height = std::clamp(tokens().toastBarHeight, 0.0f, f.height);
-    barFrame_.Offset({ f.x, f.y, 0 });
-    barFrame_.Size({ f.width, f.height });
-    barClip_.Size({ f.width, f.height });
-    barClip_.CornerRadius({ radius, radius });
-    bar_.Offset({ 0, f.height - height, 0 });
-    bar_.Size({ f.width, height }); // scaled from its left end (CenterPoint 0): what's left of it
+    barVisual_.IsVisible(bar.width > 0);
+    barVisual_.Offset({ f.x, f.y, 0 });
+    barVisual_.Size({ f.width, f.height });
+    barShape_.Offset({ bar.x, bar.y });
+    barShape_.CornerRadius({ bar.height / 2, bar.height / 2 }); // round ends, kept round as it shortens
+    if (bar.width != barLength_ || bar.height != barHeight_) barUntil_ = Ms{ -1 }; // a new length: run again from here
+    barLength_ = bar.width;
+    barHeight_ = bar.height;
 }
 
 // Full when it came, empty when it goes: linear, as time is. Held (the pointer on
@@ -123,14 +127,15 @@ void ToastLayer::runBar(const ToastScene& toast, Ms now)
     float whole = static_cast<float>(std::max(toast.duration, Ms{ 1 }).count());
     float from = toast.duration > Ms{ 0 } ? std::clamp(static_cast<float>(left.count()) / whole, 0.0f, 1.0f) : 0.0f;
     fadeColor(barFill_, held ? t.buttonColor : t.captionTextColor, t.toastSlideDuration);
-    bar_.StopAnimation(L"Scale");
-    bar_.Scale({ from, 1, 1 });
-    if (held || left <= Ms{ 0 }) return;
-    auto drain = compositor_.CreateVector3KeyFrameAnimation(); // both ends given (decision 008)
-    drain.InsertKeyFrame(0.0f, { from, 1, 1 });
-    drain.InsertKeyFrame(1.0f, { 0, 1, 1 }, compositor_.CreateLinearEasingFunction());
+    // Its length shrinks from the right, not a scale: a scale would squash its round ends (decision 204).
+    barShape_.StopAnimation(L"Size");
+    barShape_.Size({ from * barLength_, barHeight_ });
+    if (held || left <= Ms{ 0 } || barLength_ <= 0) return;
+    auto drain = compositor_.CreateVector2KeyFrameAnimation(); // both ends given (decision 008)
+    drain.InsertKeyFrame(0.0f, { from * barLength_, barHeight_ });
+    drain.InsertKeyFrame(1.0f, { 0, barHeight_ }, compositor_.CreateLinearEasingFunction());
     drain.Duration(left);
-    bar_.StartAnimation(L"Scale", drain);
+    barShape_.StartAnimation(L"Size", drain);
 }
 
 // In: up from below the card's bottom edge into place, fading in, settling

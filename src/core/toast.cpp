@@ -18,7 +18,8 @@ const Toast* toastOn(const IslandState& s, const std::string& activityId)
 
 void startToast(Toast& toast, Ms now)
 {
-    toast.duration = tokens().toastDuration;
+    // A note only says something: read, it may go. One with an action (Undo) waits for it (decision 204).
+    toast.duration = toast.actionLabel.empty() ? tokens().toastNoteDuration : tokens().toastDuration;
     toast.until = now + toast.duration;
     toast.heldLeft.reset();
 }
@@ -48,6 +49,22 @@ std::optional<Hit> toastHit(const ToastScene& toast, Vec2 point)
     return Hit{ { .actionId = kToastDismiss }, kToastKey };
 }
 
+Rect toastBarFrame(Vec2 size, float radius)
+{
+    const Tokens& t = tokens();
+    float height = std::min(t.toastBarHeight, size.y);
+    if (height <= 0 || size.x <= 0) return {};
+    // The edge's inside: a curve of radius r about (edge + r, bottom - edge - r). The bar's round end
+    // reaches out at its middle, height / 2 above the edge; how far in the curve is there is its inset.
+    float edge = t.dividerThickness;
+    float r = std::max(0.0f, radius - edge);
+    float up = r - height / 2; // the end's middle, above the curve's centre
+    float inset = edge + (up > 0 ? r - std::sqrt(r * r - up * up) : r);
+    float length = size.x - 2 * inset;
+    if (length <= height) return {}; // too small a pill for one
+    return { inset, size.y - edge - height, length, height };
+}
+
 ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, float bottom, Ms now, const MeasureText& measure)
 {
     const Tokens& t = tokens();
@@ -69,7 +86,8 @@ ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, f
     // Like a toast from a toaster: it comes up from below the card's bottom edge, hidden behind it at first.
     float top = std::round(bottom - h);
     ToastScene scene{ .frame = { std::round((cardSize.x - w) / 2), top, w, h }, .radius = h / 2, .slide = cardSize.y - top,
-                      .until = toast.until, .duration = toast.duration, .heldLeft = toast.heldLeft };
+                      .until = toast.until, .duration = toast.duration, .heldLeft = toast.heldLeft,
+                      .bar = toast.actionLabel.empty() ? Rect{} : toastBarFrame({ w, h }, h / 2) }; // a note has no bar (decision 204)
     Slot slot{ note };
     Rect inner{ scene.frame.x + pad.x, scene.frame.y + pad.y, std::max(0.0f, w - 2 * pad.x), height };
     placeSlot({ "toast", &slot, inner }, source, std::max(0.0f, scene.radius - pad.y), now, scene.elements, measure);

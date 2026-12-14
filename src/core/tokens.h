@@ -508,6 +508,7 @@ struct Tokens {
     Ms collapseGlowDuration{ 280 };
     float collapseGlowOpacity = 0.12f; // the theme's text colour, this strong at the edge: a light glow on a dark island, a shade on a light one
     Ms toastDuration{ 5000 }; // a toast at a card's bottom goes after this (decision 071)
+    Ms toastNoteDuration{ 2500 }; // ...one with no button, only a note ("Copied as Markdown"), sooner, with no bar (decision 204)
     Ms toastSlideDuration{ 260 }; // ...and slides up from below the card's edge, fading in, and back down, over this
     Ms menuOpenDuration{ 140 };   // a row's menu grows and fades in from where it opens, over this (decision 086); it goes at once
     // A provider may open a window, or bring one to the front, only this

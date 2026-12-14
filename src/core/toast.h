@@ -22,7 +22,8 @@ const Toast* toastOn(const IslandState& state, const std::string& activityId);
 
 // The pointer on it holds it (decision 199): its clock stops with the time it
 // has left and runs on from there once the pointer leaves. Started: its
-// duration from now.
+// duration from now: toastDuration with a button, toastNoteDuration for a
+// note alone (decision 204).
 void startToast(Toast& toast, Ms now);
 void holdToast(Toast& toast, bool held, Ms now);
 // When it goes by itself; none while it's held.
@@ -32,6 +33,12 @@ bool toastDone(const Toast& toast, Ms now);
 // What a click at `point` (the toast's coordinates) on it is: its button's,
 // else the pill's own (kToastDismiss, key kToastKey). None off it.
 std::optional<Hit> toastHit(const ToastScene& toast, Vec2 point);
+
+// Its countdown bar's frame, full (decision 204), in a pill `size` with corners
+// `radius`: on the inside of its edge (dividerThickness) along its bottom, and
+// no longer than reaches the curve of its ends, so its own round ends sit in
+// them, drawn smooth, never cut by them.
+Rect toastBarFrame(Vec2 size, float radius);
 
 // Where it floats: a pill as wide as its text and button (at most the card's
 // width less its padding), centred, its bottom `bottom` (the content's

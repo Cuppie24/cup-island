@@ -146,11 +146,27 @@ void toastTests()
     expect(closeWindowToast(plain, { "p", "w" }) && !plain.open[0].toast && !closeWindowToast(plain, { "p", "w" }), "toast: clicked away, gone");
     expect(!answerWindowToast(windows, { "p", "w" }, "other") && answerWindowToast(windows, { "p", "w" }, "undo") && !windows.open[0].toast,
            "toast: answered, gone");
-    showWindowToast(windows, { "p", "w" }, { .text = "again" }, Ms{ 0 });
+    showWindowToast(windows, { "p", "w" }, { .text = "again", .actionLabel = "Undo", .actionId = "undo" }, Ms{ 0 });
     expect(!expireWindowToasts(windows, t.toastDuration - Ms{ 1 }) && expireWindowToasts(windows, t.toastDuration) && !windows.open[0].toast,
            "toast: gone when its time is up");
+    // A note alone (decision 204): sooner, and no countdown bar; one with a button has one, its round ends inside the pill's.
+    showWindowToast(windows, { "p", "w" }, { .text = "Copied" }, Ms{ 0 });
+    WindowScene note = windowLayout(windows.open[0], { 900, 600 }, 0, Ms{ 0 }, measure);
+    expect(windows.open[0].toast->duration == t.toastNoteDuration && t.toastNoteDuration < t.toastDuration && note.toast && note.toast->bar.width == 0,
+           "toast: a note alone goes after toastNoteDuration, with no bar");
+    expect(!expireWindowToasts(windows, t.toastNoteDuration - Ms{ 1 }) && expireWindowToasts(windows, t.toastNoteDuration), "toast: a note goes sooner");
+    {
+        const Rect& bar = s.toast->bar;
+        Vec2 size{ s.toast->frame.width, s.toast->frame.height };
+        float r = s.toast->radius - t.dividerThickness, cy = t.dividerThickness + r; // the left end's curve, inside the edge
+        float endX = bar.x, endY = bar.y + bar.height / 2;
+        float inside = std::hypot(endX - (t.dividerThickness + r), endY - (size.y - cy));
+        expect(bar.width > 0 && bar.height == t.toastBarHeight && std::abs(bar.y + bar.height - (size.y - t.dividerThickness)) < 0.01f &&
+                   std::abs(bar.x + bar.width / 2 - size.x / 2) < 0.01f && inside <= r + 0.01f && inside >= r - 0.5f,
+               "toast: its bar rests on the edge along the bottom, its round ends on the curve of the pill's (decision 204)");
+    }
     // The pointer on it holds it (decision 199): no end while held; off it, the time it had left from then.
-    showWindowToast(windows, { "p", "w" }, { .text = "held" }, Ms{ 0 });
+    showWindowToast(windows, { "p", "w" }, { .text = "held", .actionLabel = "Undo", .actionId = "undo" }, Ms{ 0 });
     expect(windows.open[0].toast->duration == t.toastDuration, "toast: its whole time, for its countdown bar");
     expect(holdWindowToast(windows, { "p", "w" }, true, Ms{ 1000 }) && !holdWindowToast(windows, { "p", "w" }, true, Ms{ 1500 }) &&
                windows.open[0].toast->heldLeft == t.toastDuration - Ms{ 1000 } && !nextWindowToastEnd(windows),
