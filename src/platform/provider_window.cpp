@@ -3,6 +3,7 @@
 #include "core/toast.h"
 #include "core/tokens.h"
 #include "core/window_float.h"
+#include "platform/element_parts.h"
 #include "platform/log.h"
 #include "platform/render_layer.h"
 
@@ -147,6 +148,7 @@ bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& composito
     root_.Children().InsertAtTop(background_);
     paneBackground_ = colourRect(compositor_, {}, tokens().windowPaneColor);
     root_.Children().InsertAtTop(paneBackground_);
+    pick_.build(compositor_, root_, paneBackground_);
     sidebarDecor_ = layer(compositor_, root_);
     sidebarLayer_ = layer(compositor_, root_);
     pane_ = layer(compositor_, root_);
@@ -160,6 +162,7 @@ bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& composito
     footerLayer_ = layer(compositor_, root_);
     toast_.build(compositor_, device, root_, footerLayer_); // over the page and footer, under the title bar's buttons
     floating_.build(compositor_, device, root_, footerLayer_); // ...and the floating timer under the toast (decision 199)
+    floating_.setFloating(); // the board's edge and shadow (decision 206)
     dialogDecor_ = layer(compositor_, root_); // a question over all of that (decision 122), still under the title bar's buttons
     dialogLayer_ = layer(compositor_, root_);
     dialog_.init(compositor_, device, dialogLayer_);
@@ -186,19 +189,37 @@ void ProviderWindow::draw(const WindowScene& scene, Ms now)
         return it == s.nav.end() ? std::string{} : it->page;
     };
     bool glide = scene.size.x == scene_.size.x && scene.size.y == scene_.size.y && picked(scene) == picked(scene_) && !scene_.page.empty();
+    // The sidebar collapsing or opening (decision 206): its items glide and fade, the pane and
+    // what's on it slide and stretch with it, all on one curve over windowSidebarDuration.
+    bool toggled = scene.rail != scene_.rail;
+    Ms slide = glide && toggled ? tokens().windowSidebarDuration : Ms{ 0 };
+    auto onPixels = [](Rect r) { return Rect{ std::round(r.x), std::round(r.y), r.width, r.height }; }; // or every item in it is resampled (blurred)
+    Rect wasFill = scene_.paneFill, wasPane = onPixels(scene_.pane);
     scene_ = scene;
     background_.Size(toFloat2(scene.size));
-    paneBackground_.Size({ scene.paneFill.width, scene.paneFill.height });
-    paneBackground_.Offset({ scene.paneFill.x, scene.paneFill.y, 0 });
-    pane_.Size({ scene.pane.width, scene.pane.height });
-    pane_.Offset({ std::round(scene.pane.x), std::round(scene.pane.y), 0 }); // on whole pixels, or every item in it is resampled (blurred)
+    // Set only when changed: a re-set would stop a slide in flight (decision 008).
+    if (slide > Ms{ 0 }) {
+        slideFrame(compositor_, paneBackground_, wasFill, scene.paneFill, slide);
+        slideFrame(compositor_, pane_, wasPane, onPixels(scene.pane), slide);
+    } else {
+        if (scene.paneFill != wasFill) {
+            paneBackground_.Size({ scene.paneFill.width, scene.paneFill.height });
+            paneBackground_.Offset({ scene.paneFill.x, scene.paneFill.y, 0 });
+        }
+        if (onPixels(scene.pane) != wasPane) {
+            pane_.Size({ scene.pane.width, scene.pane.height });
+            pane_.Offset({ std::round(scene.pane.x), std::round(scene.pane.y), 0 });
+        }
+    }
     scroller_.Offset({ 0, -std::round(scene.scroll), 0 }); // the page moves as a whole: scrolling redraws nothing
     Rect rule = scene.headerRule.value_or(Rect{});
     headerRule_.Size({ rule.width, rule.height }); // a resize stretches it: nothing to repaint
     headerRule_.Offset({ std::round(rule.x), std::round(rule.y), 0 });
-    drawDecor();
-    sidebar_.apply(scene.sidebarItems, now);
-    page_.apply(scene.page, now, Ms{ 0 }, glide);
+    drawDecor(slide);
+    sidebar_.apply(scene.sidebarItems, now, Ms{ 0 }, slide > Ms{ 0 }, slide);
+    // Toggled, the page is laid out for its new width at once and moves with the pane: nothing on it glides on
+    // its own. (Gliding, a card's "…" and handle flew across while its background took its new width at once.)
+    page_.apply(scene.page, now, Ms{ 0 }, glide && !toggled);
     footer_.apply(scene.footer, now);
     chrome_.apply(scene.chrome, now);
     toast_.frame().Offset({ std::round(scene.pane.x), std::round(scene.pane.y), 0 }); // pane coordinates; hidden under its bottom edge
@@ -220,17 +241,19 @@ void ProviderWindow::draw(const WindowScene& scene, Ms now)
 // The shapes around the items: the picked page's highlight (and the hovered
 // one's), the sidebar's dots, and the lit row. Groups' backgrounds are items
 // (GroupFill), drawn with the rest. Rebuilt whole: a handful of shapes.
-void ProviderWindow::drawDecor()
+void ProviderWindow::drawDecor(Ms slide)
 {
     const Tokens& t = tokens();
     sidebarDecor_.Children().RemoveAll();
+    std::optional<Rect> picked;
     for (std::size_t i = 0; i < scene_.nav.size(); ++i) {
         const NavEntry& n = scene_.nav[i];
-        if (n.picked) sidebarDecor_.Children().InsertAtTop(roundedRect(compositor_, n.frame, scene_.navRadius, t.tabSelectedColor));
+        if (n.picked) picked = n.frame;
         else if (hoveredNav_ == i) sidebarDecor_.Children().InsertAtTop(roundedRect(compositor_, n.frame, scene_.navRadius, t.hoverColor));
         if (n.badge) sidebarDecor_.Children().InsertAtTop(dot(compositor_, { n.frame.x + n.frame.width - 12, n.frame.y + n.frame.height / 2 },
                                                               t.badgeSize / 2, n.accent ? t.liveColor : t.badgeColor));
     }
+    pick_.place(picked, scene_.navRadius, slide);
     // A button's dot: a setting with something new inside (decision 048), where the island draws one.
     pageDots_.Children().RemoveAll();
     for (Vec2 c : scene_.badges) pageDots_.Children().InsertAtTop(dot(compositor_, c, t.badgeSize / 2, t.badgeColor));
@@ -361,6 +384,7 @@ void ProviderWindow::refresh(bool coloursOnly)
     paintBackground();
     paneBackground_.Brush(compositor_.CreateColorBrush(toUiColor(tokens().windowPaneColor)));
     headerRule_.Brush(compositor_.CreateColorBrush(toUiColor(tokens().trackColor)));
+    pick_.recolour();
     drawDecor();
 }
 
@@ -371,7 +395,7 @@ ElementVisuals& ProviderWindow::visualsFor(const std::string& key)
     if (isFloatKey(key)) return floating_.elements();
     if (key.rfind("dialog/", 0) == 0) return dialog_;
     if (key.rfind("footer/", 0) == 0) return footer_;
-    if (key.rfind("side/", 0) == 0 || key.rfind("nav", 0) == 0) return sidebar_;
+    if (key.rfind("side", 0) == 0 || key.rfind("nav", 0) == 0) return sidebar_; // "side/", "side.toggle/" (decision 206)
     return page_;
 }
 

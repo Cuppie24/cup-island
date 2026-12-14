@@ -66,12 +66,13 @@ void sidebarTests()
            "its heading: the window's title, windowHeadingLift up into the title bar's bottom");
     expect(!chromeHasText(open), "no title in the title bar: the heading says it");
     expect(toggle && std::get<Button>(toggle->item).glyph == Glyph::Sidebar && std::get<Button>(toggle->item).iconInk &&
-               std::get<Button>(toggle->item).compact && std::abs(middle(toggle->frame) - middle(heading->frame)) < 0.5f &&
+               std::get<Button>(toggle->item).compact &&
+               std::abs(middle(toggle->frame) - middle(heading->frame) - t.windowHeadingToggleNudge) < 0.5f &&
                std::abs(toggle->frame.x + toggle->frame.width - (t.windowSidebarWidth - t.windowSidebarInset)) < 0.5f,
-           "the toggle: as bright and big as the pages' icons, on the heading's middle, at the sidebar's right");
-    expect(open.nav[0].frame.y == headTop + head && open.nav[1].page == kPomodoroTasksPage && open.nav[3].page == kPomodoroSettingsPage &&
+           "the toggle: as bright and big as the pages' icons, on the heading's middle (nudged as on the board), at the sidebar's right");
+    expect(open.nav[0].frame.y == headTop + head && open.nav[0].page == kPomodoroTasksPage && open.nav[1].page == kPomodoroTimerPage && open.nav[3].page == kPomodoroSettingsPage &&
                open.nav[3].frame.y > open.nav[2].frame.y + 100,
-           "the pages straight under it; settings at the foot");
+           "the pages straight under it, tasks first (decision 206); settings at the foot");
     WindowHit hit = windowHitTest(open, centre(toggle->frame));
     expect(hit.part == WindowPart::Content && hit.hit && hit.hit->action.actionId == kWindowSidebar &&
                hit.hit->action.windowId == PomodoroProvider::kWindowId && hit.hit->action.providerId == "pomodoro",
@@ -88,6 +89,18 @@ void sidebarTests()
     expect(railToggle && std::abs(middle(railToggle->frame) - middle(toggle->frame)) < 0.5f &&
                std::abs(centre(railToggle->frame).x - t.windowRailWidth / 2) < 0.5f && rail.nav[0].frame.y == open.nav[0].frame.y,
            "...its toggle centred at the rail's top, where the open one is; the pages where they were");
+    // The page under it only moves and widens (decision 206): the same keys holding the same things, so
+    // nothing on it is rebuilt and fades in again as the sidebar slides.
+    for (const std::string& page : { std::string(kPomodoroTasksPage), std::string(kPomodoroTimerPage) }) {
+        view.collapsed = false;
+        WindowScene wide = windowLayout(productivity(view, page), kSize, 0, Ms{ 0 });
+        view.collapsed = true;
+        WindowScene narrow = windowLayout(productivity(view, page), kSize, 0, Ms{ 0 });
+        bool same = wide.page.size() == narrow.page.size();
+        for (std::size_t i = 0; same && i < wide.page.size(); ++i)
+            same = wide.page[i].key == narrow.page[i].key && wide.page[i].item == narrow.page[i].item;
+        expect(same, "toggled, the " + page + " page keeps every item: it moves with the pane, nothing replays");
+    }
 }
 
 void floatingTests()
@@ -120,9 +133,15 @@ void floatingTests()
                line->frame.height == t.windowFloatDividerHeight && ring->frame.x < time->frame.x && time->frame.x < line->frame.x,
            "a ring, the time left, a thin line");
     expect(buttons.size() == 3 && std::get<Button>(buttons[0]->item).actionId == act::kStop && std::get<Button>(buttons[1]->item).primary &&
-               std::get<Button>(buttons[1]->item).glyph == Glyph::Pause && std::get<Button>(buttons[2]->item).actionId == act::kSkip &&
+               std::get<Button>(buttons[1]->item).glyph == Glyph::PauseSolid && std::get<Button>(buttons[2]->item).actionId == act::kSkip &&
                line->frame.x < buttons[0]->frame.x && buttons[0]->frame.x < buttons[1]->frame.x && buttons[1]->frame.x < buttons[2]->frame.x,
            "then stop, ⏸ (the primary) and skip");
+    // As the board draws it (decision 206): the time in WindowDigits, three equal buttons, the glyphs solid.
+    expect(std::get<Text>(time->item).style == TextStyle::WindowDigits && !std::get<Button>(buttons[1]->item).compact &&
+               buttons[0]->frame.width == buttons[1]->frame.width && buttons[1]->frame.width == buttons[2]->frame.width &&
+               std::get<Button>(buttons[0]->item).glyph == Glyph::StopSolid && std::get<Button>(buttons[2]->item).glyph == Glyph::NextSolid &&
+               std::get<Divider>(line->item).faint,
+           "the board's pill: heavy digits, solid glyphs on equal buttons, a faint line");
     auto inWindow = [&](Vec2 inPane) { return Vec2{ inPane.x + tasks.pane.x, inPane.y + tasks.pane.y }; };
     WindowHit pause = windowHitTest(tasks, inWindow(centre(buttons[1]->frame)));
     expect(pause.part == WindowPart::Content && pause.hit->action.actionId == act::kPause && pause.hit->action.windowId == PomodoroProvider::kWindowId,
@@ -138,7 +157,7 @@ void floatingTests()
     WindowScene stopped = windowLayout(productivity({ .session = paused, .tasks = &board }, kPomodoroTasksPage), kSize, 0, Ms{ 0 }, measure);
     bool play = false;
     for (const Placed& p : stopped.floating->elements)
-        if (auto* b = std::get_if<Button>(&p.item); b && b->primary && b->glyph == Glyph::Play) play = true;
+        if (auto* b = std::get_if<Button>(&p.item); b && b->primary && b->glyph == Glyph::PlaySolid) play = true;
     expect(play, "paused, it stays, with ▶");
     WindowScene dormant = windowLayout(productivity({ .tasks = &board }, kPomodoroTasksPage), kSize, 0, Ms{ 0 }, measure);
     expect(!dormant.floating, "no session: nothing floats");

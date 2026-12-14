@@ -1,8 +1,9 @@
 #pragma once
 // Pomodoro's window, Productivity (decisions 104, 106, 117, 198), pure: what
 // the island's card leaves out. A sidebar that collapses to a rail (decision
-// 202) of four pages: the timer (its time and controls), the tasks (a card per
-// group, as many side by side as fit), statistics and, at its foot, settings.
+// 202) of four pages: the tasks (a card per group, as many side by side as
+// fit; shown first, decision 206), the timer (the board's ring, its steps and
+// controls), statistics and, at its foot, settings.
 // While a session is on, the timer floats over the other pages. Its questions
 // (stop, reset, deleting a group) are the host's, over the window (decisions
 // 122, 126, 128); a deleted task's or group's Undo is the host's toast (decision 121).

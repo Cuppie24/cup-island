@@ -123,6 +123,10 @@ const wchar_t* codepoint(Glyph glyph)
     case Glyph::VolumeMid: return L"\uE994"; // Volume2
     case Glyph::VolumeLow: return L"\uE993"; // Volume1
     case Glyph::Muted: return L"\uE74F";  // Mute
+    case Glyph::StopSolid:
+    case Glyph::PauseSolid:
+    case Glyph::PlaySolid:
+    case Glyph::NextSolid: return L""; // drawn as shapes (paintSolid)
     case Glyph::Tasks: return L"\uE9D5";   // CheckList: Productivity's tasks page (decision 202)
     case Glyph::Sidebar: return L"\uE90C"; // DockLeft: a pane at the left, a sidebar's toggle (decision 202)
     case Glyph::Sync: return L"\uE895";   // Sync: a page of lyrics back to the line being sung
@@ -232,12 +236,21 @@ TextLook lookOf(TextStyle style)
     case TextStyle::WindowCaption: return { t.windowCaptionFontSize, t.captionTextColor, t.windowCaptionFontWeight };
     case TextStyle::Lyric: return { t.lyricFontSize, t.bodyTextColor, t.lyricFontWeight }; // a page of lyrics (decision 180)
     case TextStyle::LyricSung: return { t.lyricSungFontSize, t.titleTextColor, t.lyricSungFontWeight };
+    case TextStyle::WindowHero: return { t.windowHeroFontSize, t.titleTextColor, t.windowHeroFontWeight }; // decision 206
+    case TextStyle::WindowDigits: return { t.windowDigitsFontSize, t.titleTextColor, t.windowDigitsFontWeight };
     }
     return { t.bodyFontSize, t.bodyTextColor, t.bodyFontWeight };
 }
 
 // Times, drawn with tabular figures so they don't jitter as they tick (decision 094).
-bool figures(TextStyle style) { return style == TextStyle::Digits || style == TextStyle::Display || style == TextStyle::Hero; }
+bool figures(TextStyle style)
+{
+    return style == TextStyle::Digits || style == TextStyle::Display || style == TextStyle::Hero || style == TextStyle::WindowHero ||
+           style == TextStyle::WindowDigits;
+}
+
+// A big time's colons quieter than its digits (decisions 107, 205).
+bool quietColons(TextStyle style) { return style == TextStyle::Hero || style == TextStyle::WindowHero || style == TextStyle::WindowDigits; }
 
 winrt::com_ptr<IDWriteTextFormat> formatOf(IDWriteFactory* dw, const Text& text)
 {
@@ -290,13 +303,30 @@ void paintGroupFill(ID2D1DeviceContext* dc, const GroupFill& fill, Vec2 size, fl
     dc->FillRoundedRectangle(D2D1_ROUNDED_RECT{ D2D1::RectF(0, top, size.x, bottom), radius, radius }, brushOf(dc, tokens().tileColor).get());
 }
 
-void paintDivider(ID2D1DeviceContext* dc, Vec2 size)
+void paintDivider(ID2D1DeviceContext* dc, Vec2 size, bool faint)
 {
-    dc->FillRectangle(D2D1::RectF(0, 0, size.x, size.y), brushOf(dc, tokens().trackColor).get());
+    dc->FillRectangle(D2D1::RectF(0, 0, size.x, size.y), brushOf(dc, faint ? tokens().windowFloatDividerColor : tokens().trackColor).get());
 }
 
-void paintDial(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Dial& dial, Vec2 size)
+void paintDial(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Dial& dial, Vec2 size, const Color& accent)
 {
+    if (dial.large) { // a window's timer (decision 206): "Focus" in the accent, the time, "Round 2 of 4", windowDialGap apart
+        const Tokens& t = tokens();
+        Text heading{ .value = dial.heading, .style = TextStyle::WindowCaption, .centred = true };
+        Text time{ .value = dial.shown, .style = TextStyle::WindowHero, .centred = true };
+        Text label{ .value = dial.label, .style = TextStyle::WindowCaption, .centred = true };
+        float line = lineHeight(TextStyle::WindowCaption), big = lineHeight(TextStyle::WindowHero), gap = t.windowDialGap;
+        float headingHeight = dial.heading.empty() ? 0 : line + gap, labelHeight = dial.label.empty() ? 0 : line + gap;
+        float top = (size.y - headingHeight - big - labelHeight) / 2;
+        if (headingHeight > 0)
+            drawString(dc, dw, formatOf(dw, heading).get(), widen(heading.value), D2D1::RectF(0, top, size.x, top + line), accent);
+        top += headingHeight;
+        paintLine(dc, dw, time, D2D1::RectF(0, top, size.x, top + big)); // tabular, its colon quiet
+        top += big + gap;
+        if (labelHeight > 0)
+            drawString(dc, dw, formatOf(dw, label).get(), widen(label.value), D2D1::RectF(0, top, size.x, top + line), lookOf(label.style).color);
+        return;
+    }
     Text time{ .value = dial.shown, .style = TextStyle::Display, .centred = true };
     Text label{ .value = dial.label, .style = TextStyle::Caption, .centred = true };
     float timeHeight = lineHeight(TextStyle::Display), labelHeight = dial.label.empty() ? 0 : lineHeight(TextStyle::Caption);
@@ -350,11 +380,16 @@ void paintLine(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Text& text, D2D
     // any text in the middle of its row, as drawString does.
     float nudge = text.wrapped.empty() ? figureNudge(dw, layout.get()) : 0;
     auto quiet = brushOf(dc, tokens().captionTextColor); // kept alive until drawn
-    if (text.style == TextStyle::Hero) { // its separators quieter than its digits (decision 107)
+    if (quietColons(text.style)) { // its separators quieter than its digits (decisions 107, 205)
         std::wstring value = widen(text.value);
         for (UINT32 i = 0; i < value.size(); ++i)
             if (value[i] == L':') layout->SetDrawingEffect(quiet.get(), DWRITE_TEXT_RANGE{ i, 1 });
     }
+    if (text.style == TextStyle::WindowHero) // set tight, as the design's -1.6 px (decision 206); IDWriteTextLayout1 is Windows 8
+        if (auto tight = layout.try_as<IDWriteTextLayout1>()) {
+            float half = -tokens().windowHeroTightening / 2;
+            tight->SetCharacterSpacing(half, half, 0, DWRITE_TEXT_RANGE{ 0, static_cast<UINT32>(widen(text.value).size()) });
+        }
     if (text.struck) layout->SetStrikethrough(TRUE, DWRITE_TEXT_RANGE{ 0, static_cast<UINT32>(widen(text.value).size()) });
     auto bright = brushOf(dc, tokens().titleTextColor); // kept alive until drawn
     if (text.brightDigits) {
@@ -553,8 +588,60 @@ void paintMarquee(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Text& text, 
     for (float x : { lead, lead + width + gap }) drawString(dc, dw, f.get(), value, D2D1::RectF(x, 0, x + width + 1, height), color);
 }
 
+namespace {
+
+// The canvas's filled controls (decision 206), its SVG shapes in a 24-unit box: stop, pause, play, skip.
+// Drawn, not a font's glyph: the icon fonts' are outlines. False: not one of them.
+bool paintSolid(ID2D1DeviceContext* dc, Glyph glyph, float side, Vec2 size, const Color& color)
+{
+    if (glyph != Glyph::StopSolid && glyph != Glyph::PauseSolid && glyph != Glyph::PlaySolid && glyph != Glyph::NextSolid) return false;
+    float k = side / 24;
+    float ox = (size.x - side) / 2, oy = (size.y - side) / 2;
+    auto at = [&](float x, float y) { return D2D1::Point2F(ox + x * k, oy + y * k); };
+    auto brush = brushOf(dc, color);
+    auto bar = [&](float x, float y, float w, float h, float r) {
+        dc->FillRoundedRectangle(D2D1_ROUNDED_RECT{ D2D1::RectF(ox + x * k, oy + y * k, ox + (x + w) * k, oy + (y + h) * k), r * k, r * k }, brush.get());
+    };
+    // Its triangle, a little rounded at its corners; `dx` moves it along.
+    auto triangle = [&](float dx) {
+        winrt::com_ptr<ID2D1Factory> factory;
+        dc->GetFactory(factory.put());
+        winrt::com_ptr<ID2D1PathGeometry> path;
+        if (FAILED(factory->CreatePathGeometry(path.put()))) return;
+        winrt::com_ptr<ID2D1GeometrySink> sink;
+        if (FAILED(path->Open(sink.put()))) return;
+        auto p = [&](float x, float y) { return at(x + dx, y); };
+        sink->BeginFigure(p(5, 5.6f), D2D1_FIGURE_BEGIN_FILLED);
+        sink->AddLine(p(5, 18.4f));
+        sink->AddBezier(D2D1::BezierSegment(p(5, 19.1f), p(5.8f, 19.5f), p(6.4f, 19.1f)));
+        sink->AddLine(p(15.8f, 12.7f));
+        sink->AddBezier(D2D1::BezierSegment(p(16.3f, 12.4f), p(16.3f, 11.6f), p(15.8f, 11.3f)));
+        sink->AddLine(p(6.4f, 4.9f));
+        sink->AddBezier(D2D1::BezierSegment(p(5.8f, 4.5f), p(5, 4.9f), p(5, 5.6f)));
+        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+        if (SUCCEEDED(sink->Close())) dc->FillGeometry(path.get(), brush.get());
+    };
+    switch (glyph) {
+    case Glyph::StopSolid: bar(5.5f, 5.5f, 13, 13, 2.5f); break;
+    case Glyph::PauseSolid:
+        bar(6, 4.5f, 4, 15, 1.2f);
+        bar(14, 4.5f, 4, 15, 1.2f);
+        break;
+    case Glyph::PlaySolid: triangle(2); break; // the skip's triangle, moved to the middle by its weight
+    case Glyph::NextSolid:
+        triangle(0);
+        bar(17, 4.5f, 2.4f, 15, 1.2f);
+        break;
+    default: break;
+    }
+    return true;
+}
+
+} // namespace
+
 void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color, bool precise)
 {
+    if (paintSolid(dc, glyph, fontSize, size, color)) return;
     if (glyph == Glyph::Grip) { // a card's drag handle: one rounded line (decision 134), not the icon font's two bars
         const Tokens& t = tokens();
         float w = std::min(size.x, t.windowDragLineWidth), h = std::min(size.y, t.windowDragLineThickness);

@@ -68,6 +68,13 @@ void ToastLayer::setShiny()
     elements_.setShiny(true); // its button too
 }
 
+void ToastLayer::setFloating()
+{
+    floating_ = true;
+    edge_.Color(toUiColor(tokens().windowFloatEdgeColor));
+    applyShadow();
+}
+
 void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
 {
     elements_.apply(toast ? toast->elements : std::vector<Placed>{}, now);
@@ -181,7 +188,7 @@ void ToastLayer::paintShadowMask(Vec2 size, float radius)
 void ToastLayer::applyShadow()
 {
     const Tokens& t = tokens();
-    shadow_.BlurRadius(t.toastShadowBlur);
+    shadow_.BlurRadius(floating_ ? t.windowFloatShadowBlur : t.toastShadowBlur);
     shadow_.Offset(toFloat3(t.toastShadowOffset));
     shadow_.Color(toUiColor(t.toastShadowColor));
 }
@@ -189,7 +196,7 @@ void ToastLayer::applyShadow()
 void ToastLayer::refresh(bool coloursOnly)
 {
     fadeColor(fill_, tokens().islandHighlightColor);
-    fadeColor(edge_, tokens().trackColor);
+    fadeColor(edge_, floating_ ? tokens().windowFloatEdgeColor : tokens().trackColor);
     fadeColor(barFill_, barHeld_ ? tokens().buttonColor : tokens().captionTextColor);
     fadeShine(shine_, liquidShine(tokens(), true), recolorDuration(tokens()));
     applyShadow(); // a light theme's is fainter; tokens.json may have changed its size

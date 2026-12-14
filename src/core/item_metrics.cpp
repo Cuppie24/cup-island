@@ -34,6 +34,7 @@ std::string widestDigits(std::string s, TextStyle style, const MeasureText& meas
 float lineHeight(TextStyle style)
 {
     if (style == TextStyle::Hero) return std::ceil(tokens().heroLineHeight); // digits only (decision 107)
+    if (style == TextStyle::WindowHero) return std::ceil(tokens().windowHeroLineHeight); // ...a window's too (decision 206)
     return std::ceil(fontSize(style) * 1.3f);
 }
 
@@ -67,11 +68,13 @@ float textWidth(const Text& text, const MeasureText& measure)
 
 float primarySize(const Button& button)
 {
+    if (button.size > 0) return button.size; // a design's own (decision 206)
     return button.compact ? tokens().compactPrimaryButtonSize : tokens().primaryButtonSize;
 }
 
 float primaryGlyphOf(const Button& button)
 {
+    if (button.glyphSize > 0) return button.glyphSize;
     return button.compact ? tokens().compactPrimaryGlyphSize : tokens().primaryGlyphSize;
 }
 
@@ -138,6 +141,7 @@ float wavePull(float knob, float ripple, float slip)
 
 float dialDiameter(const Dial& dial, const MeasureText& measure)
 {
+    if (dial.large) return std::round(tokens().windowDialSize); // a window's timer: the design's size (decision 206)
     // The longest it's sized for, and never under two digits a side: the ring keeps its size whatever the time.
     std::string shape = formatDuration(std::max({ dial.timeline.duration, dial.sizedFor, Ms{ 600000 } }));
     std::string widest = widestDigits(shape, TextStyle::Display, measure);
@@ -162,7 +166,7 @@ float heightOf(const Item& item, Rect slot, float ringSide, const MeasureText& m
     if (std::holds_alternative<Switch>(item)) return t.switchSize.y;
     if (std::holds_alternative<Tag>(item)) return t.tagHeight;
     if (auto* button = std::get_if<Button>(&item))
-        return button->pill ? t.pillButtonHeight : button->primary ? primarySize(*button) : button->large ? t.largeButtonSize
+        return button->pill ? t.pillButtonHeight : button->size > 0 ? button->size : button->primary ? primarySize(*button) : button->large ? t.largeButtonSize
                                                      : button->compact ? (button->low ? t.lowButtonHeight : t.smallButtonSize)
                                                                        : t.buttonSize;
     // A field that reads as a button ("+ Add task", TextInput::icon): iconFieldHeight, a low row (decisions 123, 124).
@@ -215,6 +219,7 @@ std::optional<float> fixedWidthOf(const Item& item, float height, const MeasureT
             return 2 * t.pillButtonPadding + t.pillGlyphSize + (button->label.empty() ? 0.0f : t.pillGlyphGap + label);
         }
         if (button->round) return t.buttonSize;
+        if (button->size > 0) return button->size;
         if (button->label.empty()) return button->large ? t.largeButtonSize : button->compact ? t.smallButtonSize : t.buttonSize;
         Text text{ button->label, button->quiet ? TextStyle::Caption : TextStyle::Body };
         return (measure ? measure(text) : estimateTextWidth(text)) + 2 * t.buttonLabelPadding;
@@ -250,6 +255,8 @@ float fontSize(TextStyle style)
     case TextStyle::WindowTitle: return t.windowTitleFontSize;
     case TextStyle::WindowBody: return t.windowBodyFontSize;
     case TextStyle::WindowCaption: return t.windowCaptionFontSize;
+    case TextStyle::WindowHero: return t.windowHeroFontSize;
+    case TextStyle::WindowDigits: return t.windowDigitsFontSize;
     }
     return t.bodyFontSize;
 }

@@ -257,7 +257,7 @@ PomodoroWindowView PomodoroProvider::windowView() const
              .collapsed = collapsed_ };
 }
 
-// The card's expand button (decision 106): the window opens on the timer, or
+// The card's expand button (decision 106): the window opens on the tasks (decision 206), or
 // comes to the front where the user left it, like Settings' (decision 104).
 // It resizes and maximizes (decision 117): the tasks' cards fill what room there is.
 void PomodoroProvider::openWindow()

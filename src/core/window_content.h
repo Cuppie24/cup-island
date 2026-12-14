@@ -102,6 +102,10 @@ struct WindowPage {
     // The line under the header as a bar filling with this timeline, edge to
     // edge, in the window's accent (the timer's phase, decision 122). None: a plain line.
     std::optional<Timeline> headerProgress;
+    // A page that is one thing (the timer, decision 206): these rows, each centred across the
+    // pane, spread down its height from its top padding to windowStageFoot over its bottom one,
+    // in place of a title and sections. Empty: an ordinary page.
+    std::vector<Row> stage;
     // Its sections as cards side by side, at least windowCardMinWidth wide and
     // sharing the row, as many to a row as fit, instead of one column (a board
     // of task groups, decisions 117, 120). Their titles go inside them.

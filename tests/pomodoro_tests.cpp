@@ -213,10 +213,10 @@ void windowTests()
     expect(w.spec.minSize == std::optional<Vec2>(tokens().pomodoroWindowMinSize) &&
                tokens().pomodoroWindowMinSize.x >= tokens().windowRailWidth + 2 * tokens().windowPagePadding.x + tokens().windowCardMinWidth,
            "...down to its own minimum: one card beside its rail (decision 149)");
-    expect(w.content.collapsible && !w.content.rail && w.content.pages.size() == 4 && w.page == kPomodoroTimerPage &&
-               w.content.pages[1].id == kPomodoroTasksPage && w.content.pages[2].id == kPomodoroStatsPage && w.content.pages[3].id == kPomodoroSettingsPage &&
+    expect(w.content.collapsible && !w.content.rail && w.content.pages.size() == 4 && w.page == kPomodoroTasksPage &&
+               w.content.pages[1].id == kPomodoroTimerPage && w.content.pages[2].id == kPomodoroStatsPage && w.content.pages[3].id == kPomodoroSettingsPage &&
                w.content.pages[3].atFoot,
-           "four pages in a sidebar that collapses, open at first: the timer first, then tasks, statistics, settings at its foot (decision 202)");
+           "four pages in a sidebar that collapses, open at first: tasks first, then the timer, statistics, settings at its foot (decision 206)");
     std::uint64_t raised = w.raised;
     island.openWindow();
     expect(island.registry.windows().open.size() == 1 && island.window()->raised != raised, "again: the same window, brought forward");
@@ -226,35 +226,10 @@ void windowTests()
     island.inWindow(kWindowSidebar);
     expect(!island.window()->content.rail && sidebar.empty(), "...and opens it again");
 
-    // The timer page: the time and ▶ across the top, then a card per group: "Tasks", its field, "New group".
-    WindowScene timer = island.windowScene();
-    expect(textIn(timer, "25:00") && buttonIn(timer, pomodoro_action::kStart) && textIn(timer, "Focus") &&
-           !timer.headerRule, "the header: the planned focus, ▶, the phase and round");
-    const Placed* bar = nullptr;
-    for (const Placed& p : timer.page)
-        if (p.key == "header/progress") bar = &p;
-    expect(bar && std::holds_alternative<Progress>(bar->item) && bar->frame.x == 0 && bar->frame.width == timer.pane.width && bar->accent &&
-               std::get<Progress>(bar->item).timeline.duration == Ms{ 25 * 60000 },
-           "under it, the phase's progress, edge to edge, in the accent (decision 122)");
-    expect(!std::get<Button>(buttonIn(timer, pomodoro_action::kStop)->item).enabled, "dormant: stop and skip dimmed, in their places");
-    // One line (decision 120): the time and the controls on one middle; the phase and round a loose gap off the steps.
-    const Placed* hero = textIn(timer, "25:00");
-    const Placed* play = buttonIn(timer, pomodoro_action::kStart);
-    auto middle = [](const Placed* p) { return p->frame.y + p->frame.height / 2; };
-    expect(hero && play && std::abs(middle(hero) - middle(play)) < 0.5f, "the time and ▶ on one line");
-    const Placed* where = textIn(timer, "Focus"); // only the phase (decision 122)
-    const Placed* steps = nullptr;
-    for (const Placed& p : timer.page)
-        if (std::holds_alternative<Steps>(p.item)) steps = &p;
-    expect(where && steps && std::get<Text>(where->item).alignEnd &&
-               std::abs(steps->frame.x - (where->frame.x + where->frame.width) - t.looseItemSpacing) < 0.5f,
-           "the round set against its end, the row's loose gap before the steps");
-    expect(!textIn(timer, "New group") && !textIn(timer, "Timer") && !timer.floating, "the timer alone: no tasks, no page title, nothing floating");
     // The tasks have a page of their own (decision 202): its title, how many to do, a card per group, "New group".
-    island.showPage(kPomodoroTasksPage);
     WindowScene tasks = island.windowScene();
     expect(island.window()->page == kPomodoroTasksPage && textIn(tasks, "Tasks") && textIn(tasks, "Nothing to do in 1 group.") &&
-               textIn(tasks, "New group") && !textIn(tasks, "25:00") && !tasks.floating,
+               textIn(tasks, "New group") && !tasks.floating,
            "the tasks page: titled, a summary, the first group, the new group card; dormant, no floating timer");
     // "+ Add task" is a button that stays (decision 132): the whole row its click, no field until it's clicked.
     auto writingField = [](const WindowScene& scene) -> const Placed* {
@@ -267,14 +242,44 @@ void windowTests()
     float addTaskY = addTask ? addTask->frame.y : -1;
     expect(addTask && textIn(tasks, "Add task") && std::get<Button>(addTask->item).glyph == Glyph::Plus && addTask->litByRow && !writingField(tasks),
            "Add task: '+ Add task', a button lit by its row, the whole row its click; no field yet");
+
+    // The timer page (decision 206): the board's ring, the phase steps, then stop, ▶ and skip, centred down the pane.
     island.showPage(kPomodoroTimerPage);
+    WindowScene timer = island.windowScene();
+    const Placed* ring = nullptr;
+    const Placed* steps = nullptr;
+    for (const Placed& p : timer.page) {
+        if (std::holds_alternative<Dial>(p.item)) ring = &p;
+        if (std::holds_alternative<Steps>(p.item)) steps = &p;
+    }
+    expect(ring && std::get<Dial>(ring->item).large && std::get<Dial>(ring->item).heading == "Focus" &&
+               std::get<Dial>(ring->item).label == "Round 1 of " + std::to_string(t.pomodoroRounds) &&
+               std::get<Dial>(ring->item).timeline.duration == Ms{ 25 * 60000 } &&
+               std::abs(ring->frame.width - std::round(t.windowDialSize)) < 0.5f,
+           "the ring: the planned focus, its phase over the time and its round under it, windowDialSize across");
+    const Placed* play = buttonIn(timer, pomodoro_action::kStart);
+    const Placed* stop = buttonIn(timer, pomodoro_action::kStop);
+    const Placed* skip = buttonIn(timer, pomodoro_action::kSkip);
+    auto centre = [](const Placed* p) { return p->frame.x + p->frame.width / 2; };
+    auto middle = [](const Placed* p) { return p->frame.y + p->frame.height / 2; };
+    expect(play && stop && skip && std::get<Button>(play->item).glyph == Glyph::PlaySolid &&
+               std::get<Button>(stop->item).glyph == Glyph::StopSolid && std::get<Button>(skip->item).glyph == Glyph::NextSolid &&
+               std::abs(play->frame.width - t.windowStagePrimarySize) < 0.5f && std::abs(stop->frame.width - t.windowStageButtonSize) < 0.5f,
+           "the controls: solid stop, ▶ and skip, the middle one larger");
+    expect(!std::get<Button>(stop->item).enabled && !std::get<Button>(skip->item).enabled, "dormant: stop and skip dimmed, in their places");
+    expect(steps && std::abs(centre(ring) - centre(play)) < 0.5f && std::abs(centre(ring) - centre(steps)) < 0.5f &&
+               std::abs(centre(ring) - timer.pane.width / 2) < 1.0f &&
+               ring->frame.y < steps->frame.y && steps->frame.y < play->frame.y && std::abs(middle(stop) - middle(play)) < 0.5f,
+           "one column, centred: the ring, the steps, the controls on one line");
+    expect(!textIn(timer, "New group") && !textIn(timer, "Timer") && !timer.floating, "the timer alone: no tasks, no page title, nothing floating");
 
     // ▶ in the window starts it; the card on the island follows.
     island.inWindow(pomodoro_action::kStart);
     expect(island.focus() && island.window(), "started from the window");
     timer = island.windowScene();
     expect(buttonIn(timer, pomodoro_action::kStop) && buttonIn(timer, pomodoro_action::kPause) && buttonIn(timer, pomodoro_action::kSkip) &&
-           std::get<Button>(buttonIn(timer, pomodoro_action::kStop)->item).enabled, "running: its controls");
+           std::get<Button>(buttonIn(timer, pomodoro_action::kStop)->item).enabled &&
+           std::get<Button>(buttonIn(timer, pomodoro_action::kPause)->item).glyph == Glyph::PauseSolid, "running: its controls, ⏸ in the middle");
     island.showPage(kPomodoroStatsPage);
     expect(island.windowScene().floating && island.window()->content.floating->page == kPomodoroTimerPage,
            "running, the timer floats over another page (decision 202)");
@@ -594,9 +599,10 @@ void runPomodoroTests()
     // How many phases have passed: in the window (decision 106).
     auto stepsShown = [&] {
         if (const OpenWindow* w = island.window())
-            for (const Row& r : w->content.pages[0].header)
-                for (const Item& item : r.trailing)
-                    if (auto* steps = std::get_if<Steps>(&item)) return *steps;
+            for (const WindowPage& page : w->content.pages)
+                for (const Row& r : page.stage) // the timer page's (decision 206)
+                    for (const Item& item : r.items)
+                        if (auto* steps = std::get_if<Steps>(&item)) return *steps;
         return Steps{ -1, -1 };
     };
     expect(stepsShown() == phaseSteps(0) && stepsShown().count == static_cast<int>(2 * t.pomodoroRounds), "the window: a step per phase, none done yet");

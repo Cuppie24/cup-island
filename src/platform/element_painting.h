@@ -54,9 +54,9 @@ void paintSegmentLabels(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Segmen
 // Keys (decision 092): each key in a cap (tileColor, edged in trackColor), the words between them plain.
 void paintKeys(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Keys& keys, Vec2 size);
 // A Divider: its line, in the track colour (decision 064).
-void paintDivider(ID2D1DeviceContext* dc, Vec2 size);
+void paintDivider(ID2D1DeviceContext* dc, Vec2 size, bool faint = false);
 // A Dial's middle (decision 065): its time big, its label under it, the two centred as a block. Its ring is shapes.
-void paintDial(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Dial& dial, Vec2 size);
+void paintDial(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Dial& dial, Vec2 size, const Color& accent); // a large one's heading in the accent (decision 206)
 // Button::primary: its glyph in the island's colour (decision 064), over its
 // filled circle, which is a shape whose colour fades (ElementVisuals, decision 101).
 void paintPrimaryButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button& button, Vec2 size, std::optional<Color> ink = std::nullopt);

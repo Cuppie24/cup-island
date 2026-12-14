@@ -58,28 +58,6 @@ Row captionsRow(std::initializer_list<std::pair<const char*, bool>> captions)
     return r;
 }
 
-// The header (decision 117): the time left, big, then stop, ▶/⏸ and skip;
-// at the right, the phase and round over nothing else but the session's
-// steps. Dormant: the planned focus, ▶, and stop and skip dimmed, so
-// nothing moves when it starts. Stop asks with the host's question over the window (decision 126).
-std::vector<Row> timerHeader(const PomodoroWindowView& v)
-{
-    const PomodoroSession* s = v.session ? &*v.session : nullptr;
-    Timeline timeline = s ? s->timeline : Timeline{ .duration = v.plan.focus };
-    TimeLabel time{ .timeline = timeline, .countdown = true, .style = TextStyle::Hero };
-    // Only the phase: Focus, Break, Long break (decision 122). The steps beside it say where in the session.
-    std::string where = s ? phaseName(s->phase) : phaseName(PomodoroPhase::Focus);
-    bool playing = s && s->timeline.playing;
-    Button stop{ .glyph = Glyph::Stop, .actionId = act::kStop, .enabled = s != nullptr, .secondary = true };
-    Button main{ .glyph = playing ? Glyph::Pause : Glyph::Play, .actionId = s ? act::kPause : act::kStart, .primary = true };
-    Button skip{ .glyph = Glyph::Next, .actionId = act::kSkip, .enabled = s != nullptr, .secondary = true };
-    // The phase and round take the row's spare width, set against its end, so the loose row's
-    // gap, not the edge's packed one, keeps them off the steps (decision 120).
-    return { Row{ .items = { time, stop, main, skip, Text{ .value = where, .style = TextStyle::Caption, .alignEnd = true } },
-                  .loose = true, // big, well-separated targets
-                  .trailing = { phaseSteps(s ? phasesDone(*s) : 0, playing) } } };
-}
-
 // A group's card (decisions 117, 121): its name, edited in place, its delete
 // at the end on hover; its tasks: open ones first, then solved ones, struck
 // (decision 071); then "Add task", or the row being written in its place
@@ -129,13 +107,26 @@ WindowSection groupCard(const TaskGroup& g, bool writing)
     return card;
 }
 
-// The timer (decision 202): its time and controls across the top, the phase's progress under them.
-// Only that until its own design is picked; it's the one page the floating timer stands for.
+// The timer (decision 206, the canvas's "1 · Ring"): a large ring with the phase over the time
+// and the round under it; the session's steps; then stop, the white ⏸ / ▶ and skip, spread down
+// the pane. Dormant: the planned focus, ▶, stop and skip dimmed, so nothing moves when it starts.
 WindowPage timerPage(const PomodoroWindowView& v)
 {
-    WindowPage page{ .id = kPomodoroTimerPage, .title = "Timer", .glyph = Glyph::Timer, .titled = false, .header = timerHeader(v) };
-    // Under the header, the phase's progress, edge to edge (decision 122); dormant, an empty bar.
-    page.headerProgress = v.session ? v.session->timeline : Timeline{ .duration = v.plan.focus };
+    const Tokens& t = tokens();
+    const PomodoroSession* s = v.session ? &*v.session : nullptr;
+    Timeline timeline = s ? s->timeline : Timeline{ .duration = v.plan.focus };
+    bool playing = s && s->timeline.playing;
+    std::string round = "Round " + std::to_string(s ? s->round : 1) + " of " + std::to_string(t.pomodoroRounds);
+    Dial dial{ .timeline = timeline, .label = round, .large = true, .heading = phaseName(s ? s->phase : Phase::Focus) };
+    auto control = [&](Glyph glyph, const char* action) {
+        return Button{ .glyph = glyph, .actionId = action, .enabled = s != nullptr, .size = t.windowStageButtonSize, .glyphSize = t.windowStageButtonGlyph };
+    };
+    Button main{ .glyph = playing ? Glyph::PauseSolid : Glyph::PlaySolid, .actionId = s ? act::kPause : act::kStart, .primary = true,
+                 .size = t.windowStagePrimarySize, .glyphSize = t.windowStagePrimaryGlyph };
+    Row controls{ .items = { control(Glyph::StopSolid, act::kStop), main, control(Glyph::NextSolid, act::kSkip) }, .align = Align::Center,
+                  .loose = true }; // looseItemSpacing apart, as the board's 24
+    WindowPage page{ .id = kPomodoroTimerPage, .title = "Timer", .glyph = Glyph::Timer, .titled = false };
+    page.stage = { row({ dial }, Align::Center), row({ phaseSteps(s ? phasesDone(*s) : 0, playing) }, Align::Center), controls };
     return page;
 }
 
@@ -171,13 +162,19 @@ WindowPage tasksPage(const PomodoroWindowView& v)
 std::optional<WindowFloat> floatingTimer(const PomodoroWindowView& v)
 {
     if (!v.session) return std::nullopt;
+    const Tokens& t = tokens();
     const Timeline& timeline = v.session->timeline;
+    // As ProdFloatPill (decision 206): 32 px buttons, filled glyphs, ⏸ a white circle.
+    auto control = [&](Glyph glyph, const char* action) {
+        return Button{ .glyph = glyph, .actionId = action, .size = t.smallButtonSize, .glyphSize = t.windowFloatButtonGlyph };
+    };
     return WindowFloat{ .page = kPomodoroTimerPage,
                         .leading = { Progress{ .timeline = timeline, .shape = ProgressShape::Ring },
-                                     TimeLabel{ .timeline = timeline, .countdown = true, .style = TextStyle::Title } },
-                        .buttons = { Button{ .glyph = Glyph::Stop, .actionId = act::kStop, .compact = true },
-                                     Button{ .glyph = timeline.playing ? Glyph::Pause : Glyph::Play, .actionId = act::kPause, .compact = true, .primary = true },
-                                     Button{ .glyph = Glyph::Next, .actionId = act::kSkip, .compact = true } } };
+                                     TimeLabel{ .timeline = timeline, .countdown = true, .style = TextStyle::WindowDigits } },
+                        .buttons = { control(Glyph::StopSolid, act::kStop),
+                                     Button{ .glyph = timeline.playing ? Glyph::PauseSolid : Glyph::PlaySolid, .actionId = act::kPause, .primary = true,
+                                             .size = t.smallButtonSize, .glyphSize = t.windowFloatPrimaryGlyph },
+                                     control(Glyph::NextSolid, act::kSkip) } };
 }
 
 // Today, then the personal records (decisions 061, 064), each a table: what
@@ -232,7 +229,7 @@ WindowContent pomodoroWindow(const PomodoroWindowView& v)
     // No "Productivity" in the title bar: the sidebar's heading says it (decision 202).
     return { .title = "Productivity",
              .accent = accent,
-             .pages = { timerPage(v), tasksPage(v), statsPage(v), settingsPage(v) },
+             .pages = { tasksPage(v), timerPage(v), statsPage(v), settingsPage(v) }, // tasks first, and shown first (decision 206)
              .rail = v.collapsed,
              .collapsible = true,
              .floating = floatingTimer(v) };

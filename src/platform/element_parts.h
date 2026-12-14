@@ -33,6 +33,9 @@ void unroll(wuc::Compositor const& c, wuc::Visual const& visual, Vec2 size, wfn:
 // place `was` it had, its top left corner leading (a card's cover, decision 180). Its CenterPoint
 // must be its middle, as every element's is.
 void resizeFrom(wuc::Compositor const& c, wuc::Visual const& visual, Vec2 from, Vec2 to, wfn::float3 was, wfn::float3 at, Ms duration);
+// A frame that moves and resizes as one (the pane as the sidebar collapses, decision 206): from `was`
+// to `to`, eased, both ends given (decision 008). Offset and Size are `to`'s from the start.
+void slideFrame(wuc::Compositor const& c, wuc::Visual const& visual, Rect was, Rect to, Ms duration);
 void playScale(wuc::Compositor const& c, wuc::Visual const& visual, float scale, Ms duration, Bezier curve);
 // A colour (a brush's, a shadow's) to a new one (a cover, a theme; decision 051): over recolorDuration() (the picked speed, decision 053).
 void fadeColor(wuc::CompositionObject const& target, const Color& color);
@@ -69,7 +72,7 @@ struct RingParts {
     wuc::CompositionEllipseGeometry arc{ nullptr };
     wuc::CompositionColorBrush track{ nullptr }, accent{ nullptr };
 };
-RingParts createRing(wuc::Compositor const& c, Vec2 frame, const Color& accent);
+RingParts createRing(wuc::Compositor const& c, Vec2 frame, const Color& accent, float thickness); // its stroke: ringThickness, a large Dial's windowDialThickness
 void armRing(wuc::Compositor const& c, wuc::CompositionEllipseGeometry const& arc, const Timeline& timeline, Ms now);
 
 // Waveform: rounded bars that rise and fall while playing and rest as dots when paused.

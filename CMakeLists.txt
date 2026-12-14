@@ -63,6 +63,8 @@ add_library(cup_core STATIC
     src/core/tokens_json.cpp
     src/core/window_keys.cpp
     src/core/window_float.cpp
+    src/core/window_stage.cpp
+    src/core/window_sidebar.cpp
     src/core/window_layout.cpp
     src/core/window_page.cpp
     src/core/window_dialog.cpp
@@ -243,6 +245,7 @@ if(WIN32)
         src/platform/badge_dots.cpp
         src/platform/toast_layer.cpp
         src/platform/menu_layer.cpp
+        src/platform/nav_pick.cpp
         src/platform/blob.cpp
         src/platform/blob_motion.cpp
         src/platform/blob_backdrop.cpp

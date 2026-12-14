@@ -8,6 +8,8 @@
 #include "core/window_fields.h"
 #include "core/window_float.h"
 #include "core/window_page.h"
+#include "core/window_sidebar.h"
+#include "core/window_stage.h"
 
 #include <algorithm>
 #include <cmath>
@@ -30,56 +32,6 @@ Placed placedButton(const std::string& key, Glyph glyph, const char* action, Rec
     p.frame = p.hitFrame = frame;
     p.providerId = w.key.providerId;
     return p;
-}
-
-// The sidebar: the window's title over an entry per page, each its glyph
-// and name; or, as a rail, the glyphs alone (decision 117). Pages atFoot
-// stack up from its bottom. Collapsible (decision 202): the title a heading
-// lifted into the title bar's bottom, the toggle at its right; collapsed, the
-// toggle alone at the rail's top, at the same height.
-// `x`, `width`: where it is (centred, decision 201: in the window's middle, not its own column).
-// Returns its right edge.
-float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, float x, float width, Ms now, const MeasureText& measure)
-{
-    const Tokens& t = tokens();
-    const auto& pages = w.content.pages;
-    Source source{ .providerId = w.key.providerId };
-    bool rail = w.content.rail;
-    float left = width;
-    if (!w.content.centred || rail) s.sidebar = Rect{ x, bar, left, std::max(0.0f, s.size.y - bar) }; // centred: on the pane's surface
-    s.rail = rail;
-    float inset = t.windowSidebarInset, entryWidth = rail ? std::min(t.windowNavHeight, left - 2 * inset) : std::max(0.0f, left - 2 * inset);
-    float entryX = x + (rail ? std::round((left - entryWidth) / 2) : inset);
-    float top = bar + inset;
-    if (w.content.collapsible) {
-        float headTop = std::round(bar - t.windowHeadingLift), head = std::round(t.windowHeadingHeight), toggle = t.smallButtonSize;
-        // As bright and as big as the pages' icons under it (decision 202).
-        Button button{ .glyph = Glyph::Sidebar, .actionId = kWindowSidebar, .compact = true, .iconInk = true };
-        Slot heading = windowStyled({ rail ? row({ button }, Align::Center)
-                                           : Row{ .items = { Text{ .value = w.content.title, .style = TextStyle::Title } }, .trailing = { button } } });
-        Rect frame = rail ? Rect{ x + std::round((left - toggle) / 2), headTop, toggle, head } : Rect{ x + inset + 10, headTop, std::max(0.0f, left - 2 * inset - 10), head };
-        placeSlot({ "side", &heading, frame }, source, toggle / 2, now, s.sidebarItems, measure);
-        top = headTop + head;
-    } else if (!rail) {
-        Slot header = windowStyled({ row({ Text{ .value = w.content.title, .style = TextStyle::Title } }) });
-        placeSlot({ "side", &header, { x + inset + 10, bar, std::max(0.0f, left - 2 * inset - 10), t.windowSidebarHeader } }, source, 0, now,
-                  s.sidebarItems, measure);
-        top = bar + t.windowSidebarHeader;
-    }
-    std::size_t atFoot = static_cast<std::size_t>(std::count_if(pages.begin(), pages.end(), [](const WindowPage& p) { return p.atFoot; }));
-    float foot = s.size.y - inset - static_cast<float>(atFoot) * (t.windowNavHeight + 4) + 4;
-    for (std::size_t i = 0; i < pages.size(); ++i) {
-        const WindowPage& page = pages[i];
-        float& y = page.atFoot ? foot : top;
-        Rect entry{ entryX, std::round(y), entryWidth, t.windowNavHeight };
-        Row one{ .items = { Icon{ page.glyph } }, .align = rail ? Align::Center : Align::Start, .inset = !rail };
-        if (!rail) one.items.push_back(Text{ page.title });
-        Slot slot = windowStyled({ one });
-        placeSlot({ "nav" + std::to_string(i), &slot, entry, rail }, source, t.windowNavRadius, now, s.sidebarItems, measure);
-        s.nav.push_back({ entry, page.id, page.id == w.page, page.badge || page.badgeAccent, page.badgeAccent });
-        y += t.windowNavHeight + 4;
-    }
-    return x + left;
 }
 
 // Across the window: where the sidebar starts and how wide it is, and the
@@ -172,7 +124,9 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
         fields.keptText = &typing->kept;
     }
     s.backAction = page->backAction;
-    PlacedPage placed = placePage(*page, s.pane.width, fields, now, measure, s.page, w.content.accent, cols.pageMaxWidth);
+    // A page that is one thing (the timer, decision 206) is spread down the pane instead.
+    PlacedPage placed = page->stage.empty() ? placePage(*page, s.pane.width, fields, now, measure, s.page, w.content.accent, cols.pageMaxWidth)
+                                            : PlacedPage{ .height = placeStage(page->stage, { s.pane.width, s.pane.height }, fields, now, measure, s.page) };
     float content = placed.height;
     s.headerRule = placed.rule;
     s.movables = std::move(placed.movables);
