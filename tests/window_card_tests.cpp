@@ -3,6 +3,7 @@
 
 #include "core/dialog.h"
 #include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/tokens.h"
 #include "core/window_keys.h"
 #include "core/window_layout.h"
@@ -124,41 +125,42 @@ void toastTests()
     windows.open.push_back({ .key = { "p", "w" }, .content = content, .page = "one" });
     expect(!showWindowToast(windows, { "p", "nope" }, { .text = "x" }, Ms{ 0 }), "toast: no such window, nothing");
     expect(showWindowToast(windows, { "p", "w" }, { .text = "Task deleted", .actionLabel = "Undo", .actionId = "undo", .windowId = "w" }, Ms{ 1000 }) &&
-               windows.open[0].toast->until == Ms{ 1000 } + t.toastDuration && nextWindowToastEnd(windows) == Ms{ 1000 } + t.toastDuration,
+               windows.open[0].toasts.back().until == Ms{ 1000 } + t.toastDuration && nextWindowToastEnd(windows) == Ms{ 1000 } + t.toastDuration,
            "toast: shown until toastDuration from now");
     WindowScene s = windowLayout(windows.open[0], { 900, 600 }, 0, Ms{ 1000 }, measure);
-    expect(s.toast && s.toast->frame.y + s.toast->frame.height <= s.pane.height && std::abs(s.toast->frame.x + s.toast->frame.width / 2 - s.pane.width / 2) < 1,
+    expect(!s.toasts.empty() && s.toasts.front().frame.y + s.toasts.front().frame.height <= s.pane.height && std::abs(s.toasts.front().frame.x + s.toasts.front().frame.width / 2 - s.pane.width / 2) < 1,
            "toast: a pill centred over the page's bottom");
     expect(windowDeadline(s) == Ms{ 1000 } + t.toastDuration, "toast: the window's timer wakes when it goes");
     const Placed* button = nullptr;
-    for (const Placed& p : s.toast->elements)
+    for (const Placed& p : s.toasts.front().elements)
         if (std::holds_alternative<Button>(p.item)) button = &p;
     WindowHit hit = button ? windowHitTest(s, { s.pane.x + button->frame.x + 3, s.pane.y + button->frame.y + 3 }) : WindowHit{};
     expect(hit.part == WindowPart::Content && hit.hit->action.actionId == "undo" && hit.hit->action.windowId == "w", "toast: its button, from this window");
-    WindowHit onPill = windowHitTest(s, { s.pane.x + s.toast->frame.x + 2, s.pane.y + s.toast->frame.y + s.toast->frame.height / 2 });
-    expect(onPill.part == WindowPart::Content && onPill.hit && onPill.hit->action.actionId == kToastDismiss && onPill.hit->key == kToastKey,
+    WindowHit onPill = windowHitTest(s, { s.pane.x + s.toasts.front().frame.x + 2, s.pane.y + s.toasts.front().frame.y + s.toasts.front().frame.height / 2 });
+    expect(onPill.part == WindowPart::Content && onPill.hit && onPill.hit->action.actionId == kToastDismiss && onPill.hit->key == toastKey(s.toasts.front().id),
            "toast: its pill, off the button, sends it away (decision 200)");
     // Every toast as tall (decision 200): a note alone came out shorter than one with a button.
     Windows plain = windows;
     showWindowToast(plain, { "p", "w" }, { .text = "Copied", .windowId = "w" }, Ms{ 1000 });
     WindowScene alone = windowLayout(plain.open[0], { 900, 600 }, 0, Ms{ 1000 }, measure);
-    expect(alone.toast && alone.toast->frame.height == s.toast->frame.height, "toast: as tall without a button as with one");
-    expect(closeWindowToast(plain, { "p", "w" }) && !plain.open[0].toast && !closeWindowToast(plain, { "p", "w" }), "toast: clicked away, gone");
-    expect(!answerWindowToast(windows, { "p", "w" }, "other") && answerWindowToast(windows, { "p", "w" }, "undo") && !windows.open[0].toast,
+    expect(!alone.toasts.empty() && alone.toasts.front().frame.height == s.toasts.front().frame.height, "toast: as tall without a button as with one");
+    std::uint64_t copied = plain.open[0].toasts.back().id;
+    expect(closeWindowToast(plain, { "p", "w" }, copied) && plain.open[0].toasts.size() == 1 && !closeWindowToast(plain, { "p", "w" }, copied), "toast: clicked away, that one gone");
+    expect(!answerWindowToast(windows, { "p", "w" }, "other") && answerWindowToast(windows, { "p", "w" }, "undo") && windows.open[0].toasts.empty(),
            "toast: answered, gone");
     showWindowToast(windows, { "p", "w" }, { .text = "again", .actionLabel = "Undo", .actionId = "undo" }, Ms{ 0 });
-    expect(!expireWindowToasts(windows, t.toastDuration - Ms{ 1 }) && expireWindowToasts(windows, t.toastDuration) && !windows.open[0].toast,
+    expect(!expireWindowToasts(windows, t.toastDuration - Ms{ 1 }) && expireWindowToasts(windows, t.toastDuration) && windows.open[0].toasts.empty(),
            "toast: gone when its time is up");
     // A note alone (decision 204): sooner, and no countdown bar; one with a button has one, its round ends inside the pill's.
     showWindowToast(windows, { "p", "w" }, { .text = "Copied" }, Ms{ 0 });
     WindowScene note = windowLayout(windows.open[0], { 900, 600 }, 0, Ms{ 0 }, measure);
-    expect(windows.open[0].toast->duration == t.toastNoteDuration && t.toastNoteDuration < t.toastDuration && note.toast && note.toast->bar.width == 0,
+    expect(windows.open[0].toasts.back().duration == t.toastNoteDuration && t.toastNoteDuration < t.toastDuration && !note.toasts.empty() && note.toasts.front().bar.width == 0,
            "toast: a note alone goes after toastNoteDuration, with no bar");
     expect(!expireWindowToasts(windows, t.toastNoteDuration - Ms{ 1 }) && expireWindowToasts(windows, t.toastNoteDuration), "toast: a note goes sooner");
     {
-        const Rect& bar = s.toast->bar;
-        Vec2 size{ s.toast->frame.width, s.toast->frame.height };
-        float r = s.toast->radius - t.dividerThickness, cy = t.dividerThickness + r; // the left end's curve, inside the edge
+        const Rect& bar = s.toasts.front().bar;
+        Vec2 size{ s.toasts.front().frame.width, s.toasts.front().frame.height };
+        float r = s.toasts.front().radius - t.dividerThickness, cy = t.dividerThickness + r; // the left end's curve, inside the edge
         float endX = bar.x, endY = bar.y + bar.height / 2;
         float inside = std::hypot(endX - (t.dividerThickness + r), endY - (size.y - cy));
         expect(bar.width > 0 && bar.height == t.toastBarHeight && std::abs(bar.y + bar.height - (size.y - t.dividerThickness)) < 0.01f &&
@@ -167,17 +169,70 @@ void toastTests()
     }
     // The pointer on it holds it (decision 199): no end while held; off it, the time it had left from then.
     showWindowToast(windows, { "p", "w" }, { .text = "held", .actionLabel = "Undo", .actionId = "undo" }, Ms{ 0 });
-    expect(windows.open[0].toast->duration == t.toastDuration, "toast: its whole time, for its countdown bar");
-    expect(holdWindowToast(windows, { "p", "w" }, true, Ms{ 1000 }) && !holdWindowToast(windows, { "p", "w" }, true, Ms{ 1500 }) &&
-               windows.open[0].toast->heldLeft == t.toastDuration - Ms{ 1000 } && !nextWindowToastEnd(windows),
+    expect(windows.open[0].toasts.back().duration == t.toastDuration, "toast: its whole time, for its countdown bar");
+    expect(holdWindowToast(windows, { "p", "w" }, windows.open[0].toasts.back().id, true, Ms{ 1000 }) && !holdWindowToast(windows, { "p", "w" }, windows.open[0].toasts.back().id, true, Ms{ 1500 }) &&
+               windows.open[0].toasts.back().heldLeft == t.toastDuration - Ms{ 1000 } && !nextWindowToastEnd(windows),
            "toast: held, its clock stopped with the time it had left");
-    expect(!expireWindowToasts(windows, Ms{ 60000 }) && windows.open[0].toast, "toast: held, it stays past its time");
+    expect(!expireWindowToasts(windows, Ms{ 60000 }) && !windows.open[0].toasts.empty(), "toast: held, it stays past its time");
     WindowScene heldScene = windowLayout(windows.open[0], { 900, 600 }, 0, Ms{ 60000 }, measure);
-    expect(heldScene.toast && heldScene.toast->heldLeft == t.toastDuration - Ms{ 1000 } && !windowDeadline(heldScene), "toast: held, its bar stays and no timer runs");
-    expect(holdWindowToast(windows, { "p", "w" }, false, Ms{ 60000 }) && nextWindowToastEnd(windows) == Ms{ 60000 } + t.toastDuration - Ms{ 1000 },
+    expect(!heldScene.toasts.empty() && heldScene.toasts.front().heldLeft == t.toastDuration - Ms{ 1000 } && !windowDeadline(heldScene), "toast: held, its bar stays and no timer runs");
+    expect(holdWindowToast(windows, { "p", "w" }, windows.open[0].toasts.back().id, false, Ms{ 60000 }) && nextWindowToastEnd(windows) == Ms{ 60000 } + t.toastDuration - Ms{ 1000 },
            "toast: let go, the rest of its time from then");
     expect(!expireWindowToasts(windows, Ms{ 59999 } + t.toastDuration - Ms{ 1000 }) && expireWindowToasts(windows, Ms{ 60000 } + t.toastDuration - Ms{ 1000 }),
            "toast: then it goes");
+
+    // Stacked (decision 208): a new one comes in under the others and pushes them up, each on its own clock;
+    // past toastStackMax the oldest goes; an older one with the same action keeps going as a note.
+    Windows stack;
+    stack.open.push_back({ .key = { "p", "w" }, .content = content, .page = "one" });
+    showWindowToast(stack, { "p", "w" }, { .text = "Copied" }, Ms{ 0 });
+    showWindowToast(stack, { "p", "w" }, { .text = "Task A deleted", .actionLabel = "Undo", .actionId = "undo" }, Ms{ 1000 });
+    const std::vector<Toast>& held = stack.open[0].toasts;
+    WindowScene two = windowLayout(stack.open[0], { 900, 600 }, 0, Ms{ 1000 }, measure);
+    expect(held.size() == 2 && two.toasts.size() == 2 && two.toasts[1].id == held[1].id &&
+               std::abs(two.toasts[0].frame.y + two.toasts[0].frame.height + t.toastStackGap - two.toasts[1].frame.y) < 0.01f &&
+               two.toasts[1].frame.y == s.toasts.front().frame.y,
+           "stack: the new one where one goes, the older one above it, toastStackGap apart");
+    expect(two.toasts[1].slide > 0 && two.toasts[0].slide == 0, "stack: only the bottom one slides past the edge; one above fades in place");
+    expect(nextWindowToastEnd(stack) == t.toastNoteDuration && windowDeadline(two) == t.toastNoteDuration, "stack: each on its own clock: the note goes first");
+    WindowHit onOlder = windowHitTest(two, { two.pane.x + two.toasts[0].frame.x + 2, two.pane.y + two.toasts[0].frame.y + two.toasts[0].frame.height / 2 });
+    expect(onOlder.hit && onOlder.hit->action.actionId == kToastDismiss && dismissedToast(onOlder.hit->action) == held[0].id && onOlder.hit->key == toastKey(held[0].id),
+           "stack: a click on the older one's pill is that one's");
+    expect(two.toasts[1].elements.front().key.rfind(toastKey(held[1].id) + "/", 0) == 0 && toastIdOf(two.toasts[1].elements.front().key) == held[1].id &&
+               isToastPill(toastKey(held[1].id)) && !isToastPill(two.toasts[1].elements.front().key),
+           "stack: each one's keys start with its own pill's");
+    showWindowToast(stack, { "p", "w" }, { .text = "Task B deleted", .actionLabel = "Undo", .actionId = "undo" }, Ms{ 2000 });
+    expect(held.size() == 3 && held[1].actionId.empty() && held[1].actionLabel.empty() && held[1].until == Ms{ 2000 } + t.toastNoteDuration &&
+               held[2].actionId == "undo" && toastWithAction(held, "undo") == held[2].id,
+           "stack: the provider's Undo is the newest's now; the older one goes on as a note");
+    std::uint64_t oldest = held[0].id, newest = held[2].id;
+    showWindowToast(stack, { "p", "w" }, { .text = "Exported" }, Ms{ 2100 });
+    expect(held.size() == t.toastStackMax && held.front().id != oldest, "stack: past toastStackMax the oldest goes");
+    expect(holdWindowToast(stack, { "p", "w" }, newest, true, Ms{ 2200 }) && held[1].heldLeft && !held[0].heldLeft && !held[2].heldLeft,
+           "stack: the pointer holds only the one it's on");
+    expect(closeWindowToast(stack, { "p", "w" }, held[0].id) && held.size() == 2 && held[0].id == newest, "stack: one clicked away, the rest stay");
+
+    // What it says (decision 208): a green ✓ or a red ✕ before its text, a neutral one none; as tall as any.
+    for (ToastKind kind : { ToastKind::Success, ToastKind::Error }) {
+        Windows said;
+        said.open.push_back({ .key = { "p", "w" }, .content = content, .page = "one" });
+        showWindowToast(said, { "p", "w" }, { .text = "Logs copied", .kind = kind }, Ms{ 0 });
+        WindowScene ws = windowLayout(said.open[0], { 900, 600 }, 0, Ms{ 0 }, measure);
+        const ToastScene& x = ws.toasts.front();
+        const Placed* icon = nullptr;
+        const Placed* text = nullptr;
+        for (const Placed& p : x.elements) {
+            if (std::holds_alternative<Icon>(p.item)) icon = &p;
+            if (std::holds_alternative<Text>(p.item)) text = &p;
+        }
+        const Icon* glyph = icon ? std::get_if<Icon>(&icon->item) : nullptr;
+        bool worked = kind == ToastKind::Success;
+        expect(glyph && text && glyph->glyph == (worked ? Glyph::Success : Glyph::Failure) && glyph->tone == (worked ? IconTone::Success : IconTone::Danger) &&
+                   icon->frame.x + icon->frame.width <= text->frame.x && icon->frame.x >= x.frame.x && x.frame.height == s.toasts.front().frame.height,
+               "toast: a success's ✓ or a failure's ✕ in its colour, before the text, the pill as tall");
+    }
+    expect(std::none_of(s.toasts.front().elements.begin(), s.toasts.front().elements.end(), [](const Placed& p) { return std::holds_alternative<Icon>(p.item); }),
+           "toast: a neutral one (Task deleted · Undo) has no icon");
 
     // A time label that plays: the window's timer wakes for its next second.
     WindowContent timed = content;

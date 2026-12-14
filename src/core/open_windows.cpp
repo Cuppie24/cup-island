@@ -1,6 +1,6 @@
 #include "core/open_windows.h"
 
-#include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/tokens.h"
 
 #include <algorithm>
@@ -109,43 +109,33 @@ bool showWindowToast(Windows& w, const WindowKey& key, Toast toast, Ms now)
 {
     OpenWindow* o = find(w, key);
     if (!o) return false;
-    startToast(toast, now);
-    o->toast = std::move(toast);
+    pushToast(o->toasts, std::move(toast), ++w.lastToastId, now); // under the others (decision 208)
     return true;
 }
 
-bool closeWindowToast(Windows& w, const WindowKey& key)
+bool closeWindowToast(Windows& w, const WindowKey& key, std::uint64_t id)
 {
     OpenWindow* o = find(w, key);
-    if (!o || !o->toast) return false;
-    o->toast.reset();
-    return true;
+    return o && closeToast(o->toasts, id);
 }
 
-bool holdWindowToast(Windows& w, const WindowKey& key, bool held, Ms now)
+bool holdWindowToast(Windows& w, const WindowKey& key, std::uint64_t id, bool held, Ms now)
 {
     OpenWindow* o = find(w, key);
-    if (!o || !o->toast || o->toast->heldLeft.has_value() == held) return false;
-    holdToast(*o->toast, held, now);
-    return true;
+    return o && holdToast(o->toasts, id, held, now);
 }
 
 bool answerWindowToast(Windows& w, const WindowKey& key, const std::string& actionId)
 {
     OpenWindow* o = find(w, key);
-    if (!o || !o->toast || o->toast->actionId.empty() || o->toast->actionId != actionId) return false;
-    o->toast.reset();
-    return true;
+    auto id = o ? toastWithAction(o->toasts, actionId) : std::nullopt;
+    return id && closeToast(o->toasts, *id);
 }
 
 bool expireWindowToasts(Windows& w, Ms now)
 {
     bool any = false;
-    for (OpenWindow& o : w.open)
-        if (o.toast && toastDone(*o.toast, now)) {
-            o.toast.reset();
-            any = true;
-        }
+    for (OpenWindow& o : w.open) any = expireToasts(o.toasts, now) || any;
     return any;
 }
 
@@ -153,7 +143,7 @@ std::optional<Ms> nextWindowToastEnd(const Windows& w)
 {
     std::optional<Ms> next;
     for (const OpenWindow& o : w.open)
-        if (auto end = o.toast ? toastEnd(*o.toast) : std::nullopt; end && (!next || *end < *next)) next = end;
+        if (auto end = toastsEnd(o.toasts); end && (!next || *end < *next)) next = end;
     return next;
 }
 

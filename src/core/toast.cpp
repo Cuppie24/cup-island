@@ -1,6 +1,6 @@
 #include "core/toast.h"
 
-#include "core/card_overlays.h"
+#include "core/toast_stack.h"
 #include "core/item_metrics.h"
 #include "core/tokens.h"
 
@@ -9,12 +9,6 @@
 #include <utility>
 
 namespace cup {
-
-const Toast* toastOn(const IslandState& s, const std::string& activityId)
-{
-    const CardOverlays* over = overlaysOf(s, activityId);
-    return over && over->toast ? &*over->toast : nullptr;
-}
 
 void startToast(Toast& toast, Ms now)
 {
@@ -46,7 +40,7 @@ std::optional<Hit> toastHit(const ToastScene& toast, Vec2 point)
 {
     if (!toast.frame.contains(point)) return std::nullopt;
     if (auto hit = hitIn(toast.elements, point)) return hit;
-    return Hit{ { .actionId = kToastDismiss }, kToastKey };
+    return Hit{ { .actionId = kToastDismiss, .text = std::to_string(toast.id) }, toastKey(toast.id) };
 }
 
 Rect toastBarFrame(Vec2 size, float radius)
@@ -72,6 +66,12 @@ ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, f
     Row note{ .items = { text }, .align = Align::Center, .hug = true };
     // A button's height with or without one: a note alone came out shorter than one with Undo (decision 200).
     float width = (measure ? measure(text) : estimateTextWidth(text)) + 1, height = std::max(lineHeight(TextStyle::Caption), t.smallButtonSize);
+    if (toast.kind != ToastKind::Neutral) { // a green ✓ or a red ✕ before its text (decision 208)
+        bool worked = toast.kind == ToastKind::Success;
+        note.items.insert(note.items.begin(), Icon{ .glyph = worked ? Glyph::Success : Glyph::Failure,
+                                                    .tone = worked ? IconTone::Success : IconTone::Danger });
+        width += t.iconSize + t.itemSpacing;
+    }
     if (!toast.actionLabel.empty()) {
         Button action{ .actionId = toast.actionId, .label = toast.actionLabel, .compact = true };
         width += t.itemSpacing + fixedWidthOf(action, t.smallButtonSize, measure).value_or(0);
@@ -85,12 +85,12 @@ ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, f
     float h = height + 2 * pad.y;
     // Like a toast from a toaster: it comes up from below the card's bottom edge, hidden behind it at first.
     float top = std::round(bottom - h);
-    ToastScene scene{ .frame = { std::round((cardSize.x - w) / 2), top, w, h }, .radius = h / 2, .slide = cardSize.y - top,
+    ToastScene scene{ .id = toast.id, .frame = { std::round((cardSize.x - w) / 2), top, w, h }, .radius = h / 2, .slide = cardSize.y - top,
                       .until = toast.until, .duration = toast.duration, .heldLeft = toast.heldLeft,
                       .bar = toast.actionLabel.empty() ? Rect{} : toastBarFrame({ w, h }, h / 2) }; // a note has no bar (decision 204)
     Slot slot{ note };
     Rect inner{ scene.frame.x + pad.x, scene.frame.y + pad.y, std::max(0.0f, w - 2 * pad.x), height };
-    placeSlot({ "toast", &slot, inner }, source, std::max(0.0f, scene.radius - pad.y), now, scene.elements, measure);
+    placeSlot({ toastKey(toast.id), &slot, inner }, source, std::max(0.0f, scene.radius - pad.y), now, scene.elements, measure);
     return scene;
 }
 

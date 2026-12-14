@@ -317,7 +317,8 @@ void SettingsProvider::onAction(const Action& action)
     } else if (id == settings_action::kCopyLogs) {
         // A note over the window (decision 207): the row itself stays "Copy logs".
         bool copied = hooks_.copyLogs && hooks_.copyLogs();
-        host_->toast({ .text = copied ? "Logs copied" : "Couldn’t copy logs", .windowId = kSettingsWindowId });
+        host_->toast({ .text = copied ? "Logs copied" : "Couldn’t copy logs", .kind = copied ? ToastKind::Success : ToastKind::Error,
+                       .windowId = kSettingsWindowId }); // a ✓ or a ✕ before it (decision 208)
     }
 }
 

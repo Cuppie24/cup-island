@@ -5,6 +5,7 @@
 #include "core/dialog.h"
 #include "core/hit_test.h"
 #include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/card_overlays.h"
 #include "core/layout.h"
 #include "core/lists.h"
@@ -393,8 +394,8 @@ void runTodoTests()
 
     // ...with a toast to undo it (decision 071): floating over the card's bottom, the card's rows not moved; Undo puts it back.
     Scene toasted = layout(state, now);
-    expect(toasted.toast.has_value(), "a toast floats over the card");
-    const ToastScene& t = *toasted.toast;
+    expect(toasted.toasts.size() == 1, "a toast floats over the card");
+    const ToastScene& t = toasted.toasts.front();
     auto inToast = [&](auto predicate) -> const Placed* {
         for (const Placed& p : t.elements)
             if (predicate(p)) return &p;
@@ -411,7 +412,7 @@ void runTodoTests()
         Tokens saved = tokens();
         setTokens(scaleTokens(saved, 0.85f));
         Scene small = layout(state, now);
-        const ToastScene& st = *small.toast;
+        const ToastScene& st = small.toasts.front();
         const Placed* button = nullptr;
         for (const Placed& p : st.elements)
             if (std::holds_alternative<Button>(p.item)) button = &p;
@@ -420,19 +421,19 @@ void runTodoTests()
         setTokens(saved);
     }
     IslandState noToast = state;
-    overlaysOf(noToast, fixture::kTodoCard)->toast.reset();
+    overlaysOf(noToast, fixture::kTodoCard)->toasts.clear();
     Scene without = layout(noToast, now); // the same card without its toast: nothing else differs
     expect(without.size.y == toasted.size.y && without.elements.size() == toasted.elements.size() &&
            without.elements.back().frame == toasted.elements.back().frame, "the card's rows don't move for it");
     auto onUndo = hitTest(toasted, { undo->frame.x + undo->frame.width / 2, undo->frame.y + undo->frame.height / 2 });
     auto onPill = hitTest(toasted, { t.frame.x + 2, t.frame.y + t.frame.height / 2 });
-    expect(onUndo && onUndo->action.actionId == todo_action::kUndoDelete && onPill && onPill->action.actionId == kToastDismiss && onPill->key == kToastKey,
+    expect(onUndo && onUndo->action.actionId == todo_action::kUndoDelete && onPill && onPill->action.actionId == kToastDismiss && onPill->key == toastKey(t.id) && onPill->action.text == std::to_string(t.id),
            "its Undo takes a click; the rest of it sends it away (decision 200), nothing under it");
     registry.route({ fixture::kTodoProvider, fixture::kTodoCard, std::get<Button>(undo->item).actionId, 0 });
-    send(ToastClosed{}); // the app: its action was clicked
-    expect(saved.find("[x] Old done") != std::string::npos && !overlaysOf(state, fixture::kTodoCard)->toast, "undone: back, and the toast goes");
+    send(ToastClosed{ t.id }); // the app: its action was clicked
+    expect(saved.find("[x] Old done") != std::string::npos && overlaysOf(state, fixture::kTodoCard)->toasts.empty(), "undone: back, and the toast goes");
     registry.route(onBin->action); // deleted again, for the rest of the test
-    send(ToastClosed{});
+    send(ToastClosed{ overlaysOf(state, fixture::kTodoCard)->toasts.back().id });
     expect(saved.find("Old done") == std::string::npos, "deleted again");
 
     // A click on the task (not its checkbox or delete) edits it in place: no edit button (decision 043).

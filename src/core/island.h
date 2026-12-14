@@ -150,12 +150,19 @@ struct Dialog {
 };
 
 // A short note at the bottom of a card, with one action, that goes by
-// itself after toastDuration (decision 071): "To-do deleted · Undo". One at a
-// time: a new one replaces it; its card closing takes it away.
+// itself after toastDuration (decision 071): "To-do deleted · Undo". A new
+// one comes in under the others, pushing them up, a few at most (decision 208,
+// core/toast_stack.h); its card closing takes them away.
+// What a toast says (decision 208): that something worked (a green ✓ before its text),
+// that it didn't (a red ✕), or neither ("Task deleted · Undo": no icon).
+enum class ToastKind { Neutral, Success, Error };
+
 struct Toast {
     std::string providerId;  // set by the host
     std::string activityId;  // the card it shows on
+    std::uint64_t id = 0;    // set by the host: which one it is, in its stack (decision 208)
     std::string text;
+    ToastKind kind = ToastKind::Neutral;
     std::string actionLabel; // its button's ("Undo"); empty: no button
     std::string actionId;    // sent to the provider when its button is clicked
     Ms until{};              // set by the host: when it goes...
@@ -185,7 +192,7 @@ struct Menu {
 // (decisions 020, 071, 086).
 struct CardOverlays {
     std::optional<Dialog> dialog;
-    std::optional<Toast> toast;
+    std::vector<Toast> toasts; // oldest first; the newest at the bottom (decision 208)
     std::optional<Menu> menu;
     bool operator==(const CardOverlays&) const = default;
 };
@@ -247,8 +254,8 @@ struct InputCancelled {};                // Esc: stop typing, drop the draft
 struct DialogShown { Dialog dialog; };   // a provider asked (Host::ask)
 struct DialogClosed {};                  // answered or dismissed: the app sends confirmAction first if confirmed
 struct ToastShown { Toast toast; };      // a provider posted one (Host::toast)
-struct ToastClosed {};                   // its action was clicked: it goes at once
-struct ToastHeld { bool held = false; }; // the pointer came onto it (its clock stops) or left it (runs on), decision 199
+struct ToastClosed { std::uint64_t id = 0; };   // its action or its pill was clicked: that one goes at once
+struct ToastHeld { std::uint64_t id = 0; bool held = false; }; // the pointer came onto it (its clock stops) or left it (runs on), decision 199
 // A row's menu (decision 086). `at`: a right-click's point (card coordinates);
 // none: the keys or the row's ›, beside the row with its first item lit.
 struct MenuOpened { std::string activityId, row; std::optional<Vec2> at; };
@@ -290,6 +297,7 @@ struct WallClock {
 };
 
 struct IslandState {
+    std::uint64_t lastToastId = 0;     // the newest toast's id: each gets the next (decision 208)
     std::vector<Activity> activities;  // ranked, best first (PS §6.2)
     std::vector<Panel> panels;         // in publish order: the page row's (decision 165)
     std::string pinnedId;              // the user's pick for the pill; cleared when it ends (decision 007)

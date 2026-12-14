@@ -68,7 +68,7 @@ bool PomodoroProvider::exportAction(const Action& action)
     if (copying) {
         bool copied = hooks_.copyText && hooks_.copyText(text);
         host_->toast({ .text = copied ? name + " copied as " + exportLabel(format) : std::string("Couldn’t copy to the clipboard"),
-                       .windowId = kWindowId });
+                       .kind = copied ? ToastKind::Success : ToastKind::Error, .windowId = kWindowId }); // a ✓ or a ✕ (decision 208)
         return true;
     }
     if (!hooks_.saveFile) return true;
@@ -76,7 +76,9 @@ bool PomodoroProvider::exportAction(const Action& action)
     // Later, once the dialog's answered: the provider may have stopped meanwhile (the app quitting).
     hooks_.saveFile(std::move(file), [this](TaskFileSaved saved, const std::string& fileName) {
         if (!host_ || saved == TaskFileSaved::Cancelled) return;
-        host_->toast({ .text = saved == TaskFileSaved::Saved ? "Saved " + fileName : std::string("Couldn’t save the file"), .windowId = kWindowId });
+        bool ok = saved == TaskFileSaved::Saved;
+        host_->toast({ .text = ok ? "Saved " + fileName : std::string("Couldn’t save the file"), .kind = ok ? ToastKind::Success : ToastKind::Error,
+                       .windowId = kWindowId });
     });
     return true;
 }

@@ -30,7 +30,8 @@
 //                                                                    (providers' commands, decision 160; stop-provider removes them)
 //            tabrow top|bottom                                                       (Settings' Tab row, decision 048)
 //            ask <card>  close-dialog                                               (a provider's dialog, decision 020)
-//            toast <card>  toast-note <card>  toast-acted  toast-hover  toast-leave (a provider's toast, decisions 071, 199, 204)
+//            toast <card>  toast-note <card>  toast-acted  toast-hover  toast-leave (a provider's toast, decisions 071, 199, 204:
+//            toast-acted-oldest                                                      the newest's; stacked, the oldest's, decision 208)
 //            menu <card> <row> [pointer]  menu-step <1|-1>  menu-end first|last      (a row's menu, decision 086: by the keys, or a right-click)
 //            menu-letter <c>  menu-light <n>|none  menu-close
 //            edit <card> <action> <text> [at=<n>]                                   (a Text edited in place, decision 029)
@@ -45,7 +46,7 @@
 //                     lifted=yes|no  spot=centre|left|right|free  stay=yes|no  tabs=top|bottom
 //                     zone=yes|no (the top band that closes, decision 108)  pill=<the shape's left edge's x, at the mode's width>
 //                     scroll=<card>/<list>:<offset>[+reveal]  carried=<row>|none  squash=yes|no (a press on empty space, decision 071)
-//                     toast=<card>|none
+//                     toast=<card>|none  toasts=<n> (how many are stacked, decision 208)
 //                     menu=<card>/<row>|none  lit=<item>|none   (the island's open menu, and its lit item)
 //                     windows=<provider/id,...>|none  front=<provider/id>|none  page=<provider/id>:<page>  opened=<result>
 //                     commands=<provider/id,...>|none  ran=<run-command result>
@@ -132,6 +133,7 @@ struct Runner {
     void fail(const std::string& message) { expect(false, where + ": " + message); }
 
     void apply(const Event& e) { state = reduce(state, e, now); }
+    std::uint64_t newestToast() const { return state.card.toasts.empty() ? 0 : state.card.toasts.back().id; }
 
     // Advance time, firing Tick at each deadline on the way, like the app's timer.
     void wait(Ms duration)
@@ -248,9 +250,10 @@ struct Runner {
         else if (cmd == "close-dialog") apply(DialogClosed{});
         else if (cmd == "toast") apply(ToastShown{ { .activityId = arg(1), .text = "Deleted", .actionLabel = "Undo", .actionId = "undo" } });
         else if (cmd == "toast-note") apply(ToastShown{ { .activityId = arg(1), .text = "Copied" } }); // no button (decision 204)
-        else if (cmd == "toast-acted") apply(ToastClosed{});
-        else if (cmd == "toast-hover") apply(ToastHeld{ true });
-        else if (cmd == "toast-leave") apply(ToastHeld{ false });
+        else if (cmd == "toast-acted") apply(ToastClosed{ newestToast() });
+        else if (cmd == "toast-acted-oldest") apply(ToastClosed{ state.card.toasts.empty() ? 0 : state.card.toasts.front().id });
+        else if (cmd == "toast-hover") apply(ToastHeld{ newestToast(), true });
+        else if (cmd == "toast-leave") apply(ToastHeld{ newestToast(), false });
         else if (cmd == "menu") {
             std::optional<Vec2> point;
             if (arg(3) == "pointer") point = Vec2{ 40, 60 };
@@ -327,8 +330,11 @@ struct Runner {
                 std::string id = state.pinnedId.empty() ? "none" : state.pinnedId;
                 if (id != *v) fail("pinned=" + *v + ", got " + id);
             } else if (auto v = option(word, "toast")) {
-                std::string got = state.card.toast ? state.card.toast->activityId : "none";
+                std::string got = state.card.toasts.empty() ? "none" : state.card.toasts.front().activityId;
                 if (got != *v) fail("toast=" + *v + ", got " + got);
+            } else if (auto v = option(word, "toasts")) { // how many are stacked (decision 208)
+                std::string got = std::to_string(state.card.toasts.size());
+                if (got != *v) fail("toasts=" + *v + ", got " + got);
             } else if (auto v = option(word, "menu")) {
                 std::string open = state.card.menu ? state.card.menu->activityId + "/" + state.card.menu->row.substr(state.card.menu->row.find('/') + 1) : "none";
                 if (open != *v) fail("menu=" + *v + ", got " + open);

@@ -3,7 +3,7 @@
 #include "core/badges.h"
 #include "core/dialog.h"
 #include "core/item_metrics.h"
-#include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/lift.h"
 #include "core/menu.h"
 #include "core/slot_layout.h"
@@ -270,11 +270,12 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     }
     // Laid out as if from the card's top, then moved down under the strip.
     if (tabSpace > 0 && state.tabsOnTop) moveDown(scene.elements, contentFrom, tabSpace); // at the bottom, the strip only adds room under the content
-    // A toast floats over the card's bottom, above its content, which doesn't move for it (decision 071).
+    // Toasts float over the card's bottom, above its content, which doesn't move for them (decision 071),
+    // the newest lowest (decision 208).
     if (scene.mode == Mode::Expanded && source.content && !dialogOver(state, source.activityId))
-        if (const Toast* toast = toastOn(state, source.activityId)) {
+        if (const std::vector<Toast>* toasts = toastsOn(state, source.activityId); toasts && !toasts->empty()) {
             float bottom = scene.size.y - tokens().expandedPadding - (tabSpace > 0 && !state.tabsOnTop ? tabSpace : 0);
-            scene.toast = placeToast(*toast, source, scene.size, bottom, now, measureText);
+            scene.toasts = placeToasts(*toasts, source, scene.size, bottom, now, measureText);
         }
     scene.tabs = tabStripFor(state, scene.size, nestedRadius, measureText, scene.elements);
     // A row's menu, over everything (decision 086): it may leave the island's

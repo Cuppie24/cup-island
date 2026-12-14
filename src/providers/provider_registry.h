@@ -73,9 +73,9 @@ public:
     // Windows' toasts whose time is up go (decision 121): the windows' own timers call it.
     void expireWindowToasts(Ms now);
     // A window's toast clicked away (decision 200): it goes; its provider isn't told.
-    void closeWindowToast(const WindowKey& key);
+    void closeWindowToast(const WindowKey& key, std::uint64_t id);
     // The pointer came onto a window's toast, or left it (decision 199): its clock stops, or runs on.
-    void holdWindowToast(const WindowKey& key, bool held, Ms now);
+    void holdWindowToast(const WindowKey& key, std::uint64_t id, bool held, Ms now);
 
     // What providers published with Host::publishCommands (decision 160).
     const Commands& commands() const { return commands_; }

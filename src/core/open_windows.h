@@ -29,9 +29,9 @@ struct OpenWindow {
     WindowContent content;    // as last sent
     std::string page;         // the page shown: one of content.pages, or "" if it has none
     std::uint64_t raised = 0; // changes when it must come to the front: the platform raises it then
-    // Its toast (Host::toast with a windowId, decision 121): over its page's
-    // bottom until Toast::until, or its button is clicked. One at a time.
-    std::optional<Toast> toast;
+    // Its toasts (Host::toast with a windowId, decision 121): over its page's
+    // bottom until each one's time is up, or it's clicked; stacked, oldest first (decision 208).
+    std::vector<Toast> toasts;
     // Its question (Host::ask with a windowId, decision 122): a modal over it
     // until answered (its buttons, Esc, Enter). One at a time.
     std::optional<Dialog> dialog;
@@ -44,6 +44,7 @@ struct Windows {
     // card shown): opening a window needs one just before (windowOpenGrace).
     std::map<std::string, Ms> actedAt;
     std::uint64_t nextRaise = 1;
+    std::uint64_t lastToastId = 0; // the newest toast's id, over every window (decision 208)
     bool operator==(const Windows&) const = default;
 };
 
@@ -81,15 +82,15 @@ std::vector<WindowKey> closeProviderWindows(Windows& windows, const std::string&
 
 const OpenWindow* findWindow(const Windows& windows, const WindowKey& key);
 
-// A window's toast (decision 121): shown until now + toastDuration, in place
-// of one it had. False: no such window. New content keeps it.
+// A window's toast (decision 121): under the ones it has, pushing them up
+// (decision 208, toast_stack.h). False: no such window. New content keeps them.
 bool showWindowToast(Windows& windows, const WindowKey& key, Toast toast, Ms now);
-// Its button clicked (`actionId` is the toast's): gone. False: no such toast.
+// A button clicked (`actionId`): the newest toast with it goes. False: none has it.
 bool answerWindowToast(Windows& windows, const WindowKey& key, const std::string& actionId);
-// Its toast's pill clicked (kToastDismiss, decision 200): gone. False: none there.
-bool closeWindowToast(Windows& windows, const WindowKey& key);
-// The pointer on its toast, or off it (decision 199): its clock stops, or runs on. True if that changed it.
-bool holdWindowToast(Windows& windows, const WindowKey& key, bool held, Ms now);
+// A toast's pill clicked (kToastDismiss, decision 200): that one goes. False: not there.
+bool closeWindowToast(Windows& windows, const WindowKey& key, std::uint64_t id);
+// The pointer on a toast, or off it (decision 199): its clock stops, or runs on. True if that changed it.
+bool holdWindowToast(Windows& windows, const WindowKey& key, std::uint64_t id, bool held, Ms now);
 // Toasts whose time is up (not held), gone. True if any went.
 bool expireWindowToasts(Windows& windows, Ms now);
 // When the next one goes, if any is up.

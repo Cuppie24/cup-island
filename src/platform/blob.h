@@ -9,7 +9,7 @@
 #include "core/motion.h"
 #include "core/tokens.h"
 #include "platform/badge_dots.h"
-#include "platform/toast_layer.h"
+#include "platform/toast_stack.h"
 #include "platform/top_glow.h"
 #include "platform/element_visuals.h"
 #include "platform/glass.h"
@@ -80,10 +80,9 @@ public:
         badges_.show(centres);
         accentBadges_.show(accent);
     }
-    // A toast floating over the content (decision 071): Scene::toast; nullopt fades it out.
-    void setToast(const std::optional<ToastScene>& toast, Ms now) { toast_.show(toast, now); }
-    ElementVisuals& toastElements() { return toast_.elements(); } // hover and press on its button
-    void pressToast(bool down) { toast_.press(down); }           // ...and on its pill (decision 200)
+    // Toasts floating over the content (decision 071): Scene::toasts, stacked (decision 208).
+    void setToasts(const std::vector<ToastScene>& toasts, Ms now) { toast_.show(toasts, now); }
+    ToastStack& toasts() { return toast_; } // hover and press on their buttons and pills (decision 200)
 
     // Tactile click feedback: squash on press, spring back on release.
     void pressDown();
@@ -192,7 +191,7 @@ private:
     BadgeDots badges_;
     BadgeDots accentBadges_;
     TopGlow topGlow_;
-    ToastLayer toast_;
+    ToastStack toast_;
     ElementVisuals elements_;
     Vec2 size_, offset_;
     Vec2 centre_;            // last cursor position while following
