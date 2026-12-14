@@ -1,6 +1,5 @@
 #include "platform/element_visuals.h"
 
-#include "core/item_metrics.h"
 #include "core/liquid_glass.h"
 
 #include "core/motion.h"
@@ -213,15 +212,6 @@ bool drops(const Item& item)
 {
     auto* text = std::get_if<Text>(&item);
     return text && text->drops && !text->marquee && !rolls(item);
-}
-
-// A wavy bar's head for its wave (decision 202): where the pointer holds it, or playback has it,
-// and how fast playback moves it.
-WaveHead waveHeadOf(const Placed& placed, std::optional<float> held, Ms now)
-{
-    const Timeline& timeline = std::get<Progress>(placed.item).timeline;
-    float width = placed.frame.width;
-    return { held.value_or(timeline.fractionAt(now) * width), knobSpeed(timeline, width) };
 }
 
 } // namespace
@@ -474,7 +464,10 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
     if (view.grey && view.knobBrush) view.knobBrush.Color(toUiColor(greyOf(t.knobColor)));
     if (view.surface) paint(view);
     if (view.fill) armProgress(compositor_, view.fill, std::get<Progress>(placed.item).timeline, size.x, now);
-    if (view.wave.geometry) ripple(compositor_, view.wave, std::get<Progress>(placed.item).timeline.playing, true, waveHeadOf(placed, std::nullopt, now)); // as it is, with no rising
+    if (view.wave.geometry) { // as it is, with no rising
+        const Timeline& timeline = std::get<Progress>(placed.item).timeline;
+        ripple(compositor_, view.wave, timeline.playing, true, waveHead(timeline, placed.frame.width, std::nullopt, now));
+    }
     if (view.arc) armRing(compositor_, view.arc, ringTimeline(placed.item), now);
     if (!view.bars.empty()) animateBars(view);
     if (view.highlight && focusedField(placed.item)) view.highlight.Opacity(1.0f);
@@ -597,7 +590,8 @@ bool ElementVisuals::update(View& view, const Placed& placed, Ms now)
     // restarted, only told the knob's speed if a new rate changed it (decision 202).
     if (view.wave.geometry)
         ripple(compositor_, view.wave, std::get<Progress>(placed.item).timeline.playing, false,
-               waveHeadOf(placed, view.scrubbing ? std::optional<float>(view.scrubHead) : std::nullopt, now));
+               waveHead(std::get<Progress>(placed.item).timeline, placed.frame.width,
+                        view.scrubbing ? std::optional<float>(view.scrubHead) : std::nullopt, now));
     // A Dial changes every second (its time); its ring is re-armed only when its timeline does.
     if (view.arc && (!std::holds_alternative<Dial>(placed.item) || ringTimeline(placed.item) != wasRing))
         armRing(compositor_, view.arc, ringTimeline(placed.item), now);

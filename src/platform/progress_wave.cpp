@@ -303,6 +303,11 @@ void ripple(Compositor const& c, WaveParts& wave, bool playing, bool atOnce, Wav
     wave.rippling = playing;
 }
 
+WaveHead waveHead(const Timeline& timeline, float width, std::optional<float> held, Ms now)
+{
+    return { held.value_or(timeline.fractionAt(now) * width), knobSpeed(timeline, width) };
+}
+
 void dragWave(WaveParts& wave, float moved)
 {
     // Flat: nothing runs to keep in place. Rising: its phase is the rise's alone (shown()), so

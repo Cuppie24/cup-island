@@ -58,6 +58,8 @@ struct WaveHead {
     float at = 0;
     float speed = 0;
 };
+// A bar `width` wide playing `timeline`: its head where the pointer holds it (`held`) or playback has it.
+WaveHead waveHead(const Timeline& timeline, float width, std::optional<float> held, Ms now);
 
 // `frame`: the bar's, the wave's line through its middle. `accent`: the
 // bar's brush, so a recolour fades both. `fill`: the bar's filled part,
