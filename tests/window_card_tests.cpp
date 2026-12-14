@@ -175,13 +175,30 @@ void dialogTests()
     expect(under && windowHitTest(s, { s.pane.x + under->frame.x + 3, s.pane.y + under->frame.y + 3 }).part == WindowPart::None,
            "question: nothing under it takes a click");
     expect(windowHitTest(s, { 10, 10 }).part == WindowPart::Caption, "question: the title bar still drags");
-    expect(answerWindowDialog(windows, { "p", "w" }, true) == std::optional<std::string>("gone") && !windows.open[0].dialog,
+    expect(answerWindowDialog(windows, { "p", "w" }, DialogAnswer::Confirm) == WindowAnswer{ "gone", 0 } && !windows.open[0].dialog,
            "question: confirmed, its action; gone");
     showWindowDialog(windows, { "p", "w" }, { .title = "Again?", .confirmAction = "gone", .windowId = "w" });
-    expect(!answerWindowDialog(windows, { "p", "w" }, false) && !windows.open[0].dialog, "question: cancelled, no action; gone");
+    expect(!answerWindowDialog(windows, { "p", "w" }, DialogAnswer::Cancel) && !windows.open[0].dialog, "question: cancelled, no action; gone");
+    showWindowDialog(windows, { "p", "w" }, { .title = "Again?", .confirmAction = "gone", .windowId = "w" });
+    expect(!answerWindowDialog(windows, { "p", "w" }, DialogAnswer::Second) && !windows.open[0].dialog,
+           "question: no second answer, nothing sent for one (decision 197)");
     showWindowDialog(windows, { "p", "w" }, { .title = "Name it", .confirmAction = "named", .cancelAction = "unmade", .windowId = "w" });
-    expect(answerWindowDialog(windows, { "p", "w" }, false) == std::optional<std::string>("unmade") && !windows.open[0].dialog,
+    expect(answerWindowDialog(windows, { "p", "w" }, DialogAnswer::Cancel) == WindowAnswer{ "unmade", 0 } && !windows.open[0].dialog,
            "question: cancelled, its cancelAction if it names one (decision 194)");
+    // Choices and a second answer (decision 197): the pick is the host's, sent with either answer.
+    Dialog pick{ .title = "Export", .confirmLabel = "Export", .confirmAction = "save", .windowId = "w",
+                 .choices = { "A", "B", "C" }, .secondLabel = "Copy", .secondAction = "copy" };
+    showWindowDialog(windows, { "p", "w" }, pick);
+    expect(!chooseInWindowDialog(windows, { "p", "w" }, 0) && !chooseInWindowDialog(windows, { "p", "w" }, 3),
+           "choices: the one lit, or none, changes nothing");
+    expect(chooseInWindowDialog(windows, { "p", "w" }, 2) && windows.open[0].dialog && windows.open[0].dialog->chosen == 2,
+           "choices: another picked, the question stays");
+    expect(answerWindowDialog(windows, { "p", "w" }, DialogAnswer::Second) == WindowAnswer{ "copy", 2 } && !windows.open[0].dialog,
+           "choices: the second answer, with the pick");
+    showWindowDialog(windows, { "p", "w" }, pick);
+    chooseInWindowDialog(windows, { "p", "w" }, 1);
+    expect(answerWindowDialog(windows, { "p", "w" }, DialogAnswer::Confirm) == WindowAnswer{ "save", 1 }, "choices: confirmed, with the pick");
+    expect(!chooseInWindowDialog(windows, { "p", "w" }, 1), "choices: no question, nothing to pick");
 }
 
 // Tab on a page of cards (decisions 035, 117): the header, then card by card, each card's

@@ -2,8 +2,8 @@
 // A window's question laid out (decision 122): Host::ask with a windowId puts
 // it over that window, as the island's dialog is over a card (decision 020).
 // Everything under the title bar is dimmed; a panel in the middle holds the
-// title (under its icon, if it has one), the message, then Cancel and the
-// confirm button. Pure.
+// title (under its icon, if it has one), the message, its choices (decision
+// 197), its field, then Cancel, its second answer and the confirm button. Pure.
 
 #include "core/island.h"
 #include "core/layout.h"
@@ -17,7 +17,7 @@ struct WindowDialogScene {
     Rect scrim;   // window coordinates: dimmed, and nothing under it takes a click
     Rect panel;   // window coordinates
     float radius = 0;
-    std::vector<Placed> elements; // window coordinates, keys "dialog/...": its buttons send kDialogConfirm / kDialogCancel
+    std::vector<Placed> elements; // window coordinates, keys "dialog/...": its buttons send kDialogConfirm / kDialogSecond / kDialogCancel, its choices kDialogChoice + an index
     bool operator==(const WindowDialogScene&) const = default;
 };
 

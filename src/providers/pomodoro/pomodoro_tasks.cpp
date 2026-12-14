@@ -37,6 +37,8 @@ bool PomodoroProvider::taskAction(const Action& action)
         showWindow();
     };
 
+    if (exportAction(action)) return true; // its menu's Export (decision 197)
+
     // Undo (decision 071): the last task or group deleted, back where it was.
     if (id == kPomodoroUndo) {
         if (deleted_) {

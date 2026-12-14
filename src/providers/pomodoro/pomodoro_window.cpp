@@ -90,12 +90,14 @@ WindowSection groupCard(const TaskGroup& g, bool writing)
     namespace task = task_action;
     std::string gid = std::to_string(g.id);
     const auto& items = g.tasks.items();
-    // Its name is plain text; its "…" holds Rename (a question with its name in a field) and Delete (decision 142),
+    // Its name is plain text; its "…" holds Rename (a question with its name in a field), Export (decision 197) and Delete (decision 142),
     // and between them Delete solved tasks and Delete all tasks (decision 161).
     WindowSection card{ .title = g.name, .id = "group-" + gid };
     // Then its tasks' clears (the to-do list's, asked over the window), dim while there's nothing to clear.
     bool anyDone = std::any_of(items.begin(), items.end(), [](const Todo& t) { return t.done; });
+    // Export (decision 197) after Rename, dim with nothing to export.
     card.menu = { MenuItem{ .label = "Rename", .actionId = task::kAskGroupName + gid },
+                  MenuItem{ .label = "Export\u2026", .actionId = task::kAskExport + gid, .enabled = !items.empty() },
                   MenuItem{ .label = "Delete solved tasks", .actionId = inGroup(g.id, todo_action::kClearDone), .enabled = anyDone, .group = 1 },
                   MenuItem{ .label = "Delete all tasks", .actionId = inGroup(g.id, todo_action::kClearAll), .enabled = !items.empty(), .group = 1 },
                   MenuItem{ .label = "Delete", .actionId = task::kDeleteGroup + gid, .destructive = true, .group = 2 } };

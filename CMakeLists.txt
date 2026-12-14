@@ -87,6 +87,8 @@ add_library(cup_providers STATIC
     src/providers/pomodoro/pomodoro_card.cpp
     src/providers/pomodoro/pomodoro_window.cpp
     src/providers/pomodoro/task_board.cpp
+    src/providers/pomodoro/task_export.cpp
+    src/providers/pomodoro/pomodoro_export.cpp
     src/providers/pomodoro/pomodoro_tasks.cpp
     src/providers/pomodoro/pomodoro_provider.cpp
     src/providers/pomodoro/pomodoro_session.cpp
@@ -169,6 +171,7 @@ if(CUP_BUILD_TESTS)
         tests/shortcut_settings_tests.cpp
         tests/store_tests.cpp
         tests/system_tests.cpp
+        tests/task_export_tests.cpp
         tests/todo_tests.cpp
         tests/tokens_tests.cpp
         tests/window_tests.cpp
@@ -281,6 +284,7 @@ if(WIN32)
         src/platform/app_identity.cpp
         src/platform/spring_motion.cpp
         src/platform/text_input.cpp
+        src/platform/save_dialog.cpp
         src/platform/stay_on_top.cpp
         src/platform/tap_hook.cpp
         src/platform/tray_icon.cpp
