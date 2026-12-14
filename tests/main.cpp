@@ -22,6 +22,7 @@ void runFileDialogTests();
 void runPageRowTests();
 void runPomodoroTests();
 void runPomodoroStatsTests();
+void runProductivityWindowTests();
 void runSystemTests();
 void runItemTests();
 void runTodoTests();
@@ -79,6 +80,7 @@ int main(int argc, char** argv)
     runPageRowTests();
     runPomodoroTests();
     runPomodoroStatsTests();
+    runProductivityWindowTests();
     runSystemTests();
     runItemTests();
     runTodoTests();

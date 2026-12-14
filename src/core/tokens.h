@@ -103,7 +103,7 @@ struct Tokens {
     Vec2 windowLargeSize{ 880, 620 };
     Vec2 windowExtraLargeSize{ 1180, 760 }; // Settings (decision 201): roomy, its sidebar and page centred in it
     Vec2 windowMinSize{ 320, 240 };   // no smaller, by its frame or the provider's ask
-    Vec2 pomodoroWindowMinSize{ 720, 520 }; // Pomodoro's window (decision 149): its rail, a page's padding and one card at windowCardMinWidth
+    Vec2 pomodoroWindowMinSize{ 720, 520 }; // Pomodoro's window (decision 149): its rail, a page's padding and one card at windowCardMinWidth (narrower with the sidebar open, decision 202)
     float windowIslandGap = 16;       // WindowStart::NearIsland: this far under the pill
     float windowCascade = 28;         // opening where another one already is: this far right and down from it
     // Inside a window (decision 104): an ordinary window's chrome, a sidebar of pages, groups of rows.
@@ -121,6 +121,21 @@ struct Tokens {
     float windowCentredSidebarWidth = 220;
     float windowCentredPageMaxWidth = 720;
     float windowRailWidth = 64; // WindowContent::rail: the pages' glyphs alone, the title in the title bar (decision 117)
+    // A collapsible sidebar (decision 202): its heading's row, this far up into the title bar's
+    // bottom, the toggle at its right (or alone at the rail's top), the pages right under it.
+    float windowHeadingHeight = 44;
+    float windowHeadingLift = 10;
+    // The floating timer (WindowContent::floating, decision 202): a pill this tall, this far in
+    // from the pane's bottom-right corner; its ring; padding at its start and end; gaps
+    // between its parts, and between its buttons; the line before its buttons this tall.
+    float windowFloatHeight = 48;
+    float windowFloatInset = 20;
+    float windowFloatRingSize = 24;
+    float windowFloatPaddingStart = 12;
+    float windowFloatPaddingEnd = 8;
+    float windowFloatGap = 10;
+    float windowFloatButtonGap = 4;
+    float windowFloatDividerHeight = 20;
     // WindowPage::cards (decisions 117, 120): no narrower, sharing the row's width; rows windowCardPadding inside.
     float windowCardMinWidth = 560;
     float windowCardPadding = 8;

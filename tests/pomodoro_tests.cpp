@@ -74,6 +74,7 @@ struct Island {
     const OpenWindow* window() const { return findWindow(registry.windows(), { "pomodoro", PomodoroProvider::kWindowId }); }
     void inWindow(const std::string& actionId) { registry.route({ "pomodoro", "", actionId, 0, "", PomodoroProvider::kWindowId }); }
     WindowScene windowScene() const { return windowLayout(*window(), { 1000, 2000 }, 0, now); }
+    void showPage(const std::string& page) { registry.windowPageShown({ "pomodoro", PomodoroProvider::kWindowId }, page); } // a sidebar entry clicked
 };
 
 // The card (decision 107): a header, the time, the steps, the controls.
@@ -179,12 +180,13 @@ void cardTests()
 void windowTests()
 {
     const Tokens& t = tokens();
-    std::string saved, savedTasks, windowSeen;
+    std::string saved, savedTasks, windowSeen, sidebar;
     ProviderRegistry::Store store{
         .load = [&](const std::string&, const std::string& key) {
             return key == PomodoroProvider::kPlanKey ? saved : key == PomodoroProvider::kWindowSeenKey ? windowSeen : "";
         },
         .save = [&](const std::string&, const std::string& key, const std::string& text) {
+            if (key == PomodoroProvider::kSidebarKey) sidebar = text;
             if (key == PomodoroProvider::kPlanKey) saved = text;
             if (key == PomodoroProvider::kTodosKey) savedTasks = text;
             if (key == PomodoroProvider::kWindowSeenKey) windowSeen = text;
@@ -211,11 +213,18 @@ void windowTests()
     expect(w.spec.minSize == std::optional<Vec2>(tokens().pomodoroWindowMinSize) &&
                tokens().pomodoroWindowMinSize.x >= tokens().windowRailWidth + 2 * tokens().windowPagePadding.x + tokens().windowCardMinWidth,
            "...down to its own minimum: one card beside its rail (decision 149)");
-    expect(w.content.rail && w.content.pages.size() == 3 && w.page == kPomodoroTimerPage && w.content.pages[1].id == kPomodoroStatsPage &&
-           w.content.pages[2].id == kPomodoroSettingsPage && w.content.pages[2].atFoot, "three pages on a rail, the timer first, settings at its foot");
+    expect(w.content.collapsible && !w.content.rail && w.content.pages.size() == 4 && w.page == kPomodoroTimerPage &&
+               w.content.pages[1].id == kPomodoroTasksPage && w.content.pages[2].id == kPomodoroStatsPage && w.content.pages[3].id == kPomodoroSettingsPage &&
+               w.content.pages[3].atFoot,
+           "four pages in a sidebar that collapses, open at first: the timer first, then tasks, statistics, settings at its foot (decision 202)");
     std::uint64_t raised = w.raised;
     island.openWindow();
     expect(island.registry.windows().open.size() == 1 && island.window()->raised != raised, "again: the same window, brought forward");
+    // Its sidebar's toggle (decision 202): collapsed to a rail and back, kept in the store.
+    island.inWindow(kWindowSidebar);
+    expect(island.window()->content.rail && sidebar == "rail", "the toggle collapses the sidebar to a rail, kept for next time");
+    island.inWindow(kWindowSidebar);
+    expect(!island.window()->content.rail && sidebar.empty(), "...and opens it again");
 
     // The timer page: the time and ▶ across the top, then a card per group: "Tasks", its field, "New group".
     WindowScene timer = island.windowScene();
@@ -240,7 +249,13 @@ void windowTests()
     expect(where && steps && std::get<Text>(where->item).alignEnd &&
                std::abs(steps->frame.x - (where->frame.x + where->frame.width) - t.looseItemSpacing) < 0.5f,
            "the round set against its end, the row's loose gap before the steps");
-    expect(textIn(timer, "Tasks") && textIn(timer, "New group") && !textIn(timer, "Timer"), "the first group, the new group card; no page title");
+    expect(!textIn(timer, "New group") && !textIn(timer, "Timer") && !timer.floating, "the timer alone: no tasks, no page title, nothing floating");
+    // The tasks have a page of their own (decision 202): its title, how many to do, a card per group, "New group".
+    island.showPage(kPomodoroTasksPage);
+    WindowScene tasks = island.windowScene();
+    expect(island.window()->page == kPomodoroTasksPage && textIn(tasks, "Tasks") && textIn(tasks, "Nothing to do in 1 group.") &&
+               textIn(tasks, "New group") && !textIn(tasks, "25:00") && !tasks.floating,
+           "the tasks page: titled, a summary, the first group, the new group card; dormant, no floating timer");
     // "+ Add task" is a button that stays (decision 132): the whole row its click, no field until it's clicked.
     auto writingField = [](const WindowScene& scene) -> const Placed* {
         for (const Placed& p : scene.page)
@@ -248,10 +263,11 @@ void windowTests()
         return nullptr;
     };
     const std::string writeTask = std::string(task_action::kWriteTask) + "1", taskWritten = std::string(task_action::kTaskWritten) + "1";
-    const Placed* addTask = buttonIn(timer, writeTask);
-    float addTaskY = addTask ? addTask->frame.y : -1; // read now: `timer` is reassigned below, which frees what addTask points at
-    expect(addTask && textIn(timer, "Add task") && std::get<Button>(addTask->item).glyph == Glyph::Plus && addTask->litByRow && !writingField(timer),
+    const Placed* addTask = buttonIn(tasks, writeTask);
+    float addTaskY = addTask ? addTask->frame.y : -1;
+    expect(addTask && textIn(tasks, "Add task") && std::get<Button>(addTask->item).glyph == Glyph::Plus && addTask->litByRow && !writingField(tasks),
            "Add task: '+ Add task', a button lit by its row, the whole row its click; no field yet");
+    island.showPage(kPomodoroTimerPage);
 
     // ▶ in the window starts it; the card on the island follows.
     island.inWindow(pomodoro_action::kStart);
@@ -259,6 +275,10 @@ void windowTests()
     timer = island.windowScene();
     expect(buttonIn(timer, pomodoro_action::kStop) && buttonIn(timer, pomodoro_action::kPause) && buttonIn(timer, pomodoro_action::kSkip) &&
            std::get<Button>(buttonIn(timer, pomodoro_action::kStop)->item).enabled, "running: its controls");
+    island.showPage(kPomodoroStatsPage);
+    expect(island.windowScene().floating && island.window()->content.floating->page == kPomodoroTimerPage,
+           "running, the timer floats over another page (decision 202)");
+    island.showPage(kPomodoroTimerPage);
 
     // Stop asks with the host's question over the window (decision 126): Cancel keeps it, Stop ends it.
     island.inWindow(pomodoro_action::kStop);
@@ -281,6 +301,7 @@ void windowTests()
     island.registry.route({ "pomodoro", PomodoroProvider::kPanelId, pomodoro_action::kStopConfirmed, 0 });
     island.send(DialogClosed{});
 
+    island.showPage(kPomodoroTasksPage);
     // Tasks (decisions 105, 132, 193): "Add task" turns into a row being written, in its place, with the keys;
     // Enter adds one above it and keeps the row, empty, at the bottom.
     WindowTyping typing;
@@ -450,13 +471,18 @@ void windowTests()
     expect(!island.window()->dialog && !textIn(page, "Write the report") && textIn(page, "Work") && !island.window()->toast,
            "Delete: the group and its tasks gone; confirmed, no Undo toast");
     // An empty group goes at once, with Undo; the last one leaves a fresh "Tasks".
+    auto groupNamed = [](const WindowScene& scene, const std::string& name) { // a card's name, not the page's title
+        for (const Placed& p : scene.page)
+            if (auto* text = std::get_if<Text>(&p.item); text && text->value == name && p.key.rfind("card.", 0) == 0) return true;
+        return false;
+    };
     island.inWindow(std::string(task_action::kDeleteGroup) + "2");
     page = island.windowScene();
-    expect(!island.window()->dialog && textIn(page, "Tasks") && !textIn(page, "Work") && toastSays("\u201CWork\u201D deleted"),
+    expect(!island.window()->dialog && groupNamed(page, "Tasks") && !textIn(page, "Work") && toastSays("\u201CWork\u201D deleted"),
            "an empty group: no question, deleted at once with a toast; the last one leaves a fresh Tasks");
     island.inWindow(kPomodoroUndo);
     page = island.windowScene();
-    expect(textIn(page, "Work") && !textIn(page, "Tasks"), "undone: Work back, the stand-in gone");
+    expect(textIn(page, "Work") && !groupNamed(page, "Tasks"), "undone: Work back, the stand-in gone");
     // A new group's name question cancelled (decision 194): no group made after all, and no Undo for it.
     std::string savedBefore = savedTasks;
     island.inWindow(task_action::kNewGroup);

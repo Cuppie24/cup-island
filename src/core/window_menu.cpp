@@ -30,7 +30,7 @@ std::optional<std::string> cardMenuOf(const std::string& actionId)
 
 std::optional<std::string> cardHeaderAt(const WindowScene& s, Vec2 point)
 {
-    if (s.dialog || !s.pane.contains(point)) return std::nullopt;
+    if (s.dialog || !s.pane.contains(point) || overFloating(s, point)) return std::nullopt; // a pill over the page is no card (decision 202)
     Vec2 at = toPage(s, point);
     const std::string prefix = "card.", suffix = "/fill";
     for (const Placed& p : s.page) {

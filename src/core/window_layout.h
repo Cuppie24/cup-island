@@ -46,6 +46,10 @@ struct WindowScene {
     // Its toast (decision 121), floating over the page's bottom: pane coordinates, unscrolled. When it goes.
     std::optional<ToastScene> toast;
     std::optional<Ms> toastUntil; // none while the pointer holds it (decision 199)
+    // Its floating pill (WindowContent::floating, decision 202), pane coordinates, unscrolled; on
+    // every page but floatPage, which a click on it outside its buttons shows.
+    std::optional<ToastScene> floating;
+    std::string floatPage;
     std::optional<WindowDialogScene> dialog; // its question (decision 122): over everything under the title bar
     std::optional<MenuScene> menu; // a card's open menu (decision 142), window coordinates: the app's, set after windowLayout
     std::vector<Movable> movables;   // what can be dragged on the page (decision 129), page coordinates
@@ -78,7 +82,7 @@ enum class WindowPart {
     Minimize,
     Maximize, // maximizes it, or restores it
     Close,
-    Page,     // a sidebar entry: `page` says which
+    Page,     // a sidebar entry, or the floating pill outside its buttons: `page` says which
     Content,  // an item that acts: `hit`, its action stamped with the window's id
 };
 struct WindowHit {
@@ -87,6 +91,9 @@ struct WindowHit {
     std::string page;        // Page
 };
 WindowHit windowHitTest(const WindowScene& scene, Vec2 point);
+
+// Over a pill floating on the page (its toast, its floating timer): nothing on the page under it reacts.
+bool overFloating(const WindowScene& scene, Vec2 point);
 
 // A point in the window to the page's own coordinates (scrolled).
 Vec2 toPage(const WindowScene& scene, Vec2 point);

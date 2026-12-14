@@ -37,6 +37,7 @@ void PomodoroProvider::start(Host& host)
     stats_ = loadStats(host_->load(kStatsKey));
     daysOff_ = loadDaysOff(host_->load(kDaysOffKey));
     windowSeen_ = !host_->load(kWindowSeenKey).empty();
+    collapsed_ = host_->load(kSidebarKey) == "rail";
     showDormant();
     // The timer's window from anywhere (decision 160): the card's expand button.
     host_->publishCommands({ { .id = act::kOpenWindow,
@@ -89,6 +90,11 @@ void PomodoroProvider::onAction(const Action& action)
     if (!host_ || (action.activityId != kPanelId && !fromWindow)) return;
     const std::string& id = action.actionId;
     if (id == act::kOpenWindow) return openWindow();
+    if (fromWindow && id == kWindowSidebar) { // its sidebar's toggle (decision 202): kept for next time
+        collapsed_ = !collapsed_;
+        host_->save(kSidebarKey, collapsed_ ? "rail" : "");
+        return showWindow();
+    }
     if (fromWindow && taskAction(action)) return;
     // Reset statistics (decision 071): asks first, over the card or the window (decision 128); confirmed, every day but today goes.
     if (id == act::kResetStats) {
@@ -242,8 +248,13 @@ PomodoroGlance PomodoroProvider::glance() const { return glanceOf(stats_, daysOf
 void PomodoroProvider::showWindow()
 {
     if (!windowOpen_) return;
-    host_->updateWindow(kWindowId, pomodoroWindow({ .session = session_, .tasks = &tasks_, .plan = plan_, .glance = glance(), .daysOff = daysOff_,
-                                                    .fake = fakeRow(), .writingIn = writingIn_ }));
+    host_->updateWindow(kWindowId, pomodoroWindow(windowView()));
+}
+
+PomodoroWindowView PomodoroProvider::windowView() const
+{
+    return { .session = session_, .tasks = &tasks_, .plan = plan_, .glance = glance(), .daysOff = daysOff_, .fake = fakeRow(), .writingIn = writingIn_,
+             .collapsed = collapsed_ };
 }
 
 // The card's expand button (decision 106): the window opens on the timer, or
@@ -253,10 +264,9 @@ void PomodoroProvider::openWindow()
 {
     bool wasOpen = windowOpen_;
     if (!wasOpen) writingIn_.reset(); // a row left open when it closed went with it
-    PomodoroWindowView view{ .session = session_, .tasks = &tasks_, .plan = plan_, .glance = glance(), .daysOff = daysOff_, .fake = fakeRow(),
-                             .writingIn = writingIn_ };
     // No smaller than one group's card beside the rail (decision 149).
-    WindowOpen result = host_->openWindow({ .id = kWindowId, .size = WindowSize::Large, .minSize = tokens().pomodoroWindowMinSize }, pomodoroWindow(view));
+    WindowOpen result =
+        host_->openWindow({ .id = kWindowId, .size = WindowSize::Large, .minSize = tokens().pomodoroWindowMinSize }, pomodoroWindow(windowView()));
     windowOpen_ = result == WindowOpen::Opened || result == WindowOpen::Raised;
     if (windowOpen_ && !wasOpen) deleted_.reset();
     if (windowOpen_ && !windowSeen_) { // seen: the expand button's dot goes, for good (decision 156)
