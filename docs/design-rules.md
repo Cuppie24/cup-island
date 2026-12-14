@@ -60,7 +60,7 @@ styles; the window's layout swaps in its own step, so nothing to remember.
 | A group's label (`Heading`) | | 15 at 600 |
 | A page's name (`PageTitle`) | | 26 at 800 |
 
-A window question's answers as pills (decision 199): `Button::pill`, 36 high,
+A window question's answers as pills (decision 202): `Button::pill`, 36 high,
 a 16 px glyph 8 from its label, sharing an even row; the one to press `filled`.
 
 Room (window-only tokens): a grouped row 11 above and below its content

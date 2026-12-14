@@ -94,7 +94,7 @@ std::optional<Color> inkOf(const Item& item, bool lit)
     if (!button) return std::nullopt;
     // As paint() draws it: the first that applies.
     auto emoji = [](const std::string& s) { return std::any_of(s.begin(), s.end(), [](unsigned char c) { return c >= 0xF0; }); };
-    if (button->pill && button->filled) return button->enabled ? t.islandColor : t.buttonDisabledColor; // on its fill (decision 199)
+    if (button->pill && button->filled) return button->enabled ? t.islandColor : t.buttonDisabledColor; // on its fill (decision 202)
     if (button->pill) return buttonColorOf(*button, lit);
     if (button->primary) return t.islandColor;
     if (button->round || emoji(button->label)) return std::nullopt;
@@ -112,7 +112,7 @@ std::optional<Color> buttonFillOf(const Placed& p, bool lit)
     auto* button = std::get_if<Button>(&p.item);
     if (!button) return std::nullopt;
     const Tokens& t = tokens();
-    // A pill's rounded fill (decision 199): a filled one's as a primary's, softer under the pointer;
+    // A pill's rounded fill (decision 202): a filled one's as a primary's, softer under the pointer;
     // a quiet one's tileColor, brighter under it.
     if (button->pill && !button->filled) return lit && button->enabled ? t.tabSelectedColor : t.tileColor;
     if (button->primary || button->pill) {
@@ -655,7 +655,7 @@ void ElementVisuals::syncFill(View& view, Ms duration)
         if (fill) {
             view.buttonFill = compositor_.CreateColorBrush(toUiColor(*fill)); // new: set, not faded
             wuc::CompositionGeometry geometry{ nullptr };
-            if (button && button->pill) { // the whole frame, its ends round (decision 199)
+            if (button && button->pill) { // the whole frame, its ends round (decision 202)
                 auto pill = compositor_.CreateRoundedRectangleGeometry();
                 pill.Size(toFloat2(size));
                 pill.CornerRadius({ size.y / 2, size.y / 2 });
@@ -714,7 +714,7 @@ void ElementVisuals::paint(View& view)
         } else if (auto* button = std::get_if<Button>(&item)) {
             Color color = white.value_or(buttonColorOf(*button, view.lit));
             // A primary's and a toggle's circle is a shape under this (syncFill, decision 101).
-            if (button->pill) paintPillButton(dc, dw, *button, pixelSize(size), white.value_or(*inkOf(item, view.lit))); // decision 199
+            if (button->pill) paintPillButton(dc, dw, *button, pixelSize(size), white.value_or(*inkOf(item, view.lit))); // decision 202
             else if (button->primary) paintPrimaryButton(dc, dw, *button, pixelSize(size), white);
             else if (button->round) paintRoundButton(dc, dw, *button, size);
             else if (button->quiet) paintLabel(dc, dw, button->label, size, white.value_or(t.captionTextColor), TextStyle::Caption); // a way into more (decision 063)
