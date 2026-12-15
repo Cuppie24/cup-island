@@ -18,6 +18,7 @@ Item scaled(Item item, float scale)
     if (auto* button = std::get_if<Button>(&item)) {
         button->size = std::round(button->size * scale);
         button->glyphSize = std::round(button->glyphSize * scale);
+        button->scale = scale; // a chip: its height, text and wheel (decision 213)
     }
     return item;
 }

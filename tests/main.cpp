@@ -54,6 +54,7 @@ void runWindowThemeTests();
 void runWhatsNewTests();
 void runWindowCardTests();
 void runWindowMenuTests();
+void runWindowWheelTests();
 void runWindowDragTests();
 void runTaskBoardTests();
 void runTaskExportTests();
@@ -112,6 +113,7 @@ int main(int argc, char** argv)
     runWhatsNewTests();
     runWindowCardTests();
     runWindowMenuTests();
+    runWindowWheelTests();
     runWindowDragTests();
     runTaskBoardTests();
     runTaskExportTests();

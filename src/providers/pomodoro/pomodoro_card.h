@@ -25,11 +25,14 @@ inline constexpr const char* kSkip = "skip";   // ends the current phase early, 
 inline constexpr const char* kStop = "stop";                   // only asks (stopQuestion, or in the window); the confirm sends:
 inline constexpr const char* kStopConfirmed = "stop.confirmed";
 inline constexpr const char* kOpenWindow = "window.open"; // the card's expand button: the timer's window (decision 106)
-// The settings page's − and + (decision 044): a step shorter or longer.
+// The card's − and + (decision 044): a step shorter or longer.
 inline constexpr const char* kFocusLess = "plan.focus.less";
 inline constexpr const char* kFocusMore = "plan.focus.more";
 inline constexpr const char* kBreakLess = "plan.break.less";
 inline constexpr const char* kBreakMore = "plan.break.more";
+// The timer page's chips (decision 213): their wheel picks a length, Action::value its index (planLengths).
+inline constexpr const char* kFocusPick = "plan.focus.pick";
+inline constexpr const char* kBreakPick = "plan.break.pick";
 inline constexpr const char* kToggleDayOff = "dayoff."; // + 0 (Monday) .. 6 (Sunday)
 inline constexpr const char* kResetStats = "stats.reset";                     // only asks; its confirm sends:
 inline constexpr const char* kResetStatsConfirmed = "stats.reset.confirmed"; // every day but today cleared (decision 071)

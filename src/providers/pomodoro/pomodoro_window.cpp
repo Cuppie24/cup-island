@@ -26,18 +26,17 @@ std::string days(int n) { return std::to_string(n) + (n == 1 ? " day" : " days")
 
 Row caption(const std::string& text) { return row({ Text{ .value = text, .style = TextStyle::Caption, .centred = true } }, Align::Center); }
 
-// A length (decisions 044, 064): its name, then − the minutes +, grey until
-// pointed at. The minutes keep a column as wide as the longest length, so
-// both rows line up. While a session runs they're dimmed: the plan can't change under it.
-Row planRow(const char* name, Ms length, bool focus, const PomodoroPlan& plan, bool running)
+// A length's chip (decision 213): its phase's dot, its name, the minutes, and a wheel of every
+// length it can be. While a session runs it's dim: the plan can't change under it.
+Button planChip(const char* name, bool focus, const PomodoroPlan& plan, bool running)
 {
     const Tokens& t = tokens();
-    std::string widest = minutes(std::max(t.pomodoroFocusMax, t.pomodoroBreakMax));
-    Button less{ .glyph = Glyph::Minus, .actionId = focus ? act::kFocusLess : act::kBreakLess, .enabled = !running && canAdjust(plan, focus, -1),
-                 .secondary = true };
-    Button more{ .glyph = Glyph::Plus, .actionId = focus ? act::kFocusMore : act::kBreakMore, .enabled = !running && canAdjust(plan, focus, 1),
-                 .secondary = true };
-    return Row{ .items = { itemText(name) }, .trailing = { less, Text{ .value = minutes(length), .centred = true, .sizedAs = widest }, more } };
+    Wheel wheel{ .unit = "min" };
+    for (std::size_t i = 0; i < planLengths(focus); ++i)
+        wheel.options.push_back(std::to_string(((focus ? t.pomodoroFocusStep : t.pomodoroBreakStep) * static_cast<long long>(i + 1)).count() / 60000));
+    wheel.picked = planIndex(plan, focus);
+    return Button{ .glyph = Glyph::Timer, .actionId = focus ? act::kFocusPick : act::kBreakPick, .enabled = !running, .label = name, .pill = true,
+                   .dot = focus ? t.pomodoroFocusColor : t.pomodoroBreakColor, .value = minutes(focus ? plan.focus : plan.rest), .wheel = wheel };
 }
 
 // The statistics are tables (decision 064): rows of three equal columns, a value over its caption.
@@ -110,6 +109,8 @@ WindowSection groupCard(const TaskGroup& g, bool writing)
 // The timer (decision 206, the canvas's "1 · Ring"): a large ring with the phase over the time
 // and the round under it; the session's steps; then stop, the white ⏸ / ▶ and skip, spread down
 // the pane. Dormant: the planned focus, ▶, stop and skip dimmed, so nothing moves when it starts.
+// Under them the plan's chips, Focus and Break, each opening a wheel (decision 213, the canvas's
+// "M · Two chips, a wheel pops up"), dim while a session runs.
 WindowPage timerPage(const PomodoroWindowView& v)
 {
     const Tokens& t = tokens();
@@ -126,7 +127,9 @@ WindowPage timerPage(const PomodoroWindowView& v)
     Row controls{ .items = { control(Glyph::StopSolid, act::kStop), main, control(Glyph::NextSolid, act::kSkip) }, .align = Align::Center,
                   .loose = true }; // looseItemSpacing apart, as the board's 24
     WindowPage page{ .id = kPomodoroTimerPage, .title = "Timer", .glyph = Glyph::Timer, .titled = false };
-    page.stage = { row({ dial }, Align::Center), row({ phaseSteps(s ? phasesDone(*s) : 0, playing) }, Align::Center), controls };
+    bool running = s != nullptr;
+    Row chips{ .items = { planChip("Focus", true, v.plan, running), planChip("Break", false, v.plan, running) }, .align = Align::Center };
+    page.stage = { row({ dial }, Align::Center), row({ phaseSteps(s ? phasesDone(*s) : 0, playing) }, Align::Center), controls, chips };
     return page;
 }
 
@@ -193,25 +196,16 @@ WindowPage statsPage(const PomodoroWindowView& v)
                               .rows = { valuesRow({ std::to_string(std::max(g.finishedToday, g.bestDay)), shortSpent(std::max(g.focusToday, g.bestFocus)),
                                                     days(std::max(g.daysInARow, g.bestRun)) }),
                                         captionsRow({ { "most cycles", false }, { "best focus day", false }, { "best streak", false } }) } });
-    // Reset asks with the host's question over the window (decision 128).
-    page.sections.push_back({ .rows = { groupItem(itemText("Reset statistics", "Every day before today is cleared."),
-                                                  { Button{ .glyph = Glyph::Reset, .actionId = act::kResetStats, .compact = true } }) } });
-    return page;
-}
-
-// The timer's settings (decisions 061, 064): the plan, then a circle per weekday for days off.
-WindowPage settingsPage(const PomodoroWindowView& v)
-{
+    // Days off (decision 061), here since the timer's own settings went onto its page (decision 213):
+    // beside the streak they keep. A circle a weekday, Monday first; a lit one is off.
     static const char* const kDayNames[] = { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" };
-    bool running = v.session.has_value();
-    WindowPage page{ .id = kPomodoroSettingsPage, .title = "Settings", .subtitle = "The plan, and the days that don't count.", .glyph = Glyph::Settings,
-                     .atFoot = true };
-    page.sections.push_back({ .title = running ? "Plan · while the timer runs, it stays as it is" : "Plan",
-                              .rows = { planRow("Focus", v.plan.focus, true, v.plan, running), planRow("Break", v.plan.rest, false, v.plan, running) } });
-    Row circles{ .align = Align::Center }; // Monday first; a lit one is off
+    Row circles{ .align = Align::Center };
     for (std::size_t i = 0; i < v.daysOff.size(); ++i)
         circles.items.push_back(Button{ .actionId = act::kToggleDayOff + std::to_string(i), .on = v.daysOff[i], .label = kDayNames[i], .round = true });
     page.sections.push_back({ .title = "Days off", .rows = { circles, caption("A day off doesn't break your days in a row.") } });
+    // Reset asks with the host's question over the window (decision 128).
+    page.sections.push_back({ .rows = { groupItem(itemText("Reset statistics", "Every day before today is cleared."),
+                                                  { Button{ .glyph = Glyph::Reset, .actionId = act::kResetStats, .compact = true } }) } });
     if (v.fake) { // Debug builds: try the statistics with a made-up history, never saved
         const char* const shown[] = { "Real", "3 in a row, best 5", "New records" };
         page.sections.push_back({ .title = "Debug",
@@ -229,7 +223,7 @@ WindowContent pomodoroWindow(const PomodoroWindowView& v)
     // No "Productivity" in the title bar: the sidebar's heading says it (decision 202).
     return { .title = "Productivity",
              .accent = accent,
-             .pages = { tasksPage(v), timerPage(v), statsPage(v), settingsPage(v) }, // tasks first, and shown first (decision 206)
+             .pages = { tasksPage(v), timerPage(v), statsPage(v) }, // tasks first, and shown first (decision 206); no settings page (decision 213)
              .rail = v.collapsed,
              .collapsible = true,
              .floating = floatingTimer(v) };

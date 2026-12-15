@@ -127,6 +127,13 @@ void PomodoroProvider::onAction(const Action& action)
         showAll();
         return;
     }
+    // A chip's wheel (decision 213): the length it's turned to, while dormant; kept, and shown at once.
+    if (!session_ && (id == act::kFocusPick || id == act::kBreakPick) && action.value >= 0) {
+        plan_ = pickPlan(plan_, id == act::kFocusPick, static_cast<std::size_t>(action.value + 0.5f));
+        host_->save(kPlanKey, savePlan(plan_));
+        showAll();
+        return;
+    }
     // The plan, while dormant (decision 044): kept, and shown at once.
     bool focusStep = id == act::kFocusLess || id == act::kFocusMore;
     if (!session_ && (focusStep || id == act::kBreakLess || id == act::kBreakMore)) {

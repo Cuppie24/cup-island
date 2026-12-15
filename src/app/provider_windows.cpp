@@ -14,6 +14,7 @@
 #include "core/window_layout.h"
 #include "core/window_menu.h"
 #include "core/window_placement.h"
+#include "core/window_wheel.h"
 #include "platform/displays.h"
 #include "platform/log.h"
 #include "platform/provider_window.h"
@@ -61,6 +62,9 @@ struct Shown {
     std::optional<WindowDrag> drag;
     DropTarget target;
     std::optional<Menu> menu; // a card's open menu (decision 142): `row` is its card's id
+    // A chip's open wheel (decision 213): the chip's action. A turn's part of a step waits in wheelRest.
+    std::optional<std::string> wheel;
+    float wheelRest = 0;
 };
 
 WindowHooks g_hooks;
@@ -199,6 +203,9 @@ void relayout(Shown& s)
     // A card's menu (decision 142): under its "…"; a question, or its card or items gone, closes it.
     if (s.menu && !s.scene.dialog && !s.drag) s.scene.menu = placeWindowMenu(*w, s.scene, *s.menu, now, g_hooks.measure);
     if (!s.scene.menu) s.menu.reset();
+    // A chip's wheel (decision 213): over its chip, at the option it has picked; a question, or the chip gone or dim, closes it.
+    if (s.wheel && !s.drag) s.scene.wheel = placeWheel(s.scene, *s.wheel);
+    if (!s.scene.wheel) s.wheel.reset(), s.wheelRest = 0;
     s.scroll = s.scene.scroll;
     {
         WindowColours colours;
@@ -231,7 +238,7 @@ void showHover(Shown& s)
     float radius = 0;
     std::string pageRow;
     std::string pageCard;
-    if (s.pointer && !s.drag && !s.menu) { // carrying something, or a menu open: nothing under it lights
+    if (s.pointer && !s.drag && !s.menu && !s.wheel) { // carrying something, a menu or a wheel open: nothing under it lights
         pageRow = windowRowAt(s.scene, *s.pointer);
         pageCard = windowCardAt(s.scene, *s.pointer);
         WindowHit hit = windowHitTest(s.scene, *s.pointer);
@@ -251,11 +258,11 @@ void showHover(Shown& s)
         WindowColours colours;
         s.window->setHovered(key, nav, row, radius, pageRow, pageCard);
         // The floating timer's body lights as a whole: a click there opens its page (decision 210).
-        s.window->setFloatHovered(s.pointer && !s.drag && !s.menu && overFloatingBody(s.scene, *s.pointer));
+        s.window->setFloatHovered(s.pointer && !s.drag && !s.menu && !s.wheel && overFloatingBody(s.scene, *s.pointer));
     }
     // The grab cursor (decisions 143, 144): a closed hand carrying a card, an open one over what picks one up.
     using Grab = platform::ProviderWindow::Grab;
-    bool over = !s.drag && s.pointer && !s.menu && [&] {
+    bool over = !s.drag && s.pointer && !s.menu && !s.wheel && [&] {
         auto what = movableAt(s.scene, *s.pointer);
         return what && what->card;
     }();
@@ -305,9 +312,40 @@ bool openMenu(Shown& s, const std::string& actionId)
     const OpenWindow* w = findWindow(g_hooks.registry->windows(), s.key);
     bool same = s.menu && s.menu->row == *card;
     s.menu = same || !w ? std::nullopt : openCardMenu(*w, *card);
+    s.wheel.reset(); // one thing open at a time (decision 213)
     relayout(s);
     showHover(s);
     return true;
+}
+
+// A chip with a wheel (decision 213): its wheel opens over it, or closes if it was open.
+bool openWheel(Shown& s, const std::string& actionId)
+{
+    auto chip = wheelChipOf(s.scene, actionId);
+    if (!chip) return false;
+    bool same = s.wheel == *chip;
+    s.wheel = same ? std::nullopt : chip;
+    s.wheelRest = 0;
+    s.menu.reset();
+    relayout(s);
+    showHover(s);
+    return true;
+}
+
+// The wheel closes: it shrinks back into its chip.
+void closeWheel(Shown& s)
+{
+    s.wheel.reset();
+    s.wheelRest = 0;
+    relayout(s);
+    showHover(s);
+}
+
+// The wheel turned or an option on it picked: the chip's action goes at once, and the provider's
+// republished chip turns the wheel (placeWheel follows its `picked`).
+void turnWheel(Shown& s, const std::optional<Action>& action)
+{
+    if (action) g_hooks.registry->route(*action);
 }
 
 // A right-click (decision 196): on a card's header, its menu at the pointer;
@@ -317,8 +355,9 @@ void rightClick(Shown& s, Vec2 p)
     const OpenWindow* w = findWindow(g_hooks.registry->windows(), s.key);
     auto card = cardHeaderAt(s.scene, p);
     std::optional<Menu> menu = card && w ? openCardMenu(*w, s.scene, *card, p) : std::nullopt;
-    if (!menu && !s.menu) return;
+    if (!menu && !s.menu && !s.wheel) return;
     s.menu = menu;
+    s.wheel.reset();
     relayout(s);
     showHover(s);
 }
@@ -332,7 +371,7 @@ void act(Shown& s, const WindowHit& hit)
             registry.closeWindowToast(s.key, *id);
         else if (s.scene.dialog && answersDialog(hit.hit->action.actionId))
             answer(s, hit.hit->action.actionId == kDialogConfirm ? kDialogConfirm : hit.hit->action.actionId == kDialogSecond ? kDialogSecond : kDialogCancel); // its field's text with it
-        else if (!openMenu(s, hit.hit->action.actionId))
+        else if (!openMenu(s, hit.hit->action.actionId) && !openWheel(s, hit.hit->action.actionId))
             registry.route(hit.hit->action);
         break;
     case WindowPart::Page: registry.windowPageShown(s.key, hit.page); break;
@@ -381,6 +420,16 @@ void key(const WindowKey& id, WPARAM vk)
         if (s->menu) s->menu->lit = lit;
         relayout(*s);
         showHover(*s);
+        return;
+    }
+    // A chip's wheel (decision 213) takes the keys while it's open: Up and Down turn it, Home and End
+    // go to its ends, Esc, Enter, Space and Tab close it, the option it's on kept.
+    if (s->wheel && s->scene.wheel) {
+        const WheelScene& w = *s->scene.wheel;
+        if (vk == VK_UP || vk == VK_DOWN) turnWheel(*s, wheelStep(s->scene, w, vk == VK_UP ? -1 : 1));
+        else if (vk == VK_HOME || vk == VK_END) turnWheel(*s, wheelPick(s->scene, w, vk == VK_HOME ? 0 : w.options.size() - 1));
+        else if (vk == VK_PRIOR || vk == VK_NEXT) turnWheel(*s, wheelStep(s->scene, w, vk == VK_PRIOR ? -3 : 3));
+        else if (vk == VK_ESCAPE || vk == VK_RETURN || vk == VK_SPACE || vk == VK_TAB) closeWheel(*s);
         return;
     }
     // A question (decision 122) takes the keys: Esc cancels, Enter confirms, nothing reaches the page under it.
@@ -543,6 +592,7 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
             holdToastUnder(*s);
             if (carry(*s, p)) return; // a drag (decision 129)
             pressMoved(*s, p);
+            if (s->wheel) return; // a wheel open (decision 213): nothing under it lights
             if (s->menu) { // the item under the pointer lights (decision 142)
                 std::optional<std::size_t> lit = s->scene.menu ? menuItemAt(*s->scene.menu, p) : std::nullopt;
                 if (lit && lit != s->menu->lit) {
@@ -574,6 +624,18 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
             relayout(*s);
             showHover(*s);
             return;
+        }
+        // A chip's wheel open (decision 213): an option on it is picked, the one in its band closes it;
+        // anywhere else closes it, and does nothing more (its own chip too: a second click closes it).
+        if (s->wheel) {
+            const std::optional<WheelScene>& w = s->scene.wheel;
+            if (w && w->frame.contains(p)) {
+                std::optional<std::size_t> option = wheelOptionAt(*w, p);
+                if (option && *option != w->picked) return turnWheel(*s, wheelPick(s->scene, *w, *option));
+                if (option) return closeWheel(*s);
+                return; // its padding
+            }
+            return closeWheel(*s);
         }
         // Something that moves (decision 129): held until it's carried far enough to be a drag,
         // or let go (a click, as before). Not text being edited: a press there places the caret.
@@ -615,6 +677,11 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
     c.onWheel = [id](Vec2, float notches) {
         Shown* s = find(id);
         if (!s) return;
+        if (s->wheel && s->scene.wheel) { // a chip's wheel open (decision 213): the wheel turns, not the page
+            int steps = wheelSteps(notches, s->wheelRest);
+            if (steps != 0) turnWheel(*s, wheelStep(s->scene, *s->scene.wheel, steps));
+            return;
+        }
         s->scroll -= notches * 3 * tokens().smallButtonSize; // three small rows a notch
         relayout(*s);
         showHover(*s);

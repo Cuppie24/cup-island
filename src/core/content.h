@@ -39,8 +39,9 @@ enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Sour
 // controls, the floating timer's (decision 206). Both tabular, their colons quiet.
 // Lyric, LyricSung: a line on a page of lyrics, and the one being sung, bigger and bright; sized so
 // the page shows five lines, to be read from across a desk (decision 180).
+// WheelValue, WheelPicked: a wheel's options (Button::wheel), and the one in its band, big and bright (decision 213).
 enum class TextStyle { Title, Body, Caption, Digits, Display, Heading, Result, ResultDetail, PageTitle, Hero, CardTitle,
-                       WindowTitle, WindowBody, WindowCaption, Lyric, LyricSung, WindowHero, WindowDigits };
+                       WindowTitle, WindowBody, WindowCaption, Lyric, LyricSung, WindowHero, WindowDigits, WheelValue, WheelPicked };
 
 // sRGB plus opacity. As an activity's accent (decision 010) it tints only
 // live data: progress fills (bar and ring), the current step, waveform bars.
@@ -147,6 +148,15 @@ struct Icon {
     bool disabled = false; // buttonDisabledColor: the glyph of a button with nothing to do (the tab row's arrows with one page, decision 118)
     bool operator==(const Icon&) const = default;
 };
+// Options picked on a wheel that opens over a chip (Button::wheel, decision 213): a short column
+// of them in a raised panel, the picked one in a band in its middle, scrolled through.
+struct Wheel {
+    std::vector<std::string> options; // "15", "20", ... in order
+    std::size_t picked = 0;
+    std::string unit;                 // "min": beside the picked one in its band
+    bool operator==(const Wheel&) const = default;
+};
+
 struct Button {
     Glyph glyph = Glyph::Play;
     std::string actionId; // sent back to the provider when clicked
@@ -184,6 +194,15 @@ struct Button {
     // In a Row::even, as wide as its share: a window question's answers side by side.
     bool pill = false;
     bool filled = false;
+    // A chip (decision 213): a pill with a dot in this colour where its glyph is, its label quiet
+    // and `value` after it bright ("● Focus 25 min"). A setting shown where it's used.
+    std::optional<Color> dot;
+    std::string value;
+    // A click opens this wheel over it instead of sending its action; an option picked there sends
+    // Action{actionId, value = its index}. Not with `filled`.
+    std::optional<Wheel> wheel;
+    // A pill drawn this many times its size, text and all: grown with its page (decision 209). Host-set.
+    float scale = 1;
     // Sizes of its own, from tokens, where a design gives them (decision 206): its circle or
     // square, and its glyph. 0: its kind's (compact, large, primary...).
     float size = 0;

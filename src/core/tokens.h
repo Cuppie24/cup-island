@@ -211,6 +211,10 @@ struct Tokens {
     float lyricFontWeight = 600;
     float lyricSungFontSize = 28;
     float lyricSungFontWeight = 800;
+    float wheelValueFontSize = 16;   // a wheel's options (decision 213)
+    float wheelValueFontWeight = 700;
+    float wheelPickedFontSize = 24;  // ...and the one in its band
+    float wheelPickedFontWeight = 800;
     float heroFontWeight = 800;    // heavy: the card's timer reads from across the desk (decision 107)
     float headingFontWeight = 600; // a group's label is quiet: its group's background sets it apart (decision 090)
     float pageTitleFontWeight = 800; // heavier: the page's one name (decision 112)
@@ -271,6 +275,9 @@ struct Tokens {
     float pillButtonPadding = 16;  // ...its content this far in from each end, at least
     float pillGlyphSize = 16;      // ...its glyph
     float pillGlyphGap = 8;        // ...between its glyph and its label
+    float chipPadding = 14;        // a chip (Button::dot/value, decision 213): its content this far in from each end
+    float chipDotSize = 8;         // ...its dot
+    float chipGap = 8;             // ...between its dot, its name and its value
     float largeButtonSize = 40;      // Button::large: a card's main controls beside its ▶ (media's skips, decision 107)
     float largeButtonGlyphSize = 20;
     float buttonPressScale = 0.85f;
@@ -539,6 +546,20 @@ struct Tokens {
     Ms toastNoteDuration{ 2500 }; // ...one with no button, only a note ("Copied as Markdown"), sooner, with no bar (decision 204)
     Ms toastSlideDuration{ 260 }; // ...and slides up from below the card's edge, fading in, and back down, over this
     Ms menuOpenDuration{ 140 };   // a row's menu grows and fades in from where it opens, over this (decision 086); it goes at once
+    // A chip's wheel (decision 213): a raised panel over its chip, wheelGap above it (below where
+    // there's no room), wheelWidth wide, wheelRows options wheelRowHeight apart in it, wheelPadding
+    // in from its edges; the picked one in a band wheelBandHeight tall across its middle.
+    float wheelWidth = 140;
+    float wheelRowHeight = 32;
+    float wheelBandHeight = 40;
+    std::size_t wheelRows = 5;
+    float wheelPadding = 8;
+    float wheelRadius = 16;
+    float wheelGap = 12;
+    Ms wheelOpenDuration{ 200 };   // it grows and fades in from its chip over this...
+    Ms wheelCloseDuration{ 150 };  // ...and shrinks back into it, fading out, over this
+    Ms wheelScrollDuration{ 220 }; // a step of the wheel glides its options over this
+    Ms stepFadeDuration{ 300 };    // a step's new colour, a chip's new value, a window's timer ring paused or running: faded over this
     // A provider may open a window, or bring one to the front, only this
     // soon after the user acted on it (decision 104): nothing pops up by itself.
     Ms windowOpenGrace{ 3000 };

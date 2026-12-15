@@ -135,6 +135,22 @@ struct MenuScene {
     bool operator==(const MenuScene&) const = default;
 };
 
+// A chip's open wheel (Button::wheel, decision 213), laid out: window coordinates. Its options
+// are a column that scrolls under a fixed band; the platform glides the column to `position`.
+struct WheelScene {
+    std::string actionId;          // the chip's: another chip's wheel opens afresh
+    Rect frame;                    // the raised panel
+    float radius = 0;
+    Vec2 from;                     // it grows from here, and shrinks back to it: its chip's nearest edge's middle
+    Rect band;                     // the picked option's band, across its middle
+    float rowHeight = 0;           // options this far apart; option i's middle at the band's when position is i
+    std::vector<std::string> options;
+    std::string unit;              // at the band's right ("min")
+    std::size_t picked = 0;        // the option in the band: where the column rests
+    float scale = 1;               // its chip's (decision 209): text and sizes grown with it
+    bool operator==(const WheelScene&) const = default;
+};
+
 struct Scene {
     Mode mode = Mode::Idle;
     Vec2 size;                     // pill target size, render-layer coordinates

@@ -63,7 +63,7 @@ void sidebarTests()
     WindowScene open = windowLayout(productivity(view, kPomodoroTimerPage), kSize, 0, Ms{ 0 });
     const Placed* heading = sideText(open, "Productivity");
     const Placed* toggle = sideButton(open);
-    expect(!open.rail && open.sidebar && open.sidebar->width == t.windowSidebarWidth && open.nav.size() == 4, "open: the sidebar, a page each");
+    expect(!open.rail && open.sidebar && open.sidebar->width == t.windowSidebarWidth && open.nav.size() == 3, "open: the sidebar, a page each");
     expect(heading && std::get<Text>(heading->item).style == TextStyle::WindowTitle && std::abs(middle(heading->frame) - (headTop + head / 2)) < 0.5f,
            "its heading: the window's title, windowHeadingLift up into the title bar's bottom");
     expect(!chromeHasText(open), "no title in the title bar: the heading says it");
@@ -72,9 +72,9 @@ void sidebarTests()
                std::abs(middle(toggle->frame) - middle(heading->frame) - t.windowHeadingToggleNudge) < 0.5f &&
                std::abs(toggle->frame.x + toggle->frame.width - (t.windowSidebarWidth - t.windowSidebarInset)) < 0.5f,
            "the toggle: as bright and big as the pages' icons, on the heading's middle (nudged as on the board), at the sidebar's right");
-    expect(open.nav[0].frame.y == headTop + head && open.nav[0].page == kPomodoroTasksPage && open.nav[1].page == kPomodoroTimerPage && open.nav[3].page == kPomodoroSettingsPage &&
-               open.nav[3].frame.y > open.nav[2].frame.y + 100,
-           "the pages straight under it, tasks first (decision 206); settings at the foot");
+    expect(open.nav[0].frame.y == headTop + head && open.nav[0].page == kPomodoroTasksPage && open.nav[1].page == kPomodoroTimerPage && open.nav[2].page == kPomodoroStatsPage &&
+               open.nav.size() == 3,
+           "the pages straight under it, tasks first (decision 206); no settings page (decision 213)");
     WindowHit hit = windowHitTest(open, centre(toggle->frame));
     expect(hit.part == WindowPart::Content && hit.hit && hit.hit->action.actionId == kWindowSidebar &&
                hit.hit->action.windowId == PomodoroProvider::kWindowId && hit.hit->action.providerId == "pomodoro",
@@ -113,26 +113,30 @@ void stageTests()
     PomodoroWindowView view{ .tasks = &board };
     auto column = [&](Vec2 size) {
         WindowScene s = windowLayout(productivity(view, kPomodoroTimerPage), size, 0, Ms{ 0 });
-        const Placed *ring = nullptr, *steps = nullptr, *play = nullptr, *stop = nullptr;
+        const Placed *ring = nullptr, *steps = nullptr, *play = nullptr, *stop = nullptr, *chip = nullptr;
         for (const Placed& p : s.page) {
+            if (auto* b = std::get_if<Button>(&p.item); b && b->actionId == act::kFocusPick) chip = &p;
             if (std::holds_alternative<Dial>(p.item)) ring = &p;
             if (std::holds_alternative<Steps>(p.item)) steps = &p;
             if (auto* b = std::get_if<Button>(&p.item); b && b->actionId == act::kStart) play = &p;
             if (auto* b = std::get_if<Button>(&p.item); b && b->actionId == act::kStop) stop = &p;
         }
-        expect(ring && steps && play && stop, "the timer page: its ring, steps and controls");
-        return std::tuple{ s, ring ? *ring : Placed{}, steps ? *steps : Placed{}, play ? *play : Placed{}, stop ? *stop : Placed{} };
+        expect(ring && steps && play && stop && chip, "the timer page: its ring, steps, controls and the plan's chips");
+        return std::tuple{ s, ring ? *ring : Placed{}, steps ? *steps : Placed{}, play ? *play : Placed{}, stop ? *stop : Placed{}, chip ? *chip : Placed{} };
     };
-    auto [small, ring1, steps1, play1, stop1] = column({ 900, 620 });
+    auto [small, ring1, steps1, play1, stop1, chip1] = column({ 900, 620 });
     expect(stageScale({ small.pane.width, small.pane.height }) == 1 && ring1.frame.width == std::round(t.windowDialSize) &&
                play1.frame.width == t.windowStagePrimarySize,
            "an ordinary window: the board's sizes");
-    auto [big, ring2, steps2, play2, stop2] = column({ 2560, 1382 }); // a maximized window on a 1440p screen
+    auto [big, ring2, steps2, play2, stop2, chip2] = column({ 2560, 1382 }); // a maximized window on a 1440p screen
     float s = stageScale({ big.pane.width, big.pane.height });
     expect(s == t.windowStageMaxScale && ring2.frame.width == std::round(t.windowDialSize * s) &&
                play2.frame.width == std::round(t.windowStagePrimarySize * s) && steps2.frame.height == std::round(steps1.frame.height * s),
            "a big one: the ring, the steps and the controls grown as one, up to windowStageMaxScale");
-    float top = ring2.frame.y, bottom = play2.frame.y + play2.frame.height;
+    expect(chip1.frame.height == std::round(t.pillButtonHeight) && chip2.frame.height == std::round(t.pillButtonHeight * s) &&
+               std::get<Button>(chip2.item).scale == s && std::abs(chip2.frame.width - chip1.frame.width * s) <= 4,
+           "the plan's chips grow with it too (decision 213)");
+    float top = ring2.frame.y, bottom = chip2.frame.y + chip2.frame.height;
     expect(std::abs((top + bottom) / 2 - big.pane.height / 2) < 1.0f && std::abs(ring2.frame.x + ring2.frame.width / 2 - big.pane.width / 2) < 1.0f,
            "...one composition in the pane's middle, not spread down it");
     expect(std::abs(steps2.frame.y - (ring2.frame.y + ring2.frame.height) - std::round(t.windowStageGap * s)) < 0.5f &&
@@ -194,7 +198,7 @@ void floatingTests()
     expect(overFloatingBody(tasks, inWindow(centre(time->frame))) && !overFloatingBody(tasks, inWindow(centre(buttons[1]->frame))) &&
                !overFloatingBody(tasks, inWindow({ pill.frame.x - 20, pill.frame.y })),
            "its body is hovered as a whole; not over its buttons, not beside it");
-    WindowScene settings = windowLayout(productivity(view, kPomodoroSettingsPage), kSize, 0, Ms{ 0 }, measure);
+    WindowScene settings = windowLayout(productivity(view, kPomodoroStatsPage), kSize, 0, Ms{ 0 }, measure);
     expect(settings.floating && settings.floating->frame == pill.frame, "on every other page, in the same place");
 
     PomodoroSession paused = session;

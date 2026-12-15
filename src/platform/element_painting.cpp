@@ -1,5 +1,6 @@
 #include "platform/element_painting.h"
 
+#include "core/chip.h"
 #include "core/item_metrics.h"
 #include "core/keycaps.h"
 #include "core/segments.h"
@@ -241,6 +242,8 @@ TextLook lookOf(TextStyle style)
     case TextStyle::LyricSung: return { t.lyricSungFontSize, t.titleTextColor, t.lyricSungFontWeight };
     case TextStyle::WindowHero: return { t.windowHeroFontSize, t.titleTextColor, t.windowHeroFontWeight }; // decision 206
     case TextStyle::WindowDigits: return { t.windowDigitsFontSize, t.titleTextColor, t.windowDigitsFontWeight };
+    case TextStyle::WheelValue: return { t.wheelValueFontSize, t.titleTextColor, t.wheelValueFontWeight }; // decision 213
+    case TextStyle::WheelPicked: return { t.wheelPickedFontSize, t.titleTextColor, t.wheelPickedFontWeight };
     }
     return { t.bodyFontSize, t.bodyTextColor, t.bodyFontWeight };
 }
@@ -248,7 +251,7 @@ TextLook lookOf(TextStyle style)
 // Times, drawn with tabular figures so they don't jitter as they tick (decision 094).
 bool figures(TextStyle style)
 {
-    return style == TextStyle::Digits || style == TextStyle::Display || style == TextStyle::Hero || style == TextStyle::WindowHero ||
+    return style == TextStyle::WheelValue || style == TextStyle::WheelPicked || style == TextStyle::Digits || style == TextStyle::Display || style == TextStyle::Hero || style == TextStyle::WindowHero ||
            style == TextStyle::WindowDigits;
 }
 
@@ -548,6 +551,28 @@ void paintPillButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button& b
     paintGlyph(dc, dw, button.glyph, t.pillGlyphSize, Vec2{ glyph, size.y }, color);
     dc->SetTransform(was);
     if (!label.empty()) drawString(dc, dw, f.get(), label, D2D1::RectF(x + glyph + gap, 0, std::min(size.x, x + glyph + gap + labelWidth + 1), size.y), color);
+}
+
+void paintChip(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button& button, Vec2 size)
+{
+    const Tokens& t = tokens();
+    // Where core put its parts (core/chip.h), measured as DirectWrite draws them, so they sit where it laid them out.
+    ChipParts p = chipParts(button, [dw](const Text& text) { return measureText(dw, text); });
+    float x = std::max(0.0f, std::round((size.x - p.width) / 2)); // its frame may be wider: a share of an even row
+    auto dim = [&](Color c) { return button.enabled ? c : t.buttonDisabledColor; };
+    if (button.dot && p.dot > 0) {
+        Color dot = *button.dot;
+        if (!button.enabled) dot.a = static_cast<std::uint8_t>(std::lround(dot.a * 0.35f)); // a running timer's: its colour kept, faint
+        float r = p.dot / 2;
+        dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x + p.dotX + r, size.y / 2), r, r), brushOf(dc, dot).get());
+    }
+    if (!p.label.value.empty())
+        drawString(dc, dw, formatOf(dw, p.label).get(), widen(p.label.value), D2D1::RectF(x + p.labelX, 0, x + p.labelX + p.labelWidth + 1, size.y),
+                   dim(t.bodyTextColor));
+    // The value bright among quiet words (decision 068).
+    if (!p.value.value.empty())
+        drawString(dc, dw, formatOf(dw, p.value).get(), widen(p.value.value), D2D1::RectF(x + p.valueX, 0, x + p.valueX + p.valueWidth + 1, size.y),
+                   dim(t.titleTextColor));
 }
 
 void paintRoundButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button& button, Vec2 size)

@@ -210,9 +210,9 @@ void providerTests()
     Timer timer;
     expect(timer.today3() == "0 0m 0" && timer.streak() == "0", "a first run: today's values, no days in a row");
     auto first = timer.statsPage();
-    expect(first.size() == 7 && first[0] == "Today" && first[1] == "0 0m 0" && first[2] == "cycles focus time days in a row" &&
+    expect(first.size() == 10 && first[0] == "Today" && first[1] == "0 0m 0" && first[2] == "cycles focus time days in a row" &&
            first[3] == "🏆 Personal records" && first[4] == "0 0m 0 days" && first[5] == "most cycles best focus day best streak" &&
-           first[6] == "Reset statistics · Every day before today is cleared.",
+           first[6] == "Days off" && first[7] == "Mo Tu We Th Fr Sa Su" && first[9] == "Reset statistics · Every day before today is cleared.",
            "the statistics page: today, the records (each a value over its caption), then Reset");
 
     timer.session();
@@ -356,11 +356,11 @@ void resetTests()
     expect(timer.stats().days.size() == 1, "confirmed: cleared");
 }
 
-// Debug builds: the settings page's row steps through made-up histories, never saved.
+// Debug builds: the statistics page's row steps through made-up histories, never saved.
 void fakeStatsTests()
 {
     Timer plain;
-    expect(plain.lines(kPomodoroSettingsPage).back() != "Debug" && !plain.section(kPomodoroSettingsPage, "Debug"), "Release: no debug row");
+    expect(plain.lines(kPomodoroStatsPage).back() != "Debug" && !plain.section(kPomodoroStatsPage, "Debug"), "Release: no debug row");
     std::string before = plain.store[PomodoroProvider::kStatsKey];
     auto shown = plain.statsPage();
     plain.inWindow(pomodoro_action::kFakeStats);
@@ -369,7 +369,7 @@ void fakeStatsTests()
     Timer timer(/* debug */ true);
     timer.session();
     std::string real = timer.store[PomodoroProvider::kStatsKey];
-    expect(timer.lines(kPomodoroSettingsPage).back() == "Fake statistics · Real", "Debug: a Fake statistics row");
+    expect(timer.lines(kPomodoroStatsPage).back() == "Fake statistics · Real", "Debug: a Fake statistics row, last on the statistics page");
     timer.inWindow(pomodoro_action::kFakeStats);
     expect(timer.today3() == "2 3h 20m 🔥 3" && timer.todayCaptions() == "cycles focus time days in a row" &&
            timer.records() == "4 6h 40m 5 days", "fake 1: records to beat, a fire");
@@ -382,7 +382,8 @@ void fakeStatsTests()
     expect(timer.today3() == "1 1h 40m 1", "the third click: the real statistics again");
 }
 
-// The timer's settings, a page of its window (decisions 061, 106): the plan, then the days off.
+// The timer's settings left their page (decision 213): the plan is two chips on the timer's page,
+// the days off a group on the statistics page, beside the streak they keep.
 void settingsPageTests()
 {
     Timer timer;
@@ -390,24 +391,28 @@ void settingsPageTests()
     expect(top.trailing.size() == (kPomodoroWindowReady ? 1u : 0u) &&
                (!kPomodoroWindowReady || std::get<Button>(top.trailing[0]).actionId == pomodoro_action::kOpenWindow),
            "the card's header: at most the window's button (hidden till it's ready); settings are a page of it (decision 107)");
-    auto texts = timer.lines(kPomodoroSettingsPage);
-    const WindowSection* off = timer.section(kPomodoroSettingsPage, "Days off");
-    expect(texts.size() == 6 && texts[0] == "Plan" && texts[1].rfind("Focus", 0) == 0 && texts[2].rfind("Break", 0) == 0 && texts[3] == "Days off" &&
-           off && off->rows[0].items.size() == 7, "the page: the plan, then one row of seven round days");
-    auto day = [&](std::size_t i) { return std::get<Button>(timer.section(kPomodoroSettingsPage, "Days off")->rows[0].items[i]); };
+    const WindowSection* off = timer.section(kPomodoroStatsPage, "Days off");
+    expect(off && off->rows[0].items.size() == 7 && off->rows[1].items.size() == 1, "statistics: one row of seven round days, a caption under it");
+    auto day = [&](std::size_t i) { return std::get<Button>(timer.section(kPomodoroStatsPage, "Days off")->rows[0].items[i]); };
     expect(day(0).label == "Mo" && day(6).label == "Su" && day(0).round && day(0).on == false, "Monday first, none off");
 
     timer.inWindow(std::string(pomodoro_action::kToggleDayOff) + "5");
     expect(day(5).on == true && day(4).on == false, "Saturday off: lit");
     expect(loadDaysOff(timer.store[PomodoroProvider::kDaysOffKey])[5], "kept in the store");
-    auto before = timer.lines(kPomodoroSettingsPage);
+    auto before = timer.lines(kPomodoroStatsPage);
     timer.inWindow(std::string(pomodoro_action::kToggleDayOff) + "9");
-    expect(timer.lines(kPomodoroSettingsPage) == before, "no such day: nothing changes");
+    expect(timer.lines(kPomodoroStatsPage) == before, "no such day: nothing changes");
 
-    // Running: the plan says it waits; the − and + are dimmed.
+    // The chips: the timer page's last row, Focus then Break, each with its wheel.
+    auto chip = [&](std::size_t i) { return std::get<Button>(timer.page(kPomodoroTimerPage)->stage.back().items[i]); };
+    expect(chip(0).label == "Focus" && chip(0).value == "25 min" && chip(0).dot && chip(0).wheel && chip(0).wheel->unit == "min" &&
+               chip(0).wheel->options.front() == "5" && chip(0).wheel->options.back() == "120" && chip(0).wheel->options[chip(0).wheel->picked] == "25",
+           "Focus 25 min, a wheel of 5 to 120, on 25");
+    expect(chip(1).label == "Break" && chip(1).value == "5 min" && chip(1).wheel->options.size() == 60 && chip(1).wheel->picked == 4,
+           "Break 5 min, a wheel of 1 to 60");
+    // Running: the chips are dim; a pick then changes nothing.
     timer.act(pomodoro_action::kStart);
-    const WindowSection* plan = timer.page(kPomodoroSettingsPage) ? &timer.page(kPomodoroSettingsPage)->sections[0] : nullptr;
-    expect(plan && plan->title.rfind("Plan · ", 0) == 0 && !std::get<Button>(plan->rows[0].trailing[0]).enabled, "running: the plan dimmed, and says why");
+    expect(!chip(0).enabled && !chip(1).enabled, "running: the plan's chips dimmed");
 }
 
 } // namespace
