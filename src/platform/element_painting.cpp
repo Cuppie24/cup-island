@@ -671,6 +671,13 @@ void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float f
     }
     // Fire (days in a row, decision 061) is an emoji: Segoe UI Emoji, on every Windows 10 and 11, drawn in its own colours.
     bool emoji = glyph == Glyph::Fire;
+    // An icon at one of the font's own sizes (decision 211): Segoe's icons are drawn on a 4 px grid
+    // (16, 20, 24...), and in between (15.3 px: 18 at islandScale) their thin strokes fell
+    // across pixel rows and came out stepped. The nearest one that fits its box.
+    if (!emoji && !precise && fontSize >= 12) {
+        float grid = std::round(fontSize / 4) * 4, room = std::min(size.x, size.y);
+        fontSize = grid <= std::ceil(room) || room <= 0 ? grid : std::max(12.0f, std::floor(room / 4) * 4);
+    }
     auto f = format(dw, emoji ? L"Segoe UI Emoji" : iconFamily(dw), fontSize, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER); // icons: as designed
     auto layoutOf = [&](const wchar_t* text) {
         winrt::com_ptr<IDWriteTextLayout> layout;
@@ -689,6 +696,7 @@ void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float f
         // A triangle centred by its box looks left of centre (its weight is at its flat side): nudged
         // right by a share of its width, as players do (a primary button's ▶, decision 071).
         if (precise && glyph == Glyph::Play) at.x += (right - left) * tokens().playGlyphNudge;
+        if (!precise) at = D2D1::Point2F(std::round(at.x), std::round(at.y)); // its strokes on whole pixels (decision 211)
     }
     auto brush = brushOf(dc, color);
     // PinnedFill (U+E841) is only a fill layer, with no needle: it goes under the Pinned outline (decision 046),

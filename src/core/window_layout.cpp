@@ -145,6 +145,8 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
     if (w.content.floating && w.content.floating->page != page->id) {
         s.floating = placeWindowFloat(*w.content.floating, { s.pane.width, s.pane.height }, fields, now, measure);
         s.floatPage = w.content.floating->page;
+        for (Placed& p : s.floating->elements) // its ring in the window's accent too: the phase's red or green (decision 210)
+            if (!p.accent) p.accent = w.content.accent;
         content += std::max(0.0f, t.windowFloatHeight + t.windowFloatInset - t.windowPagePadding.y);
     }
     s.maxScroll = std::max(0.0f, content - s.pane.height);
@@ -163,6 +165,14 @@ bool overFloating(const WindowScene& s, Vec2 point)
     return toastAt(s.toasts, inPane) || (s.floating && s.floating->frame.contains(inPane));
 }
 
+bool overFloatingBody(const WindowScene& s, Vec2 point)
+{
+    if (!s.floating || s.dialog || toastAt(s.toasts, { point.x - s.pane.x, point.y - s.pane.y })) return false; // a toast over it takes it
+    WindowHit hit = windowHitTest(s, point);
+    return hit.part == WindowPart::Page && !hit.hit && hit.page == s.floatPage &&
+           s.floating->frame.contains({ point.x - s.pane.x, point.y - s.pane.y });
+}
+
 Vec2 toPage(const WindowScene& s, Vec2 point) { return { point.x - s.pane.x, point.y - s.pane.y + s.scroll }; }
 
 std::string windowCardAt(const WindowScene& s, Vec2 point)
@@ -179,6 +189,9 @@ std::optional<Ms> windowDeadline(const WindowScene& s)
     Scene page;
     page.size = { s.pane.width, s.pane.height };
     page.elements = s.page;
+    // The floating timer's time and ring tick on whatever page shows it (decision 210): without
+    // them here, a page with nothing live of its own never woke, and the pill's time stood still.
+    if (s.floating) page.elements.insert(page.elements.end(), s.floating->elements.begin(), s.floating->elements.end());
     page.now = s.now;
     std::optional<Ms> next = sceneDeadline(page);
     if (s.toastUntil && (!next || *s.toastUntil < *next)) next = s.toastUntil;

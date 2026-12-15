@@ -169,6 +169,10 @@ void floatingTests()
     expect(ring && ring->frame.width == t.windowFloatRingSize && time && std::get<Text>(time->item).value == "19:00" && line &&
                line->frame.height == t.windowFloatDividerHeight && ring->frame.x < time->frame.x && time->frame.x < line->frame.x,
            "a ring, the time left, a thin line");
+    // Decision 210: the pill ticks on a page with nothing live of its own, and its ring is the phase's colour.
+    std::optional<Ms> wake = windowDeadline(tasks);
+    expect(time->ticking && wake && *wake > Ms{ 0 } && *wake <= Ms{ 1000 }, "its time ticks: the window wakes for its next second");
+    expect(ring->accent && *ring->accent == t.pomodoroFocusColor, "its ring in the phase's colour, focus red, as the timer page's");
     expect(buttons.size() == 3 && std::get<Button>(buttons[0]->item).actionId == act::kStop && std::get<Button>(buttons[1]->item).primary &&
                std::get<Button>(buttons[1]->item).glyph == Glyph::PauseSolid && std::get<Button>(buttons[2]->item).actionId == act::kSkip &&
                line->frame.x < buttons[0]->frame.x && buttons[0]->frame.x < buttons[1]->frame.x && buttons[1]->frame.x < buttons[2]->frame.x,
@@ -186,6 +190,10 @@ void floatingTests()
     WindowHit body = windowHitTest(tasks, inWindow(centre(time->frame)));
     expect(body.part == WindowPart::Page && body.page == kPomodoroTimerPage && windowRowAt(tasks, inWindow(centre(time->frame))).empty(),
            "a click on it elsewhere opens the timer's page; nothing under it lights");
+    // Decision 210: the pill's body lights as a whole, its buttons on their own.
+    expect(overFloatingBody(tasks, inWindow(centre(time->frame))) && !overFloatingBody(tasks, inWindow(centre(buttons[1]->frame))) &&
+               !overFloatingBody(tasks, inWindow({ pill.frame.x - 20, pill.frame.y })),
+           "its body is hovered as a whole; not over its buttons, not beside it");
     WindowScene settings = windowLayout(productivity(view, kPomodoroSettingsPage), kSize, 0, Ms{ 0 }, measure);
     expect(settings.floating && settings.floating->frame == pill.frame, "on every other page, in the same place");
 

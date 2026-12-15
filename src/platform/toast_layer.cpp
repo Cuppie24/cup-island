@@ -43,6 +43,13 @@ void ToastLayer::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Co
     background_ = c.CreateShapeVisual();
     background_.BorderMode(wuc::CompositionBorderMode::Soft);
     background_.Shapes().Append(pill);
+    // The hover's tint (decision 210): the pill's shape again, over its fill, clear until lifted.
+    Color clear = t.hoverColor;
+    clear.a = 0;
+    tint_ = c.CreateColorBrush(toUiColor(clear));
+    auto tint = c.CreateSpriteShape(shape_);
+    tint.FillBrush(tint_);
+    background_.Shapes().Append(tint);
     layer_.Children().InsertAtBottom(background_);
     // Its countdown bar (decisions 199, 204), over the pill and under its text and button: a shape with
     // round ends of its own, inside the pill's, drawn smooth. (Cut by a geometric clip, its ends came
@@ -87,6 +94,21 @@ void ToastLayer::setFloating()
     applyShadow();
 }
 
+void ToastLayer::setLifted(bool on)
+{
+    if (on == lifted_) return;
+    lifted_ = on;
+    const Tokens& t = tokens();
+    Color tint = t.hoverColor;
+    if (!on) tint.a = 0;
+    fadeColor(tint_, tint, t.hoverFadeDuration);
+    if (t.reducedMotion) return applyShadow();
+    auto blur = compositor_.CreateScalarKeyFrameAnimation();
+    blur.InsertKeyFrame(1.0f, on ? t.windowFloatHoverShadowBlur : t.windowFloatShadowBlur); // from wherever it is
+    blur.Duration(t.hoverFadeDuration);
+    shadow_.StartAnimation(L"BlurRadius", blur);
+}
+
 void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
 {
     elements_.apply(toast ? toast->elements : std::vector<Placed>{}, now);
@@ -111,6 +133,7 @@ void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
         runBar(*toast, now);
     }
     if (!toast) barUntil_ = Ms{ -1 }, barHeld_.reset(), placed_.reset(); // the next one's bar starts afresh
+    if (!toast) setLifted(false); // gone from under the pointer
     if (toast && !shown_) layer_.Scale({ 1, 1, 1 }); // a press on the last one doesn't carry over
     if (toast) slide_ = toast->slide;
     if (toast.has_value() != shown_) animate(toast.has_value(), slide_); // a new one over a shown one just takes its place
@@ -216,7 +239,7 @@ void ToastLayer::paintShadowMask(Vec2 size, float radius)
 void ToastLayer::applyShadow()
 {
     const Tokens& t = tokens();
-    shadow_.BlurRadius(floating_ ? t.windowFloatShadowBlur : t.toastShadowBlur);
+    shadow_.BlurRadius(floating_ ? (lifted_ ? t.windowFloatHoverShadowBlur : t.windowFloatShadowBlur) : t.toastShadowBlur);
     shadow_.Offset(toFloat3(t.toastShadowOffset));
     shadow_.Color(toUiColor(t.toastShadowColor));
 }
@@ -226,6 +249,9 @@ void ToastLayer::refresh(bool coloursOnly)
     fadeColor(fill_, tokens().islandHighlightColor);
     fadeColor(edge_, floating_ ? tokens().windowFloatEdgeColor : tokens().trackColor);
     fadeColor(barFill_, barHeld_ ? tokens().buttonColor : tokens().captionTextColor);
+    Color tint = tokens().hoverColor;
+    if (!lifted_) tint.a = 0;
+    fadeColor(tint_, tint);
     fadeShine(shine_, liquidShine(tokens(), true), recolorDuration(tokens()));
     applyShadow(); // a light theme's is fainter; tokens.json may have changed its size
     elements_.refresh(coloursOnly);
