@@ -40,17 +40,13 @@ int main()
     const wchar_t* text = has ? L"Segoe UI Variable Text" : L"Segoe UI";
     const wchar_t* smallCut = has ? L"Segoe UI Variable Small" : L"Segoe UI";
 
-    std::vector<Variant> variants = {
-        { "A_app_now_symmetric_c1.5", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, g, 1, 1.5f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-        { "B_symmetric_csys", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, g, 1, sysGray, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-        { "C_symmetric_c0", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, g, 1, 0.0f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-        { "D_symmetric_nogrid_c1", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, g, 1, 1.0f, DWRITE_GRID_FIT_MODE_DISABLED, false },
-        { "E_natural_c1", DWRITE_RENDERING_MODE1_NATURAL, g, 1, 1.0f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-        { "F_outline", DWRITE_RENDERING_MODE1_OUTLINE, g, 0, 0.0f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-        { "G_downsampled_c1", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC_DOWNSAMPLED, g, 1, 1.0f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-        { "H_default_grayscale", DWRITE_RENDERING_MODE1_DEFAULT, g, 1, sysGray, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-        { "R_cleartype_native", DWRITE_RENDERING_MODE1_NATURAL, g, 1, sysGray, DWRITE_GRID_FIT_MODE_DEFAULT, true },
-    };
+    std::vector<Variant> variants;
+    static const char* names[] = { "g1.0_c0", "g1.0_c1", "g1.0_c1.5", "g1.0_c3", "g1.4_c0", "g1.4_c1", "g1.4_c1.5", "g1.4_c3",
+                                   "g1.8_c0", "g1.8_c1", "g1.8_c1.5", "g1.8_c3", "g2.2_c0", "g2.2_c1", "g2.2_c1.5", "g2.2_c3" };
+    float gammas[] = { 1.0f, 1.4f, 1.8f, 2.2f }, contrasts[] = { 0.0f, 1.0f, 1.5f, 3.0f };
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j)
+            variants.push_back({ names[i * 4 + j], DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, gammas[i], 0.5f, contrasts[j], DWRITE_GRID_FIT_MODE_DEFAULT, false });
     // The window's text at 100%: title 18*0.85 bold, body 16*0.85 semibold, caption 15*0.85 / 14*0.85 semibold, grey.
     std::vector<Sample> samples = {
         { text, 15.3f, 700, 20 / 255.f, 20 / 255.f, 28 / 255.f, 1.0f, L"Reset statistics?" },
@@ -61,7 +57,7 @@ int main()
         { text, 14.0f, 400, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.9f, L"Cancel   Task 1   Update and restart (14 regular)" },
     };
     const UINT W = 520, H = 30 * (UINT)samples.size() + 10;
-    for (const Variant& v : variants) {
+    for (const Variant& v : std::vector<Variant>{}) {
         IWICBitmap* bmp = nullptr; CHECK(wic->CreateBitmap(W, H, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bmp));
         ID2D1RenderTarget* rt = nullptr;
         auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
@@ -99,7 +95,7 @@ int main()
     IDXGIDevice* dxgi = nullptr; CHECK(d3d->QueryInterface(&dxgi));
     ID2D1Factory1* f1 = nullptr; CHECK(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &f1));
     ID2D1Device* dev = nullptr; CHECK(f1->CreateDevice(dxgi, &dev));
-    for (int axisPass = 0; axisPass < 2; ++axisPass)
+    for (int axisPass = 1; axisPass < 2; ++axisPass)
     for (const Variant& v : variants) {
         if (v.cleartype) continue;
         ID2D1DeviceContext* dc = nullptr; CHECK(dev->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc));
