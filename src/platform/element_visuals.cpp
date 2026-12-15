@@ -1,5 +1,6 @@
 #include "platform/element_visuals.h"
 
+#include "core/chip.h"
 #include "core/liquid_glass.h"
 
 #include "core/motion.h"
@@ -55,6 +56,22 @@ bool isWavy(const Item& item) // a wavy bar (decision 167)
 // Live data's colour: the content's accent, else the live colour (decision 010).
 Color accentOf(const Placed& p) { return p.accent.value_or(tokens().liveColor); }
 
+// A shape's live colour as shown: a window's timer ring paused (or not started) fades to the
+// colour of finished steps, as its current step does, and back to the phase's when it runs (decision 213).
+Color shapeAccentOf(const Placed& p)
+{
+    if (auto* dial = std::get_if<Dial>(&p.item); dial && dial->large && !dial->timeline.playing) return tokens().stepDoneColor;
+    return accentOf(p);
+}
+
+// Redrawn by crossfading the old pixels out over the new, not swapped at once: the steps as one
+// turns another colour, a chip's value as its wheel turns (decision 213).
+bool crossfades(const Item& item)
+{
+    auto* button = std::get_if<Button>(&item);
+    return std::holds_alternative<Steps>(item) || (button && isChip(*button));
+}
+
 // A muted tab's shapes (a ring, a waveform): their colour's grey, as bright to the eye (decision 072).
 Color greyOf(const Color& c)
 {
@@ -105,6 +122,7 @@ std::optional<Color> inkOf(const Item& item, bool lit)
     if (!button) return std::nullopt;
     // As paint() draws it: the first that applies.
     auto emoji = [](const std::string& s) { return std::any_of(s.begin(), s.end(), [](unsigned char c) { return c >= 0xF0; }); };
+    if (button->pill && isChip(*button)) return std::nullopt; // its dot, name and value in colours of their own (decision 213)
     if (button->pill && button->filled) return button->enabled ? t.islandColor : t.buttonDisabledColor; // on its fill (decision 202)
     if (button->pill) return buttonColorOf(*button, lit);
     if (button->primary) return t.islandColor;
@@ -351,7 +369,8 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
     View view;
     view.placed = placed;
     view.grey = greyNow(placed);
-    Color accent = toned(accentOf(placed), view.grey);
+    Color accent = toned(shapeAccentOf(placed), view.grey);
+    view.ringShown = shapeAccentOf(placed);
     // Whole pixels: frames are fractional (islandScale x display scale), and a
     // surface stretched into a fractional box is resampled, which blurs text.
     Vec2 size = pixelSize(sizeOf(placed)), visualSize = size;
@@ -642,7 +661,24 @@ bool ElementVisuals::update(View& view, const Placed& placed, Ms now)
     if (view.segments.pill) slideSegments(compositor_, view.segments, pixelSize(sizeOf(placed)), std::get<Segments>(placed.item));
     if (view.highlight && focusedField(placed.item) != wasFocused) // focus came or went: background follows (or hover keeps it)
         fadeTo(compositor_, view.highlight, focusedField(placed.item) || placed.key == hovered_ ? 1.0f : 0.0f, tokens().hoverFadeDuration);
-    if (view.surface && !newPicture) paint(view);
+    if (view.surface && !newPicture) {
+        // The steps' colours, a chip's value (decision 213): the new pixels fade in under the old.
+        auto sprite = crossfades(placed.item) ? (view.glyphHost ? view.glyphHost : view.visual.try_as<wuc::SpriteVisual>()) : nullptr;
+        bool surfaced = sprite && sprite.Brush() && sprite.Brush().try_as<wuc::CompositionSurfaceBrush>();
+        if (surfaced && !tokens().reducedMotion) {
+            auto size = view.surface.Size();
+            view.surface = device_->createSurface({ size.Width, size.Height });
+            paint(view);
+            fadeInSurface(sprite, view.surface, tokens().stepFadeDuration);
+        } else {
+            paint(view);
+        }
+    }
+    // A window's timer ring paused or running again (decision 213): its colour fades.
+    if (std::holds_alternative<Dial>(placed.item) && view.accent && shapeAccentOf(placed) != view.ringShown) {
+        view.ringShown = shapeAccentOf(placed);
+        fadeColor(view.accent, toned(view.ringShown, view.grey), tokens().stepFadeDuration);
+    }
     if (view.rolling.visual && !rollTo(compositor_, *device_, view.rolling, rollingTextOf(placed.item), rollingSizeOf(placed)))
         deviceLost_ = true;
     if (view.dropping.visual && !dropTo(compositor_, *device_, view.dropping, std::get<Text>(placed.item), pixelSize(sizeOf(placed)), now))
@@ -668,7 +704,7 @@ void ElementVisuals::recolor(View& view)
 {
     const Tokens& t = tokens();
     if (view.track) fadeColor(view.track, toned(t.trackColor, view.grey));
-    if (view.accent) fadeColor(view.accent, toned(accentOf(view.placed), view.grey));
+    if (view.accent) fadeColor(view.accent, toned(shapeAccentOf(view.placed), view.grey));
     if (view.knobBrush) fadeColor(view.knobBrush, toned(t.knobColor, view.grey));
     if (view.hover) fadeColor(view.hover, hoverColorOf(view.placed));
     if (view.backing) fadeColor(view.backing, t.islandColor);
@@ -783,7 +819,8 @@ void ElementVisuals::paint(View& view)
         } else if (auto* button = std::get_if<Button>(&item)) {
             Color color = white.value_or(buttonColorOf(*button, view.lit));
             // A primary's and a toggle's circle is a shape under this (syncFill, decision 101).
-            if (button->pill) paintPillButton(dc, dw, *button, pixelSize(size), white.value_or(*inkOf(item, view.lit))); // decision 202
+            if (isChip(*button)) paintChip(dc, dw, *button, pixelSize(size)); // decision 213
+            else if (button->pill) paintPillButton(dc, dw, *button, pixelSize(size), white.value_or(*inkOf(item, view.lit))); // decision 202
             else if (button->primary) paintPrimaryButton(dc, dw, *button, pixelSize(size), white);
             else if (button->round) paintRoundButton(dc, dw, *button, size);
             else if (button->quiet) paintLabel(dc, dw, button->label, size, white.value_or(t.captionTextColor), TextStyle::Caption); // a way into more (decision 063)
@@ -936,7 +973,7 @@ void ElementVisuals::setGrey(View& view, bool grey)
     view.grey = grey;
     fadeTo(compositor_, view.visual, opacityOf(grey), t.hoverFadeDuration);
     if (view.track) fadeColor(view.track, toned(t.trackColor, grey), t.hoverFadeDuration);
-    if (view.accent) fadeColor(view.accent, toned(accentOf(view.placed), grey), t.hoverFadeDuration);
+    if (view.accent) fadeColor(view.accent, toned(shapeAccentOf(view.placed), grey), t.hoverFadeDuration);
     if (view.knobBrush) fadeColor(view.knobBrush, toned(t.knobColor, grey), t.hoverFadeDuration);
     if (view.rolling.visual || view.dropping.visual) paint(view); // greyed or coloured again, in place (decision 107)
     if (!view.surface) return;

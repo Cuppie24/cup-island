@@ -70,6 +70,8 @@ add_library(cup_core STATIC
     src/core/window_page.cpp
     src/core/window_dialog.cpp
     src/core/window_menu.cpp
+    src/core/window_wheel.cpp
+    src/core/chip.cpp
     src/core/window_drag.cpp
     src/core/window_fields.cpp
     src/core/window_placement.cpp
@@ -184,6 +186,7 @@ if(CUP_BUILD_TESTS)
         tests/whats_new_tests.cpp
         tests/window_card_tests.cpp
         tests/window_menu_tests.cpp
+        tests/window_wheel_tests.cpp
         tests/window_drag_tests.cpp
         tests/task_board_tests.cpp
         tests/window_field_tests.cpp
@@ -247,6 +250,7 @@ if(WIN32)
         src/platform/toast_layer.cpp
         src/platform/toast_stack.cpp
         src/platform/menu_layer.cpp
+        src/platform/wheel_layer.cpp
         src/platform/nav_pick.cpp
         src/platform/blob.cpp
         src/platform/blob_motion.cpp

@@ -1,5 +1,6 @@
 #include "core/item_metrics.h"
 
+#include "core/chip.h"
 #include "core/keycaps.h"
 #include "core/segments.h"
 #include "core/slot_layout.h"
@@ -166,7 +167,7 @@ float heightOf(const Item& item, Rect slot, float ringSide, const MeasureText& m
     if (std::holds_alternative<Switch>(item)) return t.switchSize.y;
     if (std::holds_alternative<Tag>(item)) return t.tagHeight;
     if (auto* button = std::get_if<Button>(&item))
-        return button->pill ? t.pillButtonHeight : button->size > 0 ? button->size : button->primary ? primarySize(*button) : button->large ? t.largeButtonSize
+        return button->pill ? std::round(t.pillButtonHeight * (button->scale > 0 ? button->scale : 1.0f)) : button->size > 0 ? button->size : button->primary ? primarySize(*button) : button->large ? t.largeButtonSize
                                                      : button->compact ? (button->low ? t.lowButtonHeight : t.smallButtonSize)
                                                                        : t.buttonSize;
     // A field that reads as a button ("+ Add task", TextInput::icon): iconFieldHeight, a low row (decisions 123, 124).
@@ -213,6 +214,7 @@ std::optional<float> fixedWidthOf(const Item& item, float height, const MeasureT
     }
     if (auto* button = std::get_if<Button>(&item)) {
         if (button->primary) return primarySize(*button);
+        if (isChip(*button)) return chipParts(*button, measure).width; // decision 213
         if (button->pill) { // decision 202: its glyph and label, padded
             Text text{ button->label, TextStyle::Body };
             float label = button->label.empty() ? 0.0f : (measure ? measure(text) : estimateTextWidth(text));
@@ -257,6 +259,8 @@ float fontSize(TextStyle style)
     case TextStyle::WindowCaption: return t.windowCaptionFontSize;
     case TextStyle::WindowHero: return t.windowHeroFontSize;
     case TextStyle::WindowDigits: return t.windowDigitsFontSize;
+    case TextStyle::WheelValue: return t.wheelValueFontSize;
+    case TextStyle::WheelPicked: return t.wheelPickedFontSize;
     }
     return t.bodyFontSize;
 }

@@ -90,6 +90,7 @@ private:
         float scrubHead = 0; // where scrubbing put the bar's head: a wave is told how far each move took it (decision 202)
         // Shape colours, kept so a recolour fades them (decision 051); null when unused.
         wuc::CompositionColorBrush track{ nullptr }, accent{ nullptr }, knobBrush{ nullptr }, hover{ nullptr };
+        Color ringShown; // a window's timer ring: the colour its accent brush fades to, paused or running (decision 213)
         SwitchParts toggle; // a Switch's track and knob (decision 053)
         SegmentsParts segments; // Segments' track, sliding pill and labels (decision 093)
         RollingText rolling;    // a Hero time: a sprite per character, rolling as it changes (decision 107)

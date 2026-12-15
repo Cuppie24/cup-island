@@ -1,9 +1,9 @@
 #pragma once
 // Pomodoro's window, Productivity (decisions 104, 106, 117, 198), pure: what
 // the island's card leaves out. A sidebar that collapses to a rail (decision
-// 202) of four pages: the tasks (a card per group, as many side by side as
+// 202) of three pages: the tasks (a card per group, as many side by side as
 // fit; shown first, decision 206), the timer (the board's ring, its steps and
-// controls), statistics and, at its foot, settings.
+// controls, and the plan's chips, decision 213) and statistics (with days off).
 // While a session is on, the timer floats over the other pages. Its questions
 // (stop, reset, deleting a group) are the host's, over the window (decisions
 // 122, 126, 128); a deleted task's or group's Undo is the host's toast (decision 121).
@@ -20,7 +20,6 @@ namespace cup {
 inline constexpr const char* kPomodoroTimerPage = "timer";
 inline constexpr const char* kPomodoroTasksPage = "tasks";
 inline constexpr const char* kPomodoroStatsPage = "stats";
-inline constexpr const char* kPomodoroSettingsPage = "settings";
 inline constexpr const char* kPomodoroUndo = "undo"; // the delete toast's Undo: the last deleted task or group back
 
 struct PomodoroWindowView {

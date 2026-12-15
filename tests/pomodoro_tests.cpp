@@ -215,10 +215,9 @@ void windowTests()
     expect(w.spec.minSize == std::optional<Vec2>(tokens().pomodoroWindowMinSize) &&
                tokens().pomodoroWindowMinSize.x >= tokens().windowRailWidth + 2 * tokens().windowPagePadding.x + tokens().windowCardMinWidth,
            "...down to its own minimum: one card beside its rail (decision 149)");
-    expect(w.content.collapsible && !w.content.rail && w.content.pages.size() == 4 && w.page == kPomodoroTasksPage &&
-               w.content.pages[1].id == kPomodoroTimerPage && w.content.pages[2].id == kPomodoroStatsPage && w.content.pages[3].id == kPomodoroSettingsPage &&
-               w.content.pages[3].atFoot,
-           "four pages in a sidebar that collapses, open at first: tasks first, then the timer, statistics, settings at its foot (decision 206)");
+    expect(w.content.collapsible && !w.content.rail && w.content.pages.size() == 3 && w.page == kPomodoroTasksPage &&
+               w.content.pages[1].id == kPomodoroTimerPage && w.content.pages[2].id == kPomodoroStatsPage,
+           "three pages in a sidebar that collapses, open at first: tasks first, then the timer and statistics (decisions 206, 213)");
     std::uint64_t raised = w.raised;
     island.openWindow();
     expect(island.registry.windows().open.size() == 1 && island.window()->raised != raised, "again: the same window, brought forward");
@@ -511,30 +510,32 @@ void windowTests()
     expect(!island.window()->dialog && !textIn(page, made) && textIn(page, "Work") && !undoToast() && savedTasks == savedBefore,
            "cancelled: the new group gone again, Work still there, no Undo toast; saved as before");
 
-    // The settings page: the plan (Focus  − 25 min +), then the days off.
-    island.registry.windowPageShown({ "pomodoro", PomodoroProvider::kWindowId }, kPomodoroSettingsPage);
-    WindowScene settings = island.windowScene();
-    expect(textIn(settings, "Focus") && textIn(settings, "25 min") && textIn(settings, "5 min") && textIn(settings, "Days off"), "the plan and the days off");
-    const Placed* minus = buttonIn(settings, pomodoro_action::kFocusLess);
-    const Placed* plus = buttonIn(settings, pomodoro_action::kFocusMore);
-    expect(minus && plus && std::get<Button>(minus->item).glyph == Glyph::Minus && std::get<Button>(minus->item).secondary &&
-           minus->frame.x < plus->frame.x && minus->frame.y == plus->frame.y, "− and + around the length, grey");
-    const Placed* mon = buttonIn(settings, std::string(pomodoro_action::kToggleDayOff) + "0");
-    const Placed* sun = buttonIn(settings, std::string(pomodoro_action::kToggleDayOff) + "6");
-    expect(mon && sun && mon->frame.y == sun->frame.y && std::get<Button>(mon->item).round, "the days: seven circles in one row");
-    island.inWindow(pomodoro_action::kFocusMore);
-    island.inWindow(pomodoro_action::kFocusMore);
-    island.inWindow(pomodoro_action::kBreakLess);
-    settings = island.windowScene();
-    expect(textIn(settings, "35 min") && textIn(settings, "4 min"), "each click a step");
+    // The timer page's chips (decision 213): Focus and Break; each wheel's pick an index, sent from the window.
+    island.registry.windowPageShown({ "pomodoro", PomodoroProvider::kWindowId }, kPomodoroTimerPage);
+    WindowScene timerPage = island.windowScene();
+    const Placed* focusChip = buttonIn(timerPage, pomodoro_action::kFocusPick);
+    const Placed* breakChip = buttonIn(timerPage, pomodoro_action::kBreakPick);
+    expect(focusChip && breakChip && focusChip->frame.x < breakChip->frame.x && focusChip->frame.y == breakChip->frame.y &&
+               std::get<Button>(focusChip->item).value == "25 min",
+           "two chips side by side, Focus first");
+    island.registry.route({ "pomodoro", "", pomodoro_action::kFocusPick, 6, "", PomodoroProvider::kWindowId }); // the 7th: 35
+    island.registry.route({ "pomodoro", "", pomodoro_action::kBreakPick, 3, "", PomodoroProvider::kWindowId });  // the 4th: 4
+    timerPage = island.windowScene();
+    expect(std::get<Button>(buttonIn(timerPage, pomodoro_action::kFocusPick)->item).value == "35 min" &&
+               std::get<Button>(buttonIn(timerPage, pomodoro_action::kBreakPick)->item).value == "4 min",
+           "each pick a length");
     Scene onIsland = island.scene();
     const Placed* card = find(onIsland, kTime);
     expect(card && std::get<Text>(card->item).value == "35:00", "the card's time follows");
     expect(loadPlan(saved).focus == Ms{ 35 * 60000 } && loadPlan(saved).rest == Ms{ 4 * 60000 }, "kept in the store");
     island.inWindow(std::string(pomodoro_action::kToggleDayOff) + "6");
-    expect(std::get<Button>(buttonIn(island.windowScene(), std::string(pomodoro_action::kToggleDayOff) + "6")->item).on == true, "Sunday off");
+    island.registry.windowPageShown({ "pomodoro", PomodoroProvider::kWindowId }, kPomodoroStatsPage);
+    expect(std::get<Button>(buttonIn(island.windowScene(), std::string(pomodoro_action::kToggleDayOff) + "6")->item).on == true, "Sunday off, on statistics");
+    island.registry.windowPageShown({ "pomodoro", PomodoroProvider::kWindowId }, kPomodoroTimerPage);
     expect(island.press(kStart) && island.registry.nextWake() == Ms{ 35 * 60000 }, "started: focus lasts the planned time");
-    expect(!std::get<Button>(buttonIn(island.windowScene(), pomodoro_action::kFocusMore)->item).enabled, "while it runs, the plan is dimmed");
+    expect(!std::get<Button>(buttonIn(island.windowScene(), pomodoro_action::kFocusPick)->item).enabled, "while it runs, the plan is dimmed");
+    island.registry.route({ "pomodoro", "", pomodoro_action::kFocusPick, 0, "", PomodoroProvider::kWindowId });
+    expect(loadPlan(saved).focus == Ms{ 35 * 60000 }, "...and a pick changes nothing");
     island.wake();
     expect(island.focus() && island.focus()->content.label == "Break" && island.registry.nextWake() == island.now + Ms{ 4 * 60000 },
            "and the break too");

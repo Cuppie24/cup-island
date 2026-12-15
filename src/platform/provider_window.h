@@ -11,6 +11,7 @@
 #include "platform/element_visuals.h"
 #include "platform/graphics_device.h"
 #include "platform/menu_layer.h"
+#include "platform/wheel_layer.h"
 #include "platform/nav_pick.h"
 #include "platform/toast_layer.h"
 #include "platform/toast_stack.h"
@@ -133,6 +134,7 @@ private:
     wuc::ContainerVisual dialogDecor_{ nullptr }, dialogLayer_{ nullptr };
     ElementVisuals dialog_;
     MenuLayer menu_; // a card's open menu (decision 142): the island's, over everything
+    WheelLayer wheel_; // a chip's open wheel (decision 213), likewise
     Grab grab_ = Grab::None; // WM_SETCURSOR shows its hand (setGrabCursor)
     HCURSOR grabCursor() const; // grab_'s, loaded once from the exe
 

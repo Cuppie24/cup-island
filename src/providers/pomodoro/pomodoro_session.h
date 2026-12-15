@@ -32,6 +32,10 @@ PomodoroPlan defaultPlan(); // tokens.json's pomodoroFocusMs and pomodoroBreakMs
 // kept between one step and its max (tokens.json).
 PomodoroPlan adjustPlan(PomodoroPlan plan, bool focus, int steps);
 bool canAdjust(const PomodoroPlan& plan, bool focus, int steps); // the − or + would change something
+// The lengths focus (or the break) can be, one step to its max a step apart: a chip's wheel (decision 213).
+std::size_t planLengths(bool focus);
+std::size_t planIndex(const PomodoroPlan& plan, bool focus); // ...which of them it is now
+PomodoroPlan pickPlan(PomodoroPlan plan, bool focus, std::size_t index); // ...set to the index'th, kept in range
 // One line, "plan1 <focus ms> <break ms>". Unreadable or missing: the default; out of range: clamped.
 std::string savePlan(const PomodoroPlan& plan);
 PomodoroPlan loadPlan(const std::string& saved);

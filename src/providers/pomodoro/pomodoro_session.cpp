@@ -41,6 +41,31 @@ PomodoroPlan adjustPlan(PomodoroPlan p, bool focus, int steps)
 
 bool canAdjust(const PomodoroPlan& plan, bool focus, int steps) { return adjustPlan(plan, focus, steps) != clamped(plan); }
 
+std::size_t planLengths(bool focus)
+{
+    const Tokens& t = tokens();
+    Ms step = focus ? t.pomodoroFocusStep : t.pomodoroBreakStep, max = focus ? t.pomodoroFocusMax : t.pomodoroBreakMax;
+    return step.count() <= 0 ? 1 : static_cast<std::size_t>(std::max<long long>(1, max.count() / step.count()));
+}
+
+std::size_t planIndex(const PomodoroPlan& plan, bool focus)
+{
+    const Tokens& t = tokens();
+    PomodoroPlan p = clamped(plan);
+    Ms step = focus ? t.pomodoroFocusStep : t.pomodoroBreakStep, length = focus ? p.focus : p.rest;
+    if (step.count() <= 0) return 0;
+    return std::min(planLengths(focus) - 1, static_cast<std::size_t>(std::max<long long>(1, length.count() / step.count()) - 1));
+}
+
+PomodoroPlan pickPlan(PomodoroPlan p, bool focus, std::size_t index)
+{
+    const Tokens& t = tokens();
+    Ms length = (focus ? t.pomodoroFocusStep : t.pomodoroBreakStep) * static_cast<long long>(std::min(index, planLengths(focus) - 1) + 1);
+    if (focus) p.focus = length;
+    else p.rest = length;
+    return clamped(p);
+}
+
 std::string savePlan(const PomodoroPlan& p)
 {
     return "plan1 " + std::to_string(p.focus.count()) + " " + std::to_string(p.rest.count()) + "\n";
