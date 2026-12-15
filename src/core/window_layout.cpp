@@ -152,7 +152,8 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
     s.maxScroll = std::max(0.0f, content - s.pane.height);
     s.scroll = std::clamp(scroll, 0.0f, s.maxScroll);
     // Its toasts (decision 121): pills at the page's bottom, the island's own (toast_stack.h), over the page.
-    s.toasts = placeToasts(w.toasts, fields, { s.pane.width, s.pane.height }, s.pane.height - t.windowPagePadding.y, now, measure);
+    s.toasts = placeToasts(w.toasts, fields, { s.pane.width, s.pane.height }, s.pane.height - t.windowPagePadding.y, now, measure,
+                           TextStyle::WindowCaption); // a window's size of text (decision 212)
     s.toastUntil = toastsEnd(w.toasts); // none while every one is held (decision 199)
     // Its question (decision 122): over everything under the title bar, which stays usable.
     if (w.dialog) s.dialog = placeWindowDialog(*w.dialog, size, bar, fields, now, measure);

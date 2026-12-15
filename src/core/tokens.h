@@ -198,12 +198,12 @@ struct Tokens {
     // A window's own step of the ramp (decision 112): a little over the island's lists, under a card's.
     float windowTitleFontSize = 18;
     float windowBodyFontSize = 16;   // a setting's name, a sidebar entry
-    float windowCaptionFontSize = 14; // a setting's value under its name, a page's subtitle
+    float windowCaptionFontSize = 15; // a setting's value under its name, a page's subtitle, a dialog's message: ~12.75 px at 100%, Segoe's Text cut (decision 212)
     // Font weights, 100..900 (400 regular, 600 semibold; decision 024). Segoe UI Variable
     // (Windows 11) takes any value in between; other fonts use the nearest weight they have.
     float titleFontWeight = 700;   // bold: Segoe UI Variable's heaviest
     float bodyFontWeight = 600;    // semibold: text on the island reads heavier than on a page (decision 024)
-    float captionFontWeight = 700; // bold: at ~11 px a semibold stem is split across two grey pixels (decision 195)
+    float captionFontWeight = 600;
     float displayFontWeight = 300; // big and still the lightest, like a clock face
     float cardTitleFontWeight = 800;
     // A page of lyrics (decision 180): its lines, and the one being sung; five lines to the page.
@@ -216,7 +216,7 @@ struct Tokens {
     float pageTitleFontWeight = 800; // heavier: the page's one name (decision 112)
     float windowTitleFontWeight = 700;
     float windowBodyFontWeight = 600;
-    float windowCaptionFontWeight = 700; // as captionFontWeight (decision 195)
+    float windowCaptionFontWeight = 600;
     // Darkens antialiased text strokes (DirectWrite's grayscale enhanced
     // contrast): 0 = none, 1 = Windows' usual, higher = bolder-looking edges.
     float textContrast = 1.5f;

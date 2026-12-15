@@ -41,6 +41,8 @@ Rect toastBarFrame(Vec2 size, float radius);
 // bottom edge); its text quiet and its action a button in it. Always a
 // button's height, button or not: every toast is as tall (decision 200). It slides up
 // into place from just below the card's bottom edge (ToastScene::slide).
-ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, float bottom, Ms now, const MeasureText& measure);
+// `style`: its text's, Caption on the island, WindowCaption in a window (decision 212).
+ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, float bottom, Ms now, const MeasureText& measure,
+                      TextStyle style = TextStyle::Caption);
 
 } // namespace cup
