@@ -210,7 +210,7 @@ winrt::fire_and_forget install(UpdateOffer offer, std::string appVersion, std::f
 
 } // namespace
 
-void fetchLatestRelease(const std::string& appVersion, std::function<void(std::optional<GitHubRelease>)> done)
+void fetchLatestRelease(const std::string& appVersion, std::function<void(FetchResult)> done)
 {
     fetch(appVersion, std::move(done));
 }
