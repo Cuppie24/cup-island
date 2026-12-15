@@ -155,6 +155,30 @@ bool noSquash(const Item& item)
 
 // A list item's delete button: hidden until the pointer is on its row (decision 020);
 // a window card's handle, until it's on its card (decision 129).
+// The same thing at another size (a timer page grown with its window, decision 209):
+// rebuilt in place as a resize is, not faded in anew on every step of a drag.
+bool rescaledOnly(const Item& was, const Item& now)
+{
+    if (auto* a = std::get_if<Dial>(&was); a && std::holds_alternative<Dial>(now)) {
+        Dial b = std::get<Dial>(now);
+        b.scale = a->scale;
+        b.shown = a->shown; // it ticks too
+        return *a == b;
+    }
+    if (auto* a = std::get_if<Steps>(&was); a && std::holds_alternative<Steps>(now)) {
+        Steps b = std::get<Steps>(now);
+        b.scale = a->scale;
+        return *a == b;
+    }
+    if (auto* a = std::get_if<Button>(&was); a && std::holds_alternative<Button>(now)) {
+        Button b = std::get<Button>(now);
+        b.size = a->size;
+        b.glyphSize = a->glyphSize;
+        return *a == b;
+    }
+    return false;
+}
+
 bool revealsOnHover(const Item& item)
 {
     auto* button = std::get_if<Button>(&item);
@@ -326,7 +350,7 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
     } else if (std::holds_alternative<Dial>(placed.item)) {
         // A Dial (decision 065): the ring's shapes, with its time painted on a surface laid over them.
         auto* dial = std::get_if<Dial>(&placed.item);
-        RingParts parts = createRing(compositor_, size, accent, dial->large ? tokens().windowDialThickness : tokens().ringThickness); // decision 206
+        RingParts parts = createRing(compositor_, size, accent, dial->large ? tokens().windowDialThickness * dial->scale : tokens().ringThickness); // decisions 206, 209
         view.visual = parts.visual;
         view.arc = parts.arc;
         view.track = parts.track;
@@ -539,7 +563,7 @@ bool ElementVisuals::update(View& view, const Placed& placed, Ms now)
         // Only resized (a window being resized, decision 120): the same thing at its new size, in place;
         // faded in anew on every frame of the drag, it flickered.
         bool inPlace = (retyped && editable(view.placed.item) && editable(placed.item)) ||
-                       ((resnapped || resized) && !retyped && !relisted && !reinked && !changed) ||
+                       ((resnapped || resized) && !retyped && !relisted && !reinked && (!changed || rescaledOnly(view.placed.item, placed.item))) ||
                        (relit && !retyped && !relisted); // a field clicked into: its box, in place
         // A card's cover given another size (decision 180): the new one grows or shrinks from the old one's size and place.
         bool regrown = glide_ && glideFor_ > Ms{ 0 } && resized && !retyped && !relisted && std::holds_alternative<Image>(placed.item) && !placed.list;

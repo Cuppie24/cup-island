@@ -141,7 +141,7 @@ float wavePull(float knob, float ripple, float slip)
 
 float dialDiameter(const Dial& dial, const MeasureText& measure)
 {
-    if (dial.large) return std::round(tokens().windowDialSize); // a window's timer: the design's size (decision 206)
+    if (dial.large) return std::round(tokens().windowDialSize * dial.scale); // a window's timer: the design's size (decision 206), grown (209)
     // The longest it's sized for, and never under two digits a side: the ring keeps its size whatever the time.
     std::string shape = formatDuration(std::max({ dial.timeline.duration, dial.sizedFor, Ms{ 600000 } }));
     std::string widest = widestDigits(shape, TextStyle::Display, measure);
@@ -161,7 +161,7 @@ float heightOf(const Item& item, Rect slot, float ringSide, const MeasureText& m
         return lineHeight(text->style) + (text->detail.empty() ? 0.0f : lineHeight(detailStyleOf(text->style)));
     if (std::holds_alternative<Image>(item)) return std::min(slot.width, slot.height);
     if (isRing(item)) return ringSide;
-    if (std::holds_alternative<Steps>(item)) return t.stepDotSize + 2 * t.stepHaloWidth; // room for the current one's ring
+    if (auto* steps = std::get_if<Steps>(&item)) return std::round((t.stepDotSize + 2 * t.stepHaloWidth) * steps->scale); // room for the current one's ring
     if (std::holds_alternative<Swatch>(item)) return t.swatchSize;
     if (std::holds_alternative<Switch>(item)) return t.switchSize.y;
     if (std::holds_alternative<Tag>(item)) return t.tagHeight;
@@ -201,7 +201,7 @@ std::optional<float> fixedWidthOf(const Item& item, float height, const MeasureT
     if (auto* steps = std::get_if<Steps>(&item)) {
         float width = 2 * t.stepHaloWidth; // room for the current one's ring
         for (int i = 0; i < steps->count; ++i) width += stepWidth(*steps, i) + (i > 0 ? t.stepDotGap : 0.0f);
-        return width;
+        return std::round(width * steps->scale);
     }
     if (std::holds_alternative<Swatch>(item)) return t.swatchSize;
     if (std::holds_alternative<Switch>(item)) return t.switchSize.x;

@@ -13,6 +13,8 @@ kept the old header until its design was picked; the pick is board
 "1 · Ring" (ProdTimerRing). People also asked for the sidebar's toggle to
 animate and for Tasks to come first.
 
+(The column's spacing and its foot room were replaced by decision 209: the page now grows with its window, centred.)
+
 **Decision.**
 - **Tasks first.** The pages are Tasks, Timer, Statistics, Settings (at the
   foot), and the window opens on Tasks.
