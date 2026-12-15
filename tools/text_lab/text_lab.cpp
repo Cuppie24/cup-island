@@ -40,23 +40,21 @@ int main()
     const wchar_t* text = has ? L"Segoe UI Variable Text" : L"Segoe UI";
     const wchar_t* smallCut = has ? L"Segoe UI Variable Small" : L"Segoe UI";
 
-    std::vector<Variant> variants;
-    static const char* names[] = { "g1.0_c0", "g1.0_c1", "g1.0_c1.5", "g1.0_c3", "g1.4_c0", "g1.4_c1", "g1.4_c1.5", "g1.4_c3",
-                                   "g1.8_c0", "g1.8_c1", "g1.8_c1.5", "g1.8_c3", "g2.2_c0", "g2.2_c1", "g2.2_c1.5", "g2.2_c3" };
-    float gammas[] = { 1.0f, 1.4f, 1.8f, 2.2f }, contrasts[] = { 0.0f, 1.0f, 1.5f, 3.0f };
-    for (int i = 0; i < 4; ++i)
-        for (int j = 0; j < 4; ++j)
-            variants.push_back({ names[i * 4 + j], DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, gammas[i], 0.5f, contrasts[j], DWRITE_GRID_FIT_MODE_DEFAULT, false });
+    std::vector<Variant> variants = {
+        { "c0.5", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, g, 0.5f, 0.5f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
+        { "c1.5", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, g, 0.5f, 1.5f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
+        { "gdinatural_c1", DWRITE_RENDERING_MODE1_GDI_NATURAL, g, 0.5f, 1.0f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
+    };
     // The window's text at 100%: title 18*0.85 bold, body 16*0.85 semibold, caption 15*0.85 / 14*0.85 semibold, grey.
     std::vector<Sample> samples = {
-        { text, 15.3f, 700, 20 / 255.f, 20 / 255.f, 28 / 255.f, 1.0f, L"Reset statistics?" },
-        { smallCut, 11.9f, 700, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.58f, L"Every day before today is cleared: records and days (11.9 Small)" },
-        { text, 12.75f, 600, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.58f, L"Every day before today is cleared: records and days (12.75)" },
-        { text, 13.6f, 600, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.9f, L"Cancel   Task 1   Update and restart (13.6)" },
-        { text, 12.0f, 400, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.58f, L"Every day before today is cleared: records (12 regular)" },
-        { text, 14.0f, 400, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.9f, L"Cancel   Task 1   Update and restart (14 regular)" },
+        { L"Segoe UI", 14.0f, 600, 0.1f, 0.1f, 0.1f, 1.0f, L"Default permissions  (Segoe UI 14 semibold)" },
+        { L"Segoe UI Variable Text", 14.0f, 600, 0.1f, 0.1f, 0.1f, 1.0f, L"Default permissions  (Variable 14 semibold)" },
+        { L"Segoe UI Variable Text", 13.6f, 600, 0.1f, 0.1f, 0.1f, 1.0f, L"Default permissions  (Variable 13.6 semibold)" },
+        { L"Segoe UI", 12.0f, 400, 0.3f, 0.3f, 0.3f, 1.0f, L"By default, ChatGPT can read and edit files (Segoe UI 12)" },
+        { L"Segoe UI Variable Text", 12.75f, 400, 0.3f, 0.3f, 0.3f, 1.0f, L"By default, ChatGPT can read and edit files (Var 12.75)" },
+        { L"Segoe UI Variable Small", 12.0f, 400, 0.3f, 0.3f, 0.3f, 1.0f, L"By default, ChatGPT can read and edit files (Var Small 12)" },
     };
-    const UINT W = 520, H = 30 * (UINT)samples.size() + 10;
+    const UINT W = 560, H = 30 * (UINT)samples.size() + 10;
     for (const Variant& v : std::vector<Variant>{ { "R_cleartype", DWRITE_RENDERING_MODE1_NATURAL, g, 0.5f, 1.0f, DWRITE_GRID_FIT_MODE_DEFAULT, true } }) {
         IWICBitmap* bmp = nullptr; CHECK(wic->CreateBitmap(W, H, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bmp));
         ID2D1RenderTarget* rt = nullptr;
