@@ -24,6 +24,7 @@ enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Sour
                    Sun, Moon, Copy, Checked, Unchecked, Delete, Edit, OpenApp, Settings, ChevronLeft, ChevronRight, Download, Centre,
                    Minus, Plus, Pin, Pinned, Fire, Chart, ChevronDown, Search, File, Folder, Close, Refresh, Reset,
                    Palette, Sliders, Expand, Maximize, Restore, Minimize, CloseWindow, Grip, More, Gauge, Volume, VolumeLow, VolumeMid, Muted, Lyrics, Sync, Sidebar, Tasks,
+                   Success, Failure,
                    StopSolid, PauseSolid, PlaySolid, NextSolid }; // *Solid: the canvas's filled shapes, drawn, not a font's (decision 206)
 
 // Display: a big number, the card's centre (a timer). Heading: a group's label over its rows (Settings'
@@ -136,8 +137,11 @@ struct Image {
     std::string actionId; // clickable when set: sent back to the provider (media art opens its app)
     bool operator==(const Image&) const = default;
 };
+// An icon's colour: the usual, or what it says (a toast's ✓ or ✕, decision 208): successColor, dangerColor.
+enum class IconTone { Plain, Success, Danger };
 struct Icon {
     Glyph glyph = Glyph::Music;
+    IconTone tone = IconTone::Plain;
     bool large = false; // largeIconSize: the icon over a window's question (window_dialog)
     bool disabled = false; // buttonDisabledColor: the glyph of a button with nothing to do (the tab row's arrows with one page, decision 118)
     bool operator==(const Icon&) const = default;

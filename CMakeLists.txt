@@ -32,6 +32,7 @@ add_library(cup_core STATIC
     src/core/display_settle.cpp
     src/core/double_tap.cpp
     src/core/toast.cpp
+    src/core/toast_stack.cpp
     src/core/easing.cpp
     src/core/file_dialog.cpp
     src/core/open_windows.cpp
@@ -244,6 +245,7 @@ if(WIN32)
         src/platform/autostart.cpp
         src/platform/badge_dots.cpp
         src/platform/toast_layer.cpp
+        src/platform/toast_stack.cpp
         src/platform/menu_layer.cpp
         src/platform/nav_pick.cpp
         src/platform/blob.cpp

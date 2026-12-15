@@ -225,6 +225,8 @@ struct Tokens {
     float playGlyphNudge = 0.08f;  // a primary ▶ moved right by this share of its width: a triangle's optical centre (decision 071)
     Vec2 toastPadding{ 14, 6 };    // a toast: room around its text and button inside its pill (decision 071)
     float toastBarHeight = 2;      // ...its countdown bar, along the pill's bottom (decision 199); 0: none
+    std::size_t toastStackMax = 3;         // ...at most this many stacked; a new one past it pushes the oldest out (decision 208)
+    float toastStackGap = 8;       // ...between them, one above the other
     float toastPressScale = 0.94f; // ...held down on its pill, it shrinks to this; let go there, it goes (decision 200)
     // A row's menu (decision 086): drawn in islandColor, its lit item in buttonHoverColor, its lines in trackColor.
     float menuMinWidth = 200;      // ...at least this wide, at most menuMaxWidth: as its longest label and shortcut
@@ -653,7 +655,8 @@ struct Tokens {
     Color tagTextColor{ 255, 255, 255 };           // a Tag's text; its pill is badgeColor, like the dots it goes with (decision 048)
     Color selectionColor{ 10, 132, 255, 115 };     // selected text in a field (decision 043): readable on dark and light themes
     Color windowScrimColor{ 0, 0, 0, 115 };       // under a window's question: the window dimmed (decision 122)
-    Color dangerColor{ 255, 69, 58 };              // a destructive button's label: a dialog's "Clear all" (decision 020)
+    Color dangerColor{ 255, 69, 58 };              // a destructive button's label: a dialog's "Clear all" (decision 020); a failed toast's ✕ (decision 208)
+    Color successColor{ 48, 209, 88 };             // a toast saying it worked: its ✓ (decision 208)
     Color badgeColor{ 255, 69, 58 };               // a notification dot (decision 038): the red every OS uses for "new"
     Color imagePlaceholderColor{ 255, 255, 255, 31 }; // art that hasn't arrived
     Color shadowColor{ 0, 0, 0, 115 };             // under the island in every mode; its alpha is the shadow's strength

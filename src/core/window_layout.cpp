@@ -3,7 +3,7 @@
 #include "core/badges.h"
 #include "core/groups.h"
 #include "core/slot_layout.h"
-#include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/tokens.h"
 #include "core/window_fields.h"
 #include "core/window_float.h"
@@ -149,11 +149,9 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
     }
     s.maxScroll = std::max(0.0f, content - s.pane.height);
     s.scroll = std::clamp(scroll, 0.0f, s.maxScroll);
-    // Its toast (decision 121): a pill at the page's bottom, the island's own (toast.h), over the page.
-    if (w.toast) {
-        s.toast = placeToast(*w.toast, fields, { s.pane.width, s.pane.height }, s.pane.height - t.windowPagePadding.y, now, measure);
-        s.toastUntil = toastEnd(*w.toast); // none while held (decision 199)
-    }
+    // Its toasts (decision 121): pills at the page's bottom, the island's own (toast_stack.h), over the page.
+    s.toasts = placeToasts(w.toasts, fields, { s.pane.width, s.pane.height }, s.pane.height - t.windowPagePadding.y, now, measure);
+    s.toastUntil = toastsEnd(w.toasts); // none while every one is held (decision 199)
     // Its question (decision 122): over everything under the title bar, which stays usable.
     if (w.dialog) s.dialog = placeWindowDialog(*w.dialog, size, bar, fields, now, measure);
     return s;
@@ -162,7 +160,7 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
 bool overFloating(const WindowScene& s, Vec2 point)
 {
     Vec2 inPane{ point.x - s.pane.x, point.y - s.pane.y };
-    return (s.toast && s.toast->frame.contains(inPane)) || (s.floating && s.floating->frame.contains(inPane));
+    return toastAt(s.toasts, inPane) || (s.floating && s.floating->frame.contains(inPane));
 }
 
 Vec2 toPage(const WindowScene& s, Vec2 point) { return { point.x - s.pane.x, point.y - s.pane.y + s.scroll }; }
@@ -242,9 +240,9 @@ WindowHit windowHitTest(const WindowScene& s, Vec2 point)
         auto hit = stamped(hitIn(s.dialog->elements, point));
         return hit ? WindowHit{ WindowPart::Content, hit } : WindowHit{};
     }
-    if (s.toast) { // over the page: its button first, else its pill, which sends it away (decision 200)
+    { // a toast over the page: its button first, else its pill, which sends it away (decision 200)
         Vec2 inPane{ point.x - s.pane.x, point.y - s.pane.y };
-        if (s.toast->frame.contains(inPane)) return { WindowPart::Content, stamped(toastHit(*s.toast, inPane)) };
+        if (toastAt(s.toasts, inPane)) return { WindowPart::Content, stamped(toastsHit(s.toasts, inPane)) };
     }
     if (s.floating) { // the floating timer (decision 202): its buttons, else its page
         Vec2 inPane{ point.x - s.pane.x, point.y - s.pane.y };

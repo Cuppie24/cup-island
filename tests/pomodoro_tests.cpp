@@ -1,6 +1,7 @@
 // Pomodoro end to end (decision 009): registry + provider + reduce() +
 // layout() + hitTest(), with wake-ups driven like the app's timer.
 
+#include "core/toast_stack.h"
 #include "core/dialog.h"
 #include "core/hit_test.h"
 #include "core/item_metrics.h"
@@ -387,14 +388,16 @@ void windowTests()
     // Its Undo is the host's toast over the window (decision 121), not a row of the page.
     auto toastSays = [&](const std::string& text) {
         const OpenWindow* w = island.window();
-        if (!w || !w->toast || w->toast->text != text || w->toast->actionId != kPomodoroUndo) return false;
+        if (!w || w->toasts.empty() || w->toasts.back().text != text || w->toasts.back().actionId != kPomodoroUndo) return false;
         WindowScene shown = island.windowScene();
-        return shown.toast.has_value() && !textIn(shown, text);
+        return !shown.toasts.empty() && !textIn(shown, text);
     };
     expect(!textIn(page, "Write the report") && toastSays("Task deleted"), "deleted, with a toast over the window: Undo");
     island.inWindow(kPomodoroUndo);
     page = island.windowScene();
-    expect(textIn(page, "Write the report") && !island.window()->toast, "undone: back, the toast gone");
+    // An older delete's toast stays, as a note: its Undo went to the newer one (decision 208).
+    auto undoToast = [&] { return island.window() && toastWithAction(island.window()->toasts, kPomodoroUndo).has_value(); };
+    expect(textIn(page, "Write the report") && !undoToast(), "undone: back, the toast with Undo gone");
     expect(savedTasks == "# Tasks\n[ ] Write the report\n", "kept: the group's name over its tasks");
 
     // Groups: a new one, named in a question; renamed from its "…" menu; deleted with an Undo; the last one deleted leaves a fresh "Tasks".
@@ -502,7 +505,7 @@ void windowTests()
     expect(naming && naming->title == "Name the new group" && !made.empty() && textIn(island.windowScene(), made), "New group: made, its name asked");
     island.inWindow(kDialogCancel);
     page = island.windowScene();
-    expect(!island.window()->dialog && !textIn(page, made) && textIn(page, "Work") && !island.window()->toast && savedTasks == savedBefore,
+    expect(!island.window()->dialog && !textIn(page, made) && textIn(page, "Work") && !undoToast() && savedTasks == savedBefore,
            "cancelled: the new group gone again, Work still there, no Undo toast; saved as before");
 
     // The settings page: the plan (Focus  − 25 min +), then the days off.

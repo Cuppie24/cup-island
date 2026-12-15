@@ -270,14 +270,14 @@ void ProviderRegistry::route(const Action& action)
     e->provider->onAction(action);
 }
 
-void ProviderRegistry::closeWindowToast(const WindowKey& key)
+void ProviderRegistry::closeWindowToast(const WindowKey& key, std::uint64_t id)
 {
-    if (cup::closeWindowToast(windows_, key)) windowsChanged();
+    if (cup::closeWindowToast(windows_, key, id)) windowsChanged();
 }
 
-void ProviderRegistry::holdWindowToast(const WindowKey& key, bool held, Ms now)
+void ProviderRegistry::holdWindowToast(const WindowKey& key, std::uint64_t id, bool held, Ms now)
 {
-    if (cup::holdWindowToast(windows_, key, held, now)) windowsChanged();
+    if (cup::holdWindowToast(windows_, key, id, held, now)) windowsChanged();
 }
 
 void ProviderRegistry::expireWindowToasts(Ms now)

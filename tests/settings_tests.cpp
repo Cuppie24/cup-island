@@ -120,6 +120,7 @@ void widgetAndThemes()
     copyWorks = false;
     press(P::kCopyLogs);
     expect(sh.toasts.size() == 2 && sh.toasts.back().text == "Couldn’t copy logs" && sh.toasts.back().windowId == kSettingsWindowId &&
+               sh.toasts.back().kind == ToastKind::Error && sh.toasts.front().kind == ToastKind::Success &&
                windowRow(sh, "Copy logs"),
            "logs: a failed copy says so the same way");
     // In the big centred window (decision 201): under the rows, not the window's middle or the sidebar.
@@ -129,8 +130,8 @@ void widgetAndThemes()
     Vec2 big = tokens().windowExtraLargeSize;
     WindowScene ws = windowLayout(open.open[0], big, 0, Ms{ 0 });
     float rowsMiddle = ws.pane.x + ws.pane.width / 2;
-    expect(ws.toast && !ws.toast->bar.width && std::abs(ws.pane.x + ws.toast->frame.x + ws.toast->frame.width / 2 - rowsMiddle) < 1 &&
-               ws.pane.x > tokens().windowCentredSidebarWidth && ws.pane.y + ws.toast->frame.y + ws.toast->frame.height <= big.y,
+    expect(!ws.toasts.empty() && !ws.toasts.front().bar.width && std::abs(ws.pane.x + ws.toasts.front().frame.x + ws.toasts.front().frame.width / 2 - rowsMiddle) < 1 &&
+               ws.pane.x > tokens().windowCentredSidebarWidth && ws.pane.y + ws.toasts.front().frame.y + ws.toasts.front().frame.height <= big.y,
            "logs: its note centres under the rows, right of the sidebar, inside the window; no bar");
     settings.stop();
     expect(sh.removed.back() == SettingsProvider::kPanelId && !sh.wake, "settings: stop removes the widget, nothing left scheduled");

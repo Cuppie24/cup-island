@@ -1,6 +1,6 @@
 #include "platform/provider_window.h"
 
-#include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/tokens.h"
 #include "core/window_float.h"
 #include "platform/element_parts.h"
@@ -224,7 +224,7 @@ void ProviderWindow::draw(const WindowScene& scene, Ms now)
     chrome_.apply(scene.chrome, now);
     toast_.frame().Offset({ std::round(scene.pane.x), std::round(scene.pane.y), 0 }); // pane coordinates; hidden under its bottom edge
     toast_.frame().Size({ scene.pane.width, scene.pane.height });
-    toast_.show(scene.toast, now);
+    toast_.show(scene.toasts, now); // stacked (decision 208)
     floating_.frame().Offset({ std::round(scene.pane.x), std::round(scene.pane.y), 0 }); // as the toast: it slides up from the pane's bottom
     floating_.frame().Size({ scene.pane.width, scene.pane.height });
     floating_.show(scene.floating, now);
@@ -391,7 +391,6 @@ void ProviderWindow::refresh(bool coloursOnly)
 ElementVisuals& ProviderWindow::visualsFor(const std::string& key)
 {
     if (key.rfind("chrome/", 0) == 0) return chrome_;
-    if (key.rfind("toast/", 0) == 0) return toast_.elements();
     if (isFloatKey(key)) return floating_.elements();
     if (key.rfind("dialog/", 0) == 0) return dialog_;
     if (key.rfind("footer/", 0) == 0) return footer_;
@@ -402,7 +401,10 @@ ElementVisuals& ProviderWindow::visualsFor(const std::string& key)
 void ProviderWindow::setHovered(const std::string& key, std::optional<std::size_t> nav, std::optional<Rect> row, float rowRadius,
                                 const std::string& pageRow, const std::string& pageCard)
 {
-    for (ElementVisuals* v : { &sidebar_, &page_, &footer_, &chrome_, &toast_.elements(), &floating_.elements(), &dialog_ }) v->setHovered(v == &visualsFor(key) ? key : std::string());
+    bool onToast = toastIdOf(key).has_value(); // a toast's: its stack's (decision 208)
+    toast_.setHovered(onToast ? key : std::string());
+    for (ElementVisuals* v : { &sidebar_, &page_, &footer_, &chrome_, &floating_.elements(), &dialog_ })
+        v->setHovered(!onToast && v == &visualsFor(key) ? key : std::string());
     page_.setHoveredRow(pageRow, pageCard); // a task's delete on its row (decision 120), a card's handle on its card (decision 129)
     if (nav != hoveredNav_ || row != hoveredRow_) {
         hoveredNav_ = nav;
@@ -412,9 +414,9 @@ void ProviderWindow::setHovered(const std::string& key, std::optional<std::size_
     }
 }
 
-void ProviderWindow::press(const std::string& key) // its toast's pill as a whole (decision 200), else an element
+void ProviderWindow::press(const std::string& key) // a toast's (its pill as a whole, decision 200), else an element
 {
-    if (key == kToastKey) toast_.press(true);
+    if (toastIdOf(key)) toast_.press(key);
     else visualsFor(key).press(key);
 }
 
@@ -438,7 +440,7 @@ void ProviderWindow::setGrabCursor(Grab grab)
 }
 void ProviderWindow::release(const std::string& key)
 {
-    if (key == kToastKey) toast_.press(false);
+    if (toastIdOf(key)) toast_.release(key);
     else visualsFor(key).release(key);
 }
 

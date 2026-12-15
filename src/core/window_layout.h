@@ -43,9 +43,10 @@ struct WindowScene {
     std::vector<Placed> page;        // the page's items, page coordinates: the pane's top-left unscrolled
     std::vector<Vec2> badges;        // dots on the page's buttons (Button::badge, decision 038), page coordinates: where badgeCentres puts them
     std::optional<Rect> headerRule;  // the line under the page's header (WindowPage::header), page coordinates
-    // Its toast (decision 121), floating over the page's bottom: pane coordinates, unscrolled. When it goes.
-    std::optional<ToastScene> toast;
-    std::optional<Ms> toastUntil; // none while the pointer holds it (decision 199)
+    // Its toasts (decisions 121, 208), floating over the page's bottom, oldest first: pane coordinates,
+    // unscrolled. When the next goes.
+    std::vector<ToastScene> toasts;
+    std::optional<Ms> toastUntil; // none while every one is held (decision 199)
     // Its floating pill (WindowContent::floating, decision 202), pane coordinates, unscrolled; on
     // every page but floatPage, which a click on it outside its buttons shows.
     std::optional<ToastScene> floating;

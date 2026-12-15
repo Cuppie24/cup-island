@@ -215,7 +215,7 @@ void PillRenderer::applyContent()
     Ms glideFor = shownContent_ && coverResized(*shownContent_, scene) ? tokens().coverResizeDuration : Ms{ 0 };
     pill_.setContent(scene.elements, scene.now, reveal, glideFor);
     shownContent_ = scene;
-    pill_.setToast(scene.toast, scene.now); // floating over it (decision 071)
+    pill_.setToasts(scene.toasts, scene.now); // floating over it (decisions 071, 208)
     bubble_.setContent(scene.bubble ? scene.bubble->elements : std::vector<Placed>{}, scene.now, reveal);
 
     // Debug builds have a console: flag slow content builds when chasing lag.

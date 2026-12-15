@@ -78,6 +78,16 @@ Color buttonColorOf(const Button& button, bool lit)
                                                               : t.buttonColor;
 }
 
+// An icon's: dim when disabled, else what it says (a toast's ✓ or ✕, decision 208), else the usual.
+Color iconColorOf(const Icon& icon)
+{
+    const Tokens& t = tokens();
+    if (icon.disabled) return t.buttonDisabledColor;
+    if (icon.tone == IconTone::Success) return t.successColor;
+    if (icon.tone == IconTone::Danger) return t.dangerColor;
+    return t.iconColor;
+}
+
 // The one colour an item's pixels are drawn in, if it's one (decision 102):
 // then they're painted white and coloured by a brush that fades. Text in
 // one colour, an icon, a button's glyph or label; not an emoji (its own
@@ -89,7 +99,7 @@ std::optional<Color> inkOf(const Item& item, bool lit)
     if (auto* text = std::get_if<Text>(&item)) return text->drops ? std::nullopt : singleInkOf(*text);
     if (auto* icon = std::get_if<Icon>(&item)) {
         if (icon->glyph == Glyph::Fire) return std::nullopt;
-        return icon->disabled ? t.buttonDisabledColor : t.iconColor;
+        return iconColorOf(*icon);
     }
     auto* button = std::get_if<Button>(&item);
     if (!button) return std::nullopt;
@@ -720,7 +730,7 @@ void ElementVisuals::paint(View& view)
             if (view.marqueeWidth > 0) paintMarquee(dc, dw, *text, view.marqueeWidth, view.lead, t.marqueeGap, size.y, white);
             else paintText(dc, dw, *text, size, white);
         } else if (auto* icon = std::get_if<Icon>(&item)) {
-            Color color = icon->disabled ? t.buttonDisabledColor : t.iconColor;
+            Color color = iconColorOf(*icon);
             paintGlyph(dc, dw, icon->glyph, icon->large ? t.largeIconSize : t.iconSize, pixelSize(size), white.value_or(color)); // the surface's whole pixels
         } else if (auto* button = std::get_if<Button>(&item)) {
             Color color = white.value_or(buttonColorOf(*button, view.lit));

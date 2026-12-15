@@ -15,7 +15,7 @@ void submitText(IslandState& state, Ms now); // the field empties and keeps focu
 void showDialog(IslandState& state, const DialogShown& e, Ms now); // only over a card on screen; typing on it stops
 void showToast(IslandState& state, const ToastShown& e, Ms now);
 void closeDialog(IslandState& state);
-void closeToast(IslandState& state);
+void closeToast(IslandState& state, const ToastClosed& e); // that one (decision 208)
 void holdToast(IslandState& state, const ToastHeld& e, Ms now); // the pointer on it, or off (decision 199)
 
 // The question, note and menu over a card: the island's, while that card is

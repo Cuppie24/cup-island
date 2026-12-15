@@ -39,6 +39,7 @@
 #include "core/tabs.h"
 #include "core/text_edit.h"
 #include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/tokens.h"
 #include "platform/file_watcher.h"
 #include "platform/hotkeys.h"
@@ -487,12 +488,15 @@ void dispatch(const Event& event, const char* reason)
     if (!island) app::settleFilePicker(); // the dialog's island: its card opening or closing changes where it hangs (decision 181)
 }
 
-// The pointer on the card's toast holds it (decision 199): its clock and countdown bar stop until it leaves.
+// The pointer on a toast of the card's holds it (decision 199): its clock and countdown bar stop until it
+// leaves; the others run on (decision 208). Worked out first: each dispatch lays the scene out again.
 void holdToastUnder(const app::Surface& s)
 {
-    if (!s.scene.toast) return;
-    bool over = s.pointer.at && s.scene.toast->frame.contains(*s.pointer.at);
-    if (over != s.scene.toast->heldLeft.has_value()) dispatch(ToastHeld{ over }, over ? "toast held" : "toast let go");
+    const ToastScene* on = s.pointer.at ? toastAt(s.scene.toasts, *s.pointer.at) : nullptr;
+    std::vector<ToastHeld> changes;
+    for (const ToastScene& x : s.scene.toasts)
+        if ((on == &x) != x.heldLeft.has_value()) changes.push_back({ x.id, on == &x });
+    for (const ToastHeld& change : changes) dispatch(change, change.held ? "toast held" : "toast let go");
 }
 
 void toggleProvider(const char* id)
@@ -533,14 +537,15 @@ void act(const Action& action)
         answerDialog(action.actionId == kDialogConfirm);
         return;
     }
-    if (action.actionId == kToastDismiss) { // its pill clicked (decision 200): it goes; the host's, never its provider's
-        dispatch(ToastClosed{}, "toast clicked away");
+    if (action.actionId == kToastDismiss) { // a pill clicked (decision 200): that one goes; the host's, never its provider's
+        if (auto id = dismissedToast(action)) dispatch(ToastClosed{ *id }, "toast clicked away");
         dispatch(PointerMoved{}, "action");
         return;
     }
     g_providers->route(action);
-    const Toast* toast = toastOn(g_state, action.activityId);
-    if (toast && action.actionId == toast->actionId) dispatch(ToastClosed{}, "toast acted"); // done: it goes (decision 071)
+    const std::vector<Toast>* toasts = toastsOn(g_state, action.activityId);
+    if (auto id = toasts ? toastWithAction(*toasts, action.actionId) : std::nullopt)
+        dispatch(ToastClosed{ *id }, "toast acted"); // done: the newest with that button goes (decisions 071, 208)
     dispatch(PointerMoved{}, "action"); // the user is busy here: keep Expanded open
 }
 
@@ -670,7 +675,7 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
         s.pointer.scrubFraction = hit->action.value;
         s.renderer->scrubElement(hit->key, s.pointer.scrubFraction, now());
         routeLevel(*s.pointer.scrub, s.pointer.scrubFraction); // a volume: set from the press on
-    } else if (element || (hit && hit->key == kToastKey)) { // the toast's pill is pressed as a whole (decision 200)
+    } else if (element || (hit && isToastPill(hit->key))) { // a toast's pill is pressed as a whole (decision 200)
         s.pointer.pressedKey = hit->key;
         s.pointer.textPress = point;
         s.renderer->pressElement(hit->key);
