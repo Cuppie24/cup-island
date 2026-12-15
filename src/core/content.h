@@ -296,6 +296,7 @@ struct Steps {
     // The current one in the accent with its ring. Off: like the ones to come,
     // a timer not running (dormant or paused, decision 122).
     bool lit = true;
+    float scale = 1; // grown with its page (the timer's, decision 209): dots, gaps and ring
     bool operator==(const Steps&) const = default;
 };
 
@@ -375,6 +376,7 @@ struct Dial {
     // `heading` over the time in the accent ("Focus"), `label` under it, quiet ("Round 2 of 4").
     bool large = false;
     std::string heading;
+    float scale = 1; // a large one grown with its page (decision 209): its size, ring, text and gaps
     std::string shown; // host-filled: the time left at layout, like a TimeLabel's text
     // Sized for this long a time instead of its own (at least "00:00"), so it
     // stays one size from phase to phase: a 5:00 break in a 25:00 focus's ring.
@@ -469,6 +471,7 @@ struct Row {
     std::vector<Item> items;
     Align align = Align::Start;
     bool loose = false; // wider gaps between items (controls: easier to hit, harder to mis-hit)
+    float gap = 0;      // its items this far apart instead (a grown timer's controls, decision 209); 0: as above
     // Fixed-size items (or texts, as wide as they are) pinned to the row's
     // start / end edge, e.g. shuffle and repeat around centred media controls. `items` still centre across the
     // full width. Keys number items, then trailing, then leading.

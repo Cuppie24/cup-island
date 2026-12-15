@@ -11,6 +11,7 @@
 #include "core/tokens.h"
 #include "core/window_fields.h"
 #include "core/window_layout.h"
+#include "core/window_stage.h"
 #include "core/window_menu.h"
 #include "core/window_page.h"
 #include "expect.h"
@@ -249,6 +250,7 @@ void windowTests()
     WindowScene timer = island.windowScene();
     const Placed* ring = nullptr;
     const Placed* steps = nullptr;
+    float grown = stageScale({ timer.pane.width, timer.pane.height }); // grown with the window (decision 209)
     for (const Placed& p : timer.page) {
         if (std::holds_alternative<Dial>(p.item)) ring = &p;
         if (std::holds_alternative<Steps>(p.item)) steps = &p;
@@ -256,8 +258,8 @@ void windowTests()
     expect(ring && std::get<Dial>(ring->item).large && std::get<Dial>(ring->item).heading == "Focus" &&
                std::get<Dial>(ring->item).label == "Round 1 of " + std::to_string(t.pomodoroRounds) &&
                std::get<Dial>(ring->item).timeline.duration == Ms{ 25 * 60000 } &&
-               std::abs(ring->frame.width - std::round(t.windowDialSize)) < 0.5f,
-           "the ring: the planned focus, its phase over the time and its round under it, windowDialSize across");
+               std::abs(ring->frame.width - std::round(t.windowDialSize * grown)) < 0.5f,
+           "the ring: the planned focus, its phase over the time and its round under it, windowDialSize across (grown)");
     const Placed* play = buttonIn(timer, pomodoro_action::kStart);
     const Placed* stop = buttonIn(timer, pomodoro_action::kStop);
     const Placed* skip = buttonIn(timer, pomodoro_action::kSkip);
@@ -265,7 +267,8 @@ void windowTests()
     auto middle = [](const Placed* p) { return p->frame.y + p->frame.height / 2; };
     expect(play && stop && skip && std::get<Button>(play->item).glyph == Glyph::PlaySolid &&
                std::get<Button>(stop->item).glyph == Glyph::StopSolid && std::get<Button>(skip->item).glyph == Glyph::NextSolid &&
-               std::abs(play->frame.width - t.windowStagePrimarySize) < 0.5f && std::abs(stop->frame.width - t.windowStageButtonSize) < 0.5f,
+               std::abs(play->frame.width - std::round(t.windowStagePrimarySize * grown)) < 0.5f &&
+               std::abs(stop->frame.width - std::round(t.windowStageButtonSize * grown)) < 0.5f,
            "the controls: solid stop, ▶ and skip, the middle one larger");
     expect(!std::get<Button>(stop->item).enabled && !std::get<Button>(skip->item).enabled, "dormant: stop and skip dimmed, in their places");
     expect(steps && std::abs(centre(ring) - centre(play)) < 0.5f && std::abs(centre(ring) - centre(steps)) < 0.5f &&

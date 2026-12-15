@@ -6,12 +6,14 @@
 #include "core/tokens.h"
 #include "core/window_float.h"
 #include "core/window_layout.h"
+#include "core/window_stage.h"
 #include "expect.h"
 #include "providers/pomodoro/pomodoro_provider.h"
 #include "providers/pomodoro/pomodoro_window.h"
 
 #include <cmath>
 #include <string>
+#include <tuple>
 
 namespace cup::test {
 namespace {
@@ -103,6 +105,41 @@ void sidebarTests()
     }
 }
 
+// The timer page on a big screen (decision 209): one column in the pane's middle, grown as one, in proportion.
+void stageTests()
+{
+    const Tokens& t = tokens();
+    TaskBoard board;
+    PomodoroWindowView view{ .tasks = &board };
+    auto column = [&](Vec2 size) {
+        WindowScene s = windowLayout(productivity(view, kPomodoroTimerPage), size, 0, Ms{ 0 });
+        const Placed *ring = nullptr, *steps = nullptr, *play = nullptr, *stop = nullptr;
+        for (const Placed& p : s.page) {
+            if (std::holds_alternative<Dial>(p.item)) ring = &p;
+            if (std::holds_alternative<Steps>(p.item)) steps = &p;
+            if (auto* b = std::get_if<Button>(&p.item); b && b->actionId == act::kStart) play = &p;
+            if (auto* b = std::get_if<Button>(&p.item); b && b->actionId == act::kStop) stop = &p;
+        }
+        expect(ring && steps && play && stop, "the timer page: its ring, steps and controls");
+        return std::tuple{ s, ring ? *ring : Placed{}, steps ? *steps : Placed{}, play ? *play : Placed{}, stop ? *stop : Placed{} };
+    };
+    auto [small, ring1, steps1, play1, stop1] = column({ 900, 620 });
+    expect(stageScale({ small.pane.width, small.pane.height }) == 1 && ring1.frame.width == std::round(t.windowDialSize) &&
+               play1.frame.width == t.windowStagePrimarySize,
+           "an ordinary window: the board's sizes");
+    auto [big, ring2, steps2, play2, stop2] = column({ 2560, 1382 }); // a maximized window on a 1440p screen
+    float s = stageScale({ big.pane.width, big.pane.height });
+    expect(s == t.windowStageMaxScale && ring2.frame.width == std::round(t.windowDialSize * s) &&
+               play2.frame.width == std::round(t.windowStagePrimarySize * s) && steps2.frame.height == std::round(steps1.frame.height * s),
+           "a big one: the ring, the steps and the controls grown as one, up to windowStageMaxScale");
+    float top = ring2.frame.y, bottom = play2.frame.y + play2.frame.height;
+    expect(std::abs((top + bottom) / 2 - big.pane.height / 2) < 1.0f && std::abs(ring2.frame.x + ring2.frame.width / 2 - big.pane.width / 2) < 1.0f,
+           "...one composition in the pane's middle, not spread down it");
+    expect(std::abs(steps2.frame.y - (ring2.frame.y + ring2.frame.height) - std::round(t.windowStageGap * s)) < 0.5f &&
+               std::abs(play2.frame.x - (stop2.frame.x + stop2.frame.width) - std::round(t.looseItemSpacing * s)) < 0.5f,
+           "...its gaps grown with it: between the rows, between the controls");
+}
+
 void floatingTests()
 {
     const Tokens& t = tokens();
@@ -168,6 +205,7 @@ void floatingTests()
 void runProductivityWindowTests()
 {
     sidebarTests();
+    stageTests();
     floatingTests();
 }
 

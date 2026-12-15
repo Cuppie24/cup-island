@@ -11,10 +11,14 @@
 
 namespace cup {
 
-// Each row centred across `pane` (its width and height), in page coordinates:
-// the first at the top padding, the last windowStageFoot above the bottom
-// padding, the rest evenly between (never closer than sectionGap; then the
-// page scrolls). Keys "stage.<row>/0/<item>". Returns the page's height.
+// Each row centred across `pane` (its width and height), in page coordinates,
+// windowStageGap apart, the column as a whole in the pane's middle (at the top
+// padding if it doesn't fit; then the page scrolls). Big panes grow it
+// (decision 209): stageScale's times, its dials, steps and buttons with their
+// gaps, in proportion. Keys "stage.<row>/0/<item>". Returns the page's height.
+// How much a stage grows in a pane of this size: how many times windowStageReference
+// fits in it less its padding, from 1 up to windowStageMaxScale.
+float stageScale(Vec2 pane);
 float placeStage(const std::vector<Row>& stage, Vec2 pane, const Source& fields, Ms now, const MeasureText& measure, std::vector<Placed>& out);
 
 } // namespace cup

@@ -12,6 +12,7 @@
 #include <dwrite_3.h>
 
 #include <algorithm>
+#include <functional>
 #include <cstdint>
 #include <cmath>
 #include <cwchar>
@@ -310,9 +311,26 @@ void paintDivider(ID2D1DeviceContext* dc, Vec2 size, bool faint)
     dc->FillRectangle(D2D1::RectF(0, 0, size.x, size.y), brushOf(dc, faint ? tokens().windowFloatDividerColor : tokens().trackColor).get());
 }
 
-void paintDial(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Dial& dial, Vec2 size, const Color& accent)
+namespace {
+
+// Drawn `scale` times its size (decision 209): `paint` lays out in a box 1/scale the size and
+// Direct2D scales it up, text included, as vectors, so it stays sharp and in proportion.
+void paintScaled(ID2D1DeviceContext* dc, float scale, Vec2 size, const std::function<void(Vec2)>& paint)
 {
-    if (dial.large) { // a window's timer (decision 206): "Focus" in the accent, the time, "Round 2 of 4", windowDialGap apart
+    if (scale <= 0 || scale == 1) return paint(size);
+    D2D1_MATRIX_3X2_F was{};
+    dc->GetTransform(&was);
+    dc->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale) * *D2D1::Matrix3x2F::ReinterpretBaseType(&was));
+    paint(Vec2{ size.x / scale, size.y / scale });
+    dc->SetTransform(was);
+}
+
+} // namespace
+
+void paintDial(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Dial& dial, Vec2 whole, const Color& accent)
+{
+    if (dial.large) return paintScaled(dc, dial.scale, whole, [&](Vec2 size) {
+        // A window's timer (decision 206): "Focus" in the accent, the time, "Round 2 of 4", windowDialGap apart.
         const Tokens& t = tokens();
         Text heading{ .value = dial.heading, .style = TextStyle::WindowCaption, .centred = true };
         Text time{ .value = dial.shown, .style = TextStyle::WindowHero, .centred = true };
@@ -327,8 +345,8 @@ void paintDial(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Dial& dial, Vec
         top += big + gap;
         if (labelHeight > 0)
             drawString(dc, dw, formatOf(dw, label).get(), widen(label.value), D2D1::RectF(0, top, size.x, top + line), lookOf(label.style).color);
-        return;
-    }
+    });
+    Vec2 size = whole;
     Text time{ .value = dial.shown, .style = TextStyle::Display, .centred = true };
     Text label{ .value = dial.label, .style = TextStyle::Caption, .centred = true };
     float timeHeight = lineHeight(TextStyle::Display), labelHeight = dial.label.empty() ? 0 : lineHeight(TextStyle::Caption);
@@ -682,24 +700,26 @@ void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float f
     dc->DrawTextLayout(at, glyphLayout.get(), brush.get(), options);
 }
 
-void paintSteps(ID2D1DeviceContext* dc, const Steps& steps, Vec2 size, const Color& accent)
+void paintSteps(ID2D1DeviceContext* dc, const Steps& steps, Vec2 whole, const Color& accent)
 {
-    const Tokens& t = tokens();
-    float r = t.stepDotSize / 2, y = size.y / 2, halo = t.stepHaloWidth;
-    float x = halo; // the frame leaves room for the current one's ring
-    for (int i = 0; i < steps.count; ++i) {
-        float w = stepWidth(steps, i); // a dot, or a pill as long as its step (decision 107)
-        auto pill = D2D1_ROUNDED_RECT{ D2D1::RectF(x, y - r, x + w, y + r), r, r };
-        bool current = i == steps.done && steps.lit; // not running: no step is the live one (decision 122)
-        if (current && steps.count > 1 && halo > 0) { // a faint ring of its accent around it; a lone dot (a header's) has none
-            Color ring = accent;
-            ring.a = static_cast<std::uint8_t>(std::lround(accent.a * std::clamp(t.stepHaloOpacity, 0.0f, 1.0f)));
-            auto around = D2D1_ROUNDED_RECT{ D2D1::RectF(x - halo, y - r - halo, x + w + halo, y + r + halo), r + halo, r + halo };
-            dc->FillRoundedRectangle(around, brushOf(dc, ring).get());
+    paintScaled(dc, steps.scale, whole, [&](Vec2 size) { // grown with the timer's page (decision 209)
+        const Tokens& t = tokens();
+        float r = t.stepDotSize / 2, y = size.y / 2, halo = t.stepHaloWidth;
+        float x = halo; // the frame leaves room for the current one's ring
+        for (int i = 0; i < steps.count; ++i) {
+            float w = stepWidth(steps, i); // a dot, or a pill as long as its step (decision 107)
+            auto pill = D2D1_ROUNDED_RECT{ D2D1::RectF(x, y - r, x + w, y + r), r, r };
+            bool current = i == steps.done && steps.lit; // not running: no step is the live one (decision 122)
+            if (current && steps.count > 1 && halo > 0) { // a faint ring of its accent around it; a lone dot (a header's) has none
+                Color ring = accent;
+                ring.a = static_cast<std::uint8_t>(std::lround(accent.a * std::clamp(t.stepHaloOpacity, 0.0f, 1.0f)));
+                auto around = D2D1_ROUNDED_RECT{ D2D1::RectF(x - halo, y - r - halo, x + w + halo, y + r + halo), r + halo, r + halo };
+                dc->FillRoundedRectangle(around, brushOf(dc, ring).get());
+            }
+            dc->FillRoundedRectangle(pill, brushOf(dc, i < steps.done ? t.stepDoneColor : current ? accent : t.stepTodoColor).get());
+            x += w + t.stepDotGap;
         }
-        dc->FillRoundedRectangle(pill, brushOf(dc, i < steps.done ? t.stepDoneColor : current ? accent : t.stepTodoColor).get());
-        x += w + t.stepDotGap;
-    }
+    });
 }
 
 void paintSwatch(ID2D1DeviceContext* dc, const Swatch& swatch, Vec2 size)

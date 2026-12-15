@@ -236,7 +236,7 @@ float layRows(const SlotFrame& slot, const Source& source, float nestedRadius, M
                 area = { area.x + left, area.y, std::max(0.0f, area.width - left - right), area.height };
             }
             float rowHeight = sizes.heights[r], ringSide = sizes.ringSides[r];
-            float gap = row.loose ? t.looseItemSpacing : t.itemSpacing;
+            float gap = row.gap > 0 ? row.gap : row.loose ? t.looseItemSpacing : t.itemSpacing;
 
             // Keys number `items`, then `trailing`, then `leading`, so they stay stable as rows grow.
             // A row with an id is named by it, so its visuals follow it when a list reorders.

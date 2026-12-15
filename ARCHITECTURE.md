@@ -44,7 +44,7 @@ src/core/       pure logic: island.h (state machine), alert_queue.h, content.h (
                 tokens.h (+ tokens_json.h, json_reader.h), easing.h, motion.h (the morph's spring, fling, stagger, decision 080),
                 open_windows.h (providers' own windows: which are open, when one may open, decision 104) + window_content.h (what's in one)
                 + window_placement.h (where one opens) + window_layout.h (one laid out: title bar, sidebar or rail, page; what a click means)
-                + window_page.h (a page: its header, title, sections or cards side by side, decision 117) + window_float.h (a pill floating over the other pages: Productivity's timer, decision 202) + window_stage.h (a page that is one centred column: the timer's ring, decision 206) + window_sidebar.h (the sidebar: heading, toggle, an entry per page) + window_keys.h (the keyboard in one)
+                + window_page.h (a page: its header, title, sections or cards side by side, decision 117) + window_float.h (a pill floating over the other pages: Productivity's timer, decision 202) + window_stage.h (a page that is one centred column: the timer's ring, decision 206, grown with its window, decision 209) + window_sidebar.h (the sidebar: heading, toggle, an entry per page) + window_keys.h (the keyboard in one)
                 + window_fields.h (typing in one's fields, decision 105)
                 menu.h (a row's context menu: when it opens, its keys, where it goes, decision 086)
                 groups.h (grouped rows: a quiet label, one background, a name over its description, decision 090)

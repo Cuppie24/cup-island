@@ -141,7 +141,11 @@ struct Tokens {
     float windowStageButtonGlyph = 18;
     float windowStagePrimarySize = 56; // ...its pause / play, a filled circle
     float windowStagePrimaryGlyph = 22;
-    float windowStageFoot = 36; // room kept under the timer page's controls, as the canvas board has it
+    // The timer page grows with its pane (decision 209): its ring, time, steps and controls scaled as one, by
+    // how many times this room (the pane less its padding) fits, from 1 up to windowStageMaxScale; centred.
+    Vec2 windowStageReference{ 560, 480 };
+    float windowStageMaxScale = 2;
+    float windowStageGap = 32; // ...between its rows, at scale 1
     float windowFloatButtonGlyph = 13; // the floating timer's stop and skip glyphs (decision 206)
     float windowFloatPrimaryGlyph = 14; // ...its pause / play glyph
     float windowFloatDividerMargin = 2; // ...more room either side of its line
