@@ -125,6 +125,27 @@ struct Tokens {
     // bottom, the toggle at its right (or alone at the rail's top), the pages right under it.
     float windowHeadingHeight = 44;
     float windowHeadingLift = 10;
+    float windowNavPadding = 12; // a sidebar entry's icon this far in from its left (decision 206)
+    float windowNavGap = 12; // ...and its name this far after the icon
+    float windowHeadingToggleNudge = 1; // the toggle this far below the heading's middle, as the canvas has it
+    float windowHeroFontSize = 64; // TextStyle::WindowHero: the time in a window's timer ring (decision 206)
+    float windowHeroLineHeight = 64; // ...its line: digits only
+    float windowHeroFontWeight = 800;
+    float windowHeroTightening = 1.6f; // ...its letters this much closer (px; the board's letter-spacing -1.6)
+    float windowDigitsFontSize = 17; // TextStyle::WindowDigits: the floating timer's time
+    float windowDigitsFontWeight = 700;
+    float windowDialSize = 264; // a large Dial (a window's timer, decision 206): across
+    float windowDialThickness = 8; // ...its ring's stroke
+    float windowDialGap = 4; // ...between its heading, time and label
+    float windowStageButtonSize = 40; // the timer page's stop and skip (decision 206)
+    float windowStageButtonGlyph = 18;
+    float windowStagePrimarySize = 56; // ...its pause / play, a filled circle
+    float windowStagePrimaryGlyph = 22;
+    float windowStageFoot = 36; // room kept under the timer page's controls, as the canvas board has it
+    float windowFloatButtonGlyph = 13; // the floating timer's stop and skip glyphs (decision 206)
+    float windowFloatPrimaryGlyph = 14; // ...its pause / play glyph
+    float windowFloatDividerMargin = 2; // ...more room either side of its line
+    float windowFloatShadowBlur = 16; // ...its shadow, toastShadowColor, toastShadowOffset down
     // The floating timer (WindowContent::floating, decision 202): a pill this tall, this far in
     // from the pane's bottom-right corner; its ring; padding at its start and end; gaps
     // between its parts, and between its buttons; the line before its buttons this tall.
@@ -624,6 +645,8 @@ struct Tokens {
     Color stepTodoColor{ 255, 255, 255, 51 };
     Color tabSelectedColor{ 255, 255, 255, 41 };
     Color hoverColor{ 255, 255, 255, 20 };         // a page-row button or a list row under the pointer
+    Color windowFloatDividerColor{ 255, 255, 255, 31 }; // the floating timer's line (decision 206)
+    Color windowFloatEdgeColor{ 255, 255, 255, 15 }; // ...and its edge (decision 206)
     Color tileColor{ 255, 255, 255, 20 };          // grouped rows' background (decision 090); a window's groups
     Color windowPaneColor{ 255, 255, 255, 8 };     // a window's page pane, over islandColor (its sidebar's): a shade lighter (decision 104)
     Color focusRingColor{ 255, 255, 255, 153 };    // around what the keyboard has focus on (decision 033): a theme's accent
@@ -669,6 +692,7 @@ struct Tokens {
     float listVisibleRows = 4.5f;
     float scrollStep = 40;
     Ms scrollDuration{ 180 };
+    Ms windowSidebarDuration{ 300 }; // a sidebar collapsing or opening, and the page making room (decision 206)
 
     // Updates (decision 036): the first check this long after start (not in
     // the middle of starting up), then one per interval, kept across restarts;

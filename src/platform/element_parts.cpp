@@ -121,6 +121,24 @@ void glideFrom(Compositor const& c, Visual const& visual, wfn::float3 from, wfn:
     visual.StartAnimation(L"Offset", anim);
 }
 
+void slideFrame(Compositor const& c, Visual const& visual, Rect was, Rect to, Ms duration)
+{
+    const Tokens& t = tokens();
+    visual.Offset({ to.x, to.y, 0 });
+    visual.Size({ to.width, to.height });
+    if (t.reducedMotion || was == to) return;
+    auto move = c.CreateVector3KeyFrameAnimation();
+    move.InsertKeyFrame(0.0f, { was.x, was.y, 0 });
+    move.InsertKeyFrame(1.0f, { to.x, to.y, 0 }, easeOf(c, t.morphEase));
+    move.Duration(atLeast1(duration));
+    visual.StartAnimation(L"Offset", move);
+    auto size = c.CreateVector2KeyFrameAnimation();
+    size.InsertKeyFrame(0.0f, { was.width, was.height });
+    size.InsertKeyFrame(1.0f, { to.width, to.height }, easeOf(c, t.morphEase));
+    size.Duration(atLeast1(duration));
+    visual.StartAnimation(L"Size", size);
+}
+
 void resizeFrom(Compositor const& c, Visual const& visual, Vec2 from, Vec2 to, wfn::float3 was, wfn::float3 at, Ms duration)
 {
     const Tokens& t = tokens();
@@ -299,9 +317,8 @@ void showKnob(Compositor const& c, CompositionSpriteShape const& knob, bool visi
 
 // --- Ring --------------------------------------------------------------------
 
-RingParts createRing(Compositor const& c, Vec2 frame, const Color& accent)
+RingParts createRing(Compositor const& c, Vec2 frame, const Color& accent, float thickness)
 {
-    float thickness = tokens().ringThickness;
     float r = std::max(0.0f, std::min(frame.x, frame.y) / 2 - thickness / 2); // the stroke stays inside the frame
     wfn::float2 centre{ frame.x / 2, frame.y / 2 };
     auto circle = [&](CompositionColorBrush const& brush) {

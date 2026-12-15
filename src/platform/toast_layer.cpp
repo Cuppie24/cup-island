@@ -80,12 +80,21 @@ void ToastLayer::setShiny()
     elements_.setShiny(true); // its button too
 }
 
+void ToastLayer::setFloating()
+{
+    floating_ = true;
+    edge_.Color(toUiColor(tokens().windowFloatEdgeColor));
+    applyShadow();
+}
+
 void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
 {
     elements_.apply(toast ? toast->elements : std::vector<Placed>{}, now);
     if (toast) {
         Rect f = snapToPixels(toast->frame); // on the pixels its button and text are on
-        if (shown_ && placed_ && (placed_->x != f.x || placed_->y != f.y)) glideFrom({ placed_->x - f.x, placed_->y - f.y });
+        // The floating timer never glides: it moves in its frame only as the pane does (the sidebar
+        // sliding, decision 206), and stays where it is on screen.
+        if (!floating_ && shown_ && placed_ && (placed_->x != f.x || placed_->y != f.y)) glideFrom({ placed_->x - f.x, placed_->y - f.y });
         placed_ = f;
         background_.Offset({ f.x, f.y, 0 });
         background_.Size({ f.width, f.height });
@@ -207,7 +216,7 @@ void ToastLayer::paintShadowMask(Vec2 size, float radius)
 void ToastLayer::applyShadow()
 {
     const Tokens& t = tokens();
-    shadow_.BlurRadius(t.toastShadowBlur);
+    shadow_.BlurRadius(floating_ ? t.windowFloatShadowBlur : t.toastShadowBlur);
     shadow_.Offset(toFloat3(t.toastShadowOffset));
     shadow_.Color(toUiColor(t.toastShadowColor));
 }
@@ -215,7 +224,7 @@ void ToastLayer::applyShadow()
 void ToastLayer::refresh(bool coloursOnly)
 {
     fadeColor(fill_, tokens().islandHighlightColor);
-    fadeColor(edge_, tokens().trackColor);
+    fadeColor(edge_, floating_ ? tokens().windowFloatEdgeColor : tokens().trackColor);
     fadeColor(barFill_, barHeld_ ? tokens().buttonColor : tokens().captionTextColor);
     fadeShine(shine_, liquidShine(tokens(), true), recolorDuration(tokens()));
     applyShadow(); // a light theme's is fainter; tokens.json may have changed its size

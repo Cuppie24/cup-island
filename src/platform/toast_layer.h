@@ -30,6 +30,9 @@ public:
     void show(const std::optional<ToastScene>& toast, Ms now);
     // On the island (not a provider's window): its edge shines on liquid glass (decision 165). After build().
     void setShiny();
+    // The floating timer (decision 206): the board's fainter edge (windowFloatEdgeColor) and wider shadow
+    // (windowFloatShadowBlur). After build().
+    void setFloating();
     void refresh(bool coloursOnly);                            // tokens changed: its fill fades, its content follows
     ElementVisuals& elements() { return elements_; }           // hover and press on its button
     // Held down on its pill (toastKey, decision 200): it shrinks; let go, it springs back
@@ -77,6 +80,7 @@ private:
     ElementVisuals elements_;
     bool shown_ = false;
     float slide_ = 0; // the shown one's: how far it goes back down
+    bool floating_ = false; // setFloating()'s
 };
 
 } // namespace cup::platform

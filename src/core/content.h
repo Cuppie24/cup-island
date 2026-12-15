@@ -24,7 +24,8 @@ enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Sour
                    Sun, Moon, Copy, Checked, Unchecked, Delete, Edit, OpenApp, Settings, ChevronLeft, ChevronRight, Download, Centre,
                    Minus, Plus, Pin, Pinned, Fire, Chart, ChevronDown, Search, File, Folder, Close, Refresh, Reset,
                    Palette, Sliders, Expand, Maximize, Restore, Minimize, CloseWindow, Grip, More, Gauge, Volume, VolumeLow, VolumeMid, Muted, Lyrics, Sync, Sidebar, Tasks,
-                   Success, Failure };
+                   Success, Failure,
+                   StopSolid, PauseSolid, PlaySolid, NextSolid }; // *Solid: the canvas's filled shapes, drawn, not a font's (decision 206)
 
 // Display: a big number, the card's centre (a timer). Heading: a group's label over its rows (Settings'
 // "General", "Dark"): small and quiet, since the group's background already sets it apart (decision 090).
@@ -34,10 +35,12 @@ enum class Glyph { Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Sour
 // Hero: the one big number a card is about, heavy (Pomodoro's time); its digits roll as they change (decision 107).
 // Window*: Title, Body and Caption a step up in a standalone window (decision 112);
 // the window's layout swaps them in, providers write the plain three.
+// WindowHero: a window's one big time, in its timer's ring; WindowDigits: a small time beside
+// controls, the floating timer's (decision 206). Both tabular, their colons quiet.
 // Lyric, LyricSung: a line on a page of lyrics, and the one being sung, bigger and bright; sized so
 // the page shows five lines, to be read from across a desk (decision 180).
 enum class TextStyle { Title, Body, Caption, Digits, Display, Heading, Result, ResultDetail, PageTitle, Hero, CardTitle,
-                       WindowTitle, WindowBody, WindowCaption, Lyric, LyricSung };
+                       WindowTitle, WindowBody, WindowCaption, Lyric, LyricSung, WindowHero, WindowDigits };
 
 // sRGB plus opacity. As an activity's accent (decision 010) it tints only
 // live data: progress fills (bar and ring), the current step, waveform bars.
@@ -180,6 +183,10 @@ struct Button {
     // In a Row::even, as wide as its share: a window question's answers side by side.
     bool pill = false;
     bool filled = false;
+    // Sizes of its own, from tokens, where a design gives them (decision 206): its circle or
+    // square, and its glyph. 0: its kind's (compact, large, primary...).
+    float size = 0;
+    float glyphSize = 0;
     // Drawn instead of the glyph, resultIconSize square (the glyph stays the
     // fallback): a search result's own icon from Windows (decision 079).
     std::shared_ptr<const ImageData> picture;
@@ -352,6 +359,7 @@ struct Switch {
 // A thin line across its row, in the track colour: sets a group apart more
 // than a gap does (Pomodoro's records under today, decision 064). Stretches.
 struct Divider {
+    bool faint = false; // in windowFloatDividerColor: the floating timer's line (decision 206)
     bool operator==(const Divider&) const = default;
 };
 
@@ -363,6 +371,10 @@ struct Divider {
 struct Dial {
     Timeline timeline;
     std::string label;
+    // Large (decision 206): a window's timer, windowDialSize across, its ring windowDialThickness;
+    // `heading` over the time in the accent ("Focus"), `label` under it, quiet ("Round 2 of 4").
+    bool large = false;
+    std::string heading;
     std::string shown; // host-filled: the time left at layout, like a TimeLabel's text
     // Sized for this long a time instead of its own (at least "00:00"), so it
     // stays one size from phase to phase: a 5:00 break in a 25:00 focus's ring.

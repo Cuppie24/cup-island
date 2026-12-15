@@ -32,13 +32,14 @@ ToastScene placeWindowFloat(const WindowFloat& pill, Vec2 pane, const Source& so
     if (!pill.buttons.empty()) {
         // A thin line between what it shows and what it does.
         if (!pill.leading.empty()) {
-            x += t.windowFloatGap;
+            float margin = t.windowFloatGap + t.windowFloatDividerMargin; // the design's gap, and a little more round the line
+            x += margin;
             float line = std::round(t.windowFloatDividerHeight);
-            Placed divider{ .key = "float.line/0/0", .item = Divider{} };
+            Placed divider{ .key = "float.line/0/0", .item = Divider{ .faint = true } };
             divider.frame = divider.hitFrame = { x, std::round((h - line) / 2), std::max(1.0f, t.dividerThickness), line };
             divider.providerId = source.providerId;
             out.push_back(divider);
-            x += divider.frame.width + t.windowFloatGap;
+            x += divider.frame.width + margin;
         }
         for (std::size_t i = 0; i < pill.buttons.size(); ++i) {
             if (i > 0) x += t.windowFloatButtonGap;

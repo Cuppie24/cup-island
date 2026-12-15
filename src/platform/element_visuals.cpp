@@ -168,6 +168,7 @@ std::string slotOf(const std::string& key) { return key.substr(0, key.find('/'))
 float glyphSizeOf(const Button& button)
 {
     const Tokens& t = tokens();
+    if (button.glyphSize > 0) return button.glyphSize; // a design's own (decision 206)
     if (button.revealOnHover) return t.revealGlyphSize;
     // Windows' caption glyphs, at the size Windows draws its own (decision 123).
     bool caption = button.glyph == Glyph::Minimize || button.glyph == Glyph::Maximize || button.glyph == Glyph::Restore || button.glyph == Glyph::CloseWindow;
@@ -324,7 +325,8 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
         view.visual = view.segments.visual;
     } else if (std::holds_alternative<Dial>(placed.item)) {
         // A Dial (decision 065): the ring's shapes, with its time painted on a surface laid over them.
-        RingParts parts = createRing(compositor_, size, accent);
+        auto* dial = std::get_if<Dial>(&placed.item);
+        RingParts parts = createRing(compositor_, size, accent, dial->large ? tokens().windowDialThickness : tokens().ringThickness); // decision 206
         view.visual = parts.visual;
         view.arc = parts.arc;
         view.track = parts.track;
@@ -335,7 +337,7 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
         middle.Size(toFloat2(size));
         parts.visual.Children().InsertAtTop(middle);
     } else if (isRing(placed.item)) {
-        RingParts parts = createRing(compositor_, size, accent);
+        RingParts parts = createRing(compositor_, size, accent, tokens().ringThickness);
         view.visual = parts.visual;
         view.arc = parts.arc;
         view.track = parts.track;
@@ -750,9 +752,9 @@ void ElementVisuals::paint(View& view)
         } else if (auto* tag = std::get_if<Tag>(&item)) {
             paintTag(dc, dw, *tag, size);
         } else if (auto* dial = std::get_if<Dial>(&item)) {
-            paintDial(dc, dw, *dial, size);
-        } else if (std::holds_alternative<Divider>(item)) {
-            paintDivider(dc, size);
+            paintDial(dc, dw, *dial, size, accentOf(view.placed));
+        } else if (auto* divider = std::get_if<Divider>(&item)) {
+            paintDivider(dc, size, divider->faint);
         } else if (auto* segments = std::get_if<Segments>(&item)) {
             paintSegmentLabels(dc, dw, *segments, size, segments->enabled ? t.bodyTextColor : t.buttonDisabledColor);
         } else if (auto* keys = std::get_if<Keys>(&item)) {

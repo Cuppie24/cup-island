@@ -11,6 +11,7 @@
 #include "platform/element_visuals.h"
 #include "platform/graphics_device.h"
 #include "platform/menu_layer.h"
+#include "platform/nav_pick.h"
 #include "platform/toast_layer.h"
 #include "platform/toast_stack.h"
 #include "platform/win.h"
@@ -96,7 +97,7 @@ public:
 private:
     static LRESULT CALLBACK proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
     LRESULT handle(UINT message, WPARAM wParam, LPARAM lParam);
-    void drawDecor();
+    void drawDecor(Ms slide = Ms{ 0 }); // `slide`: the sidebar collapsing or opening, over that long (decision 206)
     ElementVisuals& visualsFor(const std::string& key);
     void rememberNormal(); // its frame now, unless maximized or minimized
     void paintBackground(); // islandColor, see-through as glass
@@ -124,6 +125,7 @@ private:
     bool cloaked_ = false;
     std::function<void()> shown_;
     ElementVisuals sidebar_, page_, footer_, chrome_;
+    NavPick pick_; // the picked page's highlight: kept, so it slides with the sidebar (decision 206)
     ToastStack toast_; // over the pane, clipped to it (decision 121); stacked (decision 208)
     ToastLayer floating_; // the floating timer (decision 199): a pill like the toast, under it
     // A question (decision 122): its scrim and panel (rebuilt with each draw), its items over them.
