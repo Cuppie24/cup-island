@@ -52,7 +52,7 @@ float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, float x, floa
         if (w.content.collapsible) { // as the canvas has them (decision 206): the icon windowNavPadding in, the name windowNavGap after it
             // On whole pixels (decision 211): the icon's box, and so its glyph, not resampled.
             float icon = std::ceil(t.iconSize), iconX = std::round(rail ? entry.x + (entry.width - icon) / 2 : entry.x + t.windowNavPadding);
-            Slot glyph = { row({ Icon{ page.glyph } }, Align::Center) };
+            Slot glyph = { row({ Icon{ .glyph = page.glyph, .designSize = true } }, Align::Center) }; // crisp (decision 211)
             placeSlot({ "nav" + std::to_string(i), &glyph, { iconX, entry.y, icon, entry.height } }, source, 0, now, s.sidebarItems, measure);
             if (!rail) {
                 float nameX = std::round(iconX + icon + t.windowNavGap);

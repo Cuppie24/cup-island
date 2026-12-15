@@ -19,6 +19,12 @@ since decision 206 gave each icon a box of its own.
 - Its origin is rounded to whole pixels.
 - The sidebar's icon boxes, entries' names and toggle sit on whole pixels.
 
-**Consequences.** Every font icon in the app changes size by under 2 px
-toward its design size. Solid glyphs (decision 206) are paths and are left
+**Amended (0.16.25).** Snapping every icon made the island's own smaller
+(20 × 0.85 = 17 px became 16). Now only Productivity's sidebar asks for it:
+its page icons (`Icon::designSize`) and its toggle (`Button::iconInk`).
+Every other icon is drawn at its own size again, only its origin rounded to
+whole pixels.
+
+**Consequences.** Only the sidebar's icons change size, by under 2 px
+toward their design size. Solid glyphs (decision 206) are paths and are left
 as they are.
