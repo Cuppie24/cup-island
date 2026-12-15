@@ -59,13 +59,14 @@ Rect toastBarFrame(Vec2 size, float radius)
     return { inset, size.y - edge - height, length, height };
 }
 
-ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, float bottom, Ms now, const MeasureText& measure)
+ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, float bottom, Ms now, const MeasureText& measure,
+                      TextStyle style)
 {
     const Tokens& t = tokens();
-    Text text{ .value = toast.text, .style = TextStyle::Caption, .centred = true };
+    Text text{ .value = toast.text, .style = style, .centred = true };
     Row note{ .items = { text }, .align = Align::Center, .hug = true };
     // A button's height with or without one: a note alone came out shorter than one with Undo (decision 200).
-    float width = (measure ? measure(text) : estimateTextWidth(text)) + 1, height = std::max(lineHeight(TextStyle::Caption), t.smallButtonSize);
+    float width = (measure ? measure(text) : estimateTextWidth(text)) + 1, height = std::max(lineHeight(style), t.smallButtonSize);
     if (toast.kind != ToastKind::Neutral) { // a green ✓ or a red ✕ before its text (decision 208)
         bool worked = toast.kind == ToastKind::Success;
         note.items.insert(note.items.begin(), Icon{ .glyph = worked ? Glyph::Success : Glyph::Failure,

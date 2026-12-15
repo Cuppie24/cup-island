@@ -1,6 +1,6 @@
 # 195: Small text is bold
 
-Status: Accepted (amends 024). Tokens only; the look on Windows needs a run.
+Status: Superseded by 212.
 
 **Context.** Small grey text in the windows looked pixelated: a page's
 subtitle ("Which version this is, and newer ones."), "Add task", "New group",

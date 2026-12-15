@@ -43,7 +43,7 @@ std::optional<std::uint64_t> dismissedToast(const Action& action);
 // above it, toastStackGap apart. All are as tall (decision 200). Only the
 // bottom one slides (ToastScene::slide): one above it that goes fades in place.
 std::vector<ToastScene> placeToasts(const std::vector<Toast>& stack, const Source& source, Vec2 cardSize, float bottom, Ms now,
-                                    const MeasureText& measure);
+                                    const MeasureText& measure, TextStyle style = TextStyle::Caption);
 // The one under `point` (their coordinates), if any; and what a click there is.
 const ToastScene* toastAt(const std::vector<ToastScene>& toasts, Vec2 point);
 std::optional<Hit> toastsHit(const std::vector<ToastScene>& toasts, Vec2 point);

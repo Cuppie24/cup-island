@@ -98,11 +98,11 @@ std::optional<std::uint64_t> dismissedToast(const Action& action)
 }
 
 std::vector<ToastScene> placeToasts(const std::vector<Toast>& stack, const Source& source, Vec2 cardSize, float bottom, Ms now,
-                                    const MeasureText& measure)
+                                    const MeasureText& measure, TextStyle style)
 {
     std::vector<ToastScene> out;
     for (auto it = stack.rbegin(); it != stack.rend(); ++it) { // the newest first, at the bottom
-        ToastScene scene = placeToast(*it, source, cardSize, bottom, now, measure);
+        ToastScene scene = placeToast(*it, source, cardSize, bottom, now, measure, style);
         if (it != stack.rbegin()) scene.slide = 0; // only the bottom one slides in and out past the edge; the others fade in place
         bottom = scene.frame.y - tokens().toastStackGap;
         out.push_back(std::move(scene));
