@@ -1,6 +1,6 @@
 # 212: The timer page's time rolls, as the island's does
 
-Status: Accepted. Needs a run on Windows to see.
+Status: Superseded by 219 (sizes back to 14 and its weights restored); window toasts stay in WindowCaption.
 
 **Context.** The island's timer card rolls its digits: a changed one drops
 out below as the new one falls in from above (RollingText, decision 107).

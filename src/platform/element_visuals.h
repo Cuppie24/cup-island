@@ -30,8 +30,6 @@ public:
     void setShiny(bool on) { shiny_ = on; }
     // In a provider's window: its text takes windowTextContrast, not the island's (decision 218).
     void setWindowText() { windowText_ = true; }
-    // Its text buttons' labels at this weight token instead of their style's (a window's: decision 217).
-    void setLabelWeight(float Tokens::*weight) { labelWeight_ = weight; }
     // `reveal`: new content starts arriving this much later, when the morph
     // that brought it is far enough along (decision 080).
     // `glide`: what moved glides to its new place instead of jumping there (a window's page, the
@@ -137,7 +135,6 @@ private:
     bool deviceLost_ = false;
     bool shiny_ = false; // setShiny()
     bool windowText_ = false;              // setWindowText()
-    float Tokens::*labelWeight_ = nullptr; // setLabelWeight()
 };
 
 } // namespace cup::platform

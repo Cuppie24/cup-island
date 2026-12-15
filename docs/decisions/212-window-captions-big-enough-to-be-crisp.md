@@ -1,6 +1,6 @@
 # 212: A window's captions are big enough to be crisp
 
-Status: Accepted (supersedes 195). The look on Windows needs a run.
+Status: Superseded by 219 (sizes back to 14 and its weights restored); window toasts stay in WindowCaption.
 
 **Context.** Decision 195 made captions bold (700) so their ~1.5 px stems
 wouldn't split across two grey pixels. On a Full HD monitor at 100% the
