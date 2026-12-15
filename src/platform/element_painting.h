@@ -41,8 +41,9 @@ void paintMarquee(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Text& text, 
 void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color,
                 bool precise = false, bool designSize = false);
 // A text button's label, centred.
+// `weight`: in place of its style's (a window's buttons, decision 217); a lighter one is never wider.
 void paintLabel(ID2D1DeviceContext* dc, IDWriteFactory* dw, const std::string& label, Vec2 size, const Color& color,
-                TextStyle style = TextStyle::Body);
+                TextStyle style = TextStyle::Body, std::optional<float> weight = std::nullopt);
 // A pill's glyph and label (decision 202), centred together; its fill is a shape (syncFill).
 void paintPillButton(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Button& button, Vec2 size, const Color& color);
 // A chip (decision 213): its dot, its name quiet, its value bright, where core/chip.h lays them out; dim when it is.
