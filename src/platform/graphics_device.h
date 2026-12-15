@@ -7,8 +7,11 @@
 #include <d2d1_1.h>
 #include <dwrite.h>
 
+#include "core/content.h"
+
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 namespace cup::platform {
 
@@ -26,7 +29,11 @@ public:
     // caller should redraw every surface (they all lost their pixels).
     // `bigText`: its text is big (a timer), drawn as smooth outlines rather
     // than with small text's pixel-row-snapped hinting (decisions 107, 154).
-    bool draw(wuc::CompositionDrawingSurface const& surface, const std::function<void(ID2D1DeviceContext*)>& paint, bool bigText = false);
+    // `backing`: an opaque colour the surface sits on. The surface is filled with it first and its
+    // text drawn with ClearType, as Windows' own apps draw theirs (decision 215); ClearType needs
+    // opaque pixels under it. Without one, text is grayscale on transparent (decision 024).
+    bool draw(wuc::CompositionDrawingSurface const& surface, const std::function<void(ID2D1DeviceContext*)>& paint, bool bigText = false,
+              std::optional<Color> backing = std::nullopt);
 
     IDWriteFactory* dwrite() const { return dwrite_.get(); }
     ID2D1Factory* d2dFactory() const { return d2dFactory_.get(); } // for a path's geometry (a wavy bar, decision 167)
@@ -44,6 +51,7 @@ private:
     winrt::com_ptr<IDWriteFactory> dwrite_;
     winrt::com_ptr<IDWriteRenderingParams> textParams_; // crisp, fuller small text (decision 024)
     winrt::com_ptr<IDWriteRenderingParams> outlineParams_; // big text, smoothed both ways (decision 107)
+    winrt::com_ptr<IDWriteRenderingParams> systemParams_;  // the user's own ClearType settings, for text on a backing (decision 215)
     float textParamsContrast_ = -1;                     // the textContrast token they were built for
     void updateTextParams();                            // rebuilds them when textContrast changed
     wuc::CompositionGraphicsDevice device_{ nullptr };

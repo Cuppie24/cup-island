@@ -78,6 +78,7 @@ void GraphicsDevice::updateTextParams()
     // snapped to pixel rows. NATURAL's horizontal-only smoothing stair-stepped
     // a big time's round tops and bottoms and flattened them, as if cropped;
     // the extra contrast, for thin small strokes, only hardened its edges.
+    systemParams_ = defaults; // as Windows draws ClearType text: the user's gamma, contrast, level and pixel layout
     outlineParams_ = nullptr;
     dwrite_->CreateCustomRenderingParams(defaults->GetGamma(), 0.0f, 0.0f, DWRITE_PIXEL_GEOMETRY_FLAT, DWRITE_RENDERING_MODE_OUTLINE,
                                          outlineParams_.put());
@@ -115,7 +116,7 @@ wuc::CompositionDrawingSurface GraphicsDevice::createSurface(Vec2 size)
 }
 
 bool GraphicsDevice::draw(wuc::CompositionDrawingSurface const& surface,
-                          const std::function<void(ID2D1DeviceContext*)>& paint, bool bigText)
+                          const std::function<void(ID2D1DeviceContext*)>& paint, bool bigText, std::optional<Color> backing)
 {
     auto interop = surface.as<abi::ICompositionDrawingSurfaceInterop>();
     winrt::com_ptr<ID2D1DeviceContext> context;
@@ -137,6 +138,11 @@ bool GraphicsDevice::draw(wuc::CompositionDrawingSurface const& surface,
     IDWriteRenderingParams* params = bigText && outlineParams_ ? outlineParams_.get() : textParams_.get();
     if (params) context->SetTextRenderingParams(params);
     context->Clear(D2D1::ColorF(0, 0, 0, 0));
+    if (backing && backing->a == 255 && !bigText) { // ClearType on the colour under it (decision 215)
+        context->Clear(D2D1::ColorF(backing->r / 255.0f, backing->g / 255.0f, backing->b / 255.0f, 1.0f));
+        context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+        if (systemParams_) context->SetTextRenderingParams(systemParams_.get());
+    }
     paint(context.get());
     hr = interop->EndDraw();
     if (isDeviceLost(hr)) { // reset while drawing
