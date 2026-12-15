@@ -34,7 +34,7 @@ int main()
     IDWriteFontCollection* fonts = nullptr; dw->GetSystemFontCollection(&fonts);
     fonts->FindFamilyName(L"Segoe UI Variable Text", &idx, &has); printf("Segoe UI Variable: %d\n", has);
     const wchar_t* text = has ? L"Segoe UI Variable Text" : L"Segoe UI";
-    const wchar_t* small = has ? L"Segoe UI Variable Small" : L"Segoe UI";
+    const wchar_t* smallCut = has ? L"Segoe UI Variable Small" : L"Segoe UI";
 
     std::vector<Variant> variants = {
         { "A_app_now_symmetric_c1.5", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, g, 1, 1.5f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
@@ -50,7 +50,7 @@ int main()
     // The window's text at 100%: title 18*0.85 bold, body 16*0.85 semibold, caption 15*0.85 / 14*0.85 semibold, grey.
     std::vector<Sample> samples = {
         { text, 15.3f, 700, 20 / 255.f, 20 / 255.f, 28 / 255.f, 1.0f, L"Reset statistics?" },
-        { small, 11.9f, 600, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.58f, L"Every day before today is cleared: records and days (11.9 Small)" },
+        { smallCut, 11.9f, 600, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.58f, L"Every day before today is cleared: records and days (11.9 Small)" },
         { text, 12.75f, 600, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.58f, L"Every day before today is cleared: records and days (12.75)" },
         { text, 13.6f, 600, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.9f, L"Cancel   Task 1   Update and restart (13.6)" },
         { text, 12.0f, 400, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.58f, L"Every day before today is cleared: records (12 regular)" },
