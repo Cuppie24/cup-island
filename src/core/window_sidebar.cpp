@@ -22,7 +22,7 @@ float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, float x, floa
     float entryX = x + (rail ? std::round((left - entryWidth) / 2) : inset);
     float top = bar + inset;
     if (w.content.collapsible) {
-        float headTop = std::round(bar - t.windowHeadingLift), head = std::round(t.windowHeadingHeight), toggle = t.smallButtonSize;
+        float headTop = std::round(bar - t.windowHeadingLift), head = std::round(t.windowHeadingHeight), toggle = std::round(t.smallButtonSize); // whole pixels: its glyph drawn crisp (decision 211)
         // The toggle a slot of its own, so it glides between its two places as the sidebar collapses (decision 206);
         // as bright and as big as the pages' icons under it (decision 202), on the heading's middle.
         Slot button = { row({ Button{ .glyph = Glyph::Sidebar, .actionId = kWindowSidebar, .compact = true, .iconInk = true } }, Align::Center) };
@@ -50,11 +50,12 @@ float placeSidebar(WindowScene& s, const OpenWindow& w, float bar, float x, floa
         s.nav.push_back({ entry, page.id, page.id == w.page, page.badge || page.badgeAccent, page.badgeAccent });
         y += t.windowNavHeight + 4;
         if (w.content.collapsible) { // as the canvas has them (decision 206): the icon windowNavPadding in, the name windowNavGap after it
-            float icon = t.iconSize, iconX = rail ? entry.x + std::round((entry.width - icon) / 2) : entry.x + t.windowNavPadding;
+            // On whole pixels (decision 211): the icon's box, and so its glyph, not resampled.
+            float icon = std::ceil(t.iconSize), iconX = std::round(rail ? entry.x + (entry.width - icon) / 2 : entry.x + t.windowNavPadding);
             Slot glyph = { row({ Icon{ page.glyph } }, Align::Center) };
             placeSlot({ "nav" + std::to_string(i), &glyph, { iconX, entry.y, icon, entry.height } }, source, 0, now, s.sidebarItems, measure);
             if (!rail) {
-                float nameX = iconX + icon + t.windowNavGap;
+                float nameX = std::round(iconX + icon + t.windowNavGap);
                 Slot name = windowStyled({ row({ Text{ page.title } }) });
                 placeSlot({ "nav" + std::to_string(i) + ".name", &name, { nameX, entry.y, std::max(0.0f, entry.x + entry.width - nameX), entry.height } },
                           source, 0, now, s.sidebarItems, measure);
