@@ -151,7 +151,7 @@ const Field kFields[] = {
     { "headingFontWeight", &Tokens::headingFontWeight },
     { "pageTitleFontWeight", &Tokens::pageTitleFontWeight },
     { "textContrast", &Tokens::textContrast },
-    { "darkTextContrast", &Tokens::darkTextContrast },
+    { "windowTextContrast", &Tokens::windowTextContrast },
     { "iconSize", &Tokens::iconSize },
     { "windowTitleFontSize", &Tokens::windowTitleFontSize },
     { "windowBodyFontSize", &Tokens::windowBodyFontSize },
@@ -660,7 +660,7 @@ Tokens scaleTokens(const Tokens& t, float displayScale)
     // lightnesses and chromas (decision 051), nor the shares below.
     auto unitless = [](const char* name) {
         std::string_view n(name);
-        return n.starts_with("cover") || n == "progressPinGrow" || n == "pressScale" || n == "buttonPressScale" || n == "islandScale" || n == "textContrast" || n == "darkTextContrast" || n == "listVisibleRows" || n == "listCardVisibleRows" || n == "searchVisibleRows" ||
+        return n.starts_with("cover") || n == "progressPinGrow" || n == "pressScale" || n == "buttonPressScale" || n == "islandScale" || n == "textContrast" || n == "windowTextContrast" || n == "listVisibleRows" || n == "listCardVisibleRows" || n == "searchVisibleRows" ||
                n == "primaryHoverOpacity" || n == "playGlyphNudge" || // a share of an opacity, of a width (decisions 066, 071)
                (n.starts_with("glass") && n.ends_with("Opacity")) || // opacities (decisions 089, 090, 096)
                n == "glassGlowCurve" || n == "glassCardGlowCurve" ||  // exponents (decisions 090, 166)

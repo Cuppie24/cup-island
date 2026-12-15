@@ -121,12 +121,12 @@ void WheelLayer::paint()
         Rect f = optionFrame(w, i);
         Text quiet{ .value = w.options[i], .style = TextStyle::WheelValue, .centred = true, .scale = w.scale };
         Text sharp{ .value = w.options[i], .style = TextStyle::WheelPicked, .centred = true, .scale = w.scale };
-        device_->draw(options_[i].quietSurface, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, quiet, { f.width, f.height }); });
-        device_->draw(options_[i].sharpSurface, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, sharp, { f.width, f.height }); }, /* bigText */ true);
+        device_->draw(options_[i].quietSurface, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, quiet, { f.width, f.height }); }, false, /* windowText */ true);
+        device_->draw(options_[i].sharpSurface, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, sharp, { f.width, f.height }); }, /* bigText */ true, true);
     }
     Text unit{ .value = w.unit, .style = TextStyle::WindowCaption, .alignEnd = true, .scale = w.scale };
     auto size = unitSurface_.Size();
-    device_->draw(unitSurface_, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, unit, { size.Width, size.Height }); });
+    device_->draw(unitSurface_, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, unit, { size.Width, size.Height }); }, false, true); // a window's (decision 218)
 }
 
 void WheelLayer::open(const WheelScene& w)

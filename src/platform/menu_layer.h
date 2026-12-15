@@ -20,6 +20,7 @@ public:
     // `offset`: the pill's (Scene::offset): the menu's frames are in pill coordinates.
     void show(const std::optional<MenuScene>& menu, Vec2 offset, Ms now);
     void refresh(bool coloursOnly); // tokens changed: its colours fade, its content follows
+    void setWindowText() { elements_.setWindowText(); } // a window's menu (decision 218)
 
 private:
     wuc::Compositor compositor_{ nullptr };
