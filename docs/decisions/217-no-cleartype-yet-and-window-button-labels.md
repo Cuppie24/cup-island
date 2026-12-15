@@ -1,6 +1,6 @@
 # 217: ClearType on panels is off again; a window's button labels at its weight
 
-Status: Accepted (reverts 215's ClearType). The look on Windows needs a run.
+Status: Accepted (reverts 215's ClearType). Its regular button labels are reverted by 219.
 
 **Context.** In 0.16.28 a window's question drew its title and message as
 solid bars in the text's colour: 215's ClearType on an opaque backing went

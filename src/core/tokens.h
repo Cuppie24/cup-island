@@ -197,8 +197,8 @@ struct Tokens {
     float pageTitleFontSize = 26; // TextStyle::PageTitle: a window page's name (decisions 104, 112)
     // A window's own step of the ramp (decision 112): a little over the island's lists, under a card's.
     float windowTitleFontSize = 18;
-    float windowBodyFontSize = 16.5; // a setting's name, a sidebar entry: 14 px at 100%, Windows' own body size (decision 214)
-    float windowCaptionFontSize = 15; // a setting's value under its name, a page's subtitle, a dialog's message: ~12.75 px at 100%, Segoe's Text cut (decision 212)
+    float windowBodyFontSize = 16;   // a setting's name, a sidebar entry (decision 219)
+    float windowCaptionFontSize = 14; // a setting's value under its name, a page's subtitle, a dialog's message (decision 219)
     // Font weights, 100..900 (400 regular, 600 semibold; decision 024). Segoe UI Variable
     // (Windows 11) takes any value in between; other fonts use the nearest weight they have.
     float titleFontWeight = 700;   // bold: Segoe UI Variable's heaviest
@@ -218,11 +218,11 @@ struct Tokens {
     float heroFontWeight = 800;    // heavy: the card's timer reads from across the desk (decision 107)
     float headingFontWeight = 600; // a group's label is quiet: its group's background sets it apart (decision 090)
     float pageTitleFontWeight = 800; // heavier: the page's one name (decision 112)
-    // A window's text as Windows' own apps set theirs (decision 214): regular, a semibold title.
-    // Heavier weights at these sizes turn blocky with grayscale smoothing (no ClearType: decision 024).
-    float windowTitleFontWeight = 600;
-    float windowBodyFontWeight = 400;
-    float windowCaptionFontWeight = 400;
+    // A window's text at its own weights again (decision 219): the blockiness was the island's edge
+    // contrast (decision 218), not the weight.
+    float windowTitleFontWeight = 700;
+    float windowBodyFontWeight = 600;
+    float windowCaptionFontWeight = 600;
     // Darkens antialiased text strokes (DirectWrite's grayscale enhanced
     // contrast): 0 = none, 1 = Windows' usual, higher = bolder-looking edges.
     float textContrast = 1.5f;

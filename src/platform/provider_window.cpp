@@ -175,8 +175,6 @@ bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& composito
     page_.init(compositor_, device, pageLayer_);
     footer_.init(compositor_, device, footerLayer_);
     chrome_.init(compositor_, device, chromeLayer_);
-    // Text buttons' labels (Cancel, Delete) at a window's weight, not the island's semibold (decision 217).
-    for (ElementVisuals* v : { &sidebar_, &page_, &footer_, &chrome_, &dialog_ }) v->setLabelWeight(&Tokens::windowBodyFontWeight);
     // A window's text, either theme, without the island's edge contrast (decision 218).
     for (ElementVisuals* v : { &sidebar_, &page_, &footer_, &chrome_, &floating_.elements(), &dialog_ }) v->setWindowText();
     menu_.setWindowText();

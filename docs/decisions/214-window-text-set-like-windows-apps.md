@@ -1,6 +1,6 @@
 # 214: A window's text is set like Windows' own apps
 
-Status: Accepted (amends 112, 212). The look on Windows needs a run.
+Status: Superseded by 219: the weights and body size are back; the cause was the edge contrast (218).
 
 **Context.** Window text still looked pixelated after 195 (bold captions) and
 212 (bigger captions). The user asked whether apps on Mica all have blurred
