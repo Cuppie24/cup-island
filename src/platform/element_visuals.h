@@ -28,9 +28,8 @@ public:
     // On the island (not a provider's window): on liquid glass, filled
     // controls get a shiny edge (decision 165). Before any content.
     void setShiny(bool on) { shiny_ = on; }
-    // Its text sits on one opaque colour (a window's question, a toast's pill): drawn on it, with
-    // ClearType (decision 215). The token, read at each draw, so a theme's colour follows.
-    void setTextBacking(Color Tokens::*colour) { textBacking_ = colour; }
+    // In a provider's window: its text takes windowTextContrast, not the island's (decision 218).
+    void setWindowText() { windowText_ = true; }
     // Its text buttons' labels at this weight token instead of their style's (a window's: decision 217).
     void setLabelWeight(float Tokens::*weight) { labelWeight_ = weight; }
     // `reveal`: new content starts arriving this much later, when the morph
@@ -137,7 +136,7 @@ private:
     std::optional<std::string> hoveredTab_;
     bool deviceLost_ = false;
     bool shiny_ = false; // setShiny()
-    Color Tokens::*textBacking_ = nullptr; // setTextBacking()
+    bool windowText_ = false;              // setWindowText()
     float Tokens::*labelWeight_ = nullptr; // setLabelWeight()
 };
 

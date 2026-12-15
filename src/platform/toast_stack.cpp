@@ -41,6 +41,7 @@ void ToastStack::show(const std::vector<ToastScene>& toasts, Ms now)
             layer = std::make_shared<ToastLayer>();
             layer->build(compositor_, *device_, frame_, nullptr);
             if (shiny_) layer->setShiny();
+            else layer->elements().setWindowText(); // a window's toast (decision 218)
         }
         layer->show(x, now);
     }

@@ -73,18 +73,17 @@ winrt::com_ptr<IDWriteRenderingParams> grayscaleParams(IDWriteFactory* dwrite, I
 }
 
 // Grayscale contrast from the textContrast token: higher darkens thin strokes on light-on-dark
-// text (decision 024). Dark text on a light theme takes darkTextContrast (decision 216).
+// text (decision 024). A window's text, and dark text, take windowTextContrast (decisions 216, 218).
 void GraphicsDevice::updateTextParams()
 {
-    float contrast = tokens().textContrast, dark = tokens().darkTextContrast;
-    if (contrast == textParamsContrast_ && dark == darkParamsContrast_ && textParams_) return;
+    float contrast = tokens().textContrast, window = tokens().windowTextContrast;
+    if (contrast == textParamsContrast_ && window == windowParamsContrast_ && textParams_) return;
     textParamsContrast_ = contrast;
-    darkParamsContrast_ = dark;
+    windowParamsContrast_ = window;
     winrt::com_ptr<IDWriteRenderingParams> defaults;
     if (FAILED(dwrite_->CreateRenderingParams(defaults.put()))) return;
     textParams_ = grayscaleParams(dwrite_.get(), defaults.get(), contrast);
-    darkTextParams_ = grayscaleParams(dwrite_.get(), defaults.get(), dark);
-    systemParams_ = defaults; // as Windows draws ClearType text: the user's gamma, contrast, level and pixel layout
+    windowTextParams_ = grayscaleParams(dwrite_.get(), defaults.get(), window);
     // Big text (decision 107): drawn as outlines, smoothed both ways and not
     // snapped to pixel rows. NATURAL's horizontal-only smoothing stair-stepped
     // a big time's round tops and bottoms and flattened them, as if cropped;
@@ -126,7 +125,7 @@ wuc::CompositionDrawingSurface GraphicsDevice::createSurface(Vec2 size)
 }
 
 bool GraphicsDevice::draw(wuc::CompositionDrawingSurface const& surface,
-                          const std::function<void(ID2D1DeviceContext*)>& paint, bool bigText, std::optional<Color> backing)
+                          const std::function<void(ID2D1DeviceContext*)>& paint, bool bigText, bool windowText)
 {
     auto interop = surface.as<abi::ICompositionDrawingSurfaceInterop>();
     winrt::com_ptr<ID2D1DeviceContext> context;
@@ -145,17 +144,14 @@ bool GraphicsDevice::draw(wuc::CompositionDrawingSurface const& surface,
     // smoothing left curves stair-stepped, so it smooths both ways (decision 154).
     context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     updateTextParams(); // textContrast is live-tunable
-    // Dark text (a light theme's, by its body colour) takes its own, lighter contrast (decision 216).
+    // The island's 1.5 is for light text on dark glass. A window's text, either theme, takes
+    // windowTextContrast (decision 218); so does any dark text, by the theme's body colour (decision 216).
     const Color& ink = tokens().bodyTextColor;
     bool darkText = 0.2126f * ink.r + 0.7152f * ink.g + 0.0722f * ink.b < 128;
-    IDWriteRenderingParams* params = bigText && outlineParams_ ? outlineParams_.get() : darkText && darkTextParams_ ? darkTextParams_.get() : textParams_.get();
+    bool soft = (windowText || darkText) && windowTextParams_;
+    IDWriteRenderingParams* params = bigText && outlineParams_ ? outlineParams_.get() : soft ? windowTextParams_.get() : textParams_.get();
     if (params) context->SetTextRenderingParams(params);
     context->Clear(D2D1::ColorF(0, 0, 0, 0));
-    if (backing && backing->a == 255 && !bigText) { // ClearType on the colour under it (decision 215)
-        context->Clear(D2D1::ColorF(backing->r / 255.0f, backing->g / 255.0f, backing->b / 255.0f, 1.0f));
-        context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-        if (systemParams_) context->SetTextRenderingParams(systemParams_.get());
-    }
     paint(context.get());
     hr = interop->EndDraw();
     if (isDeviceLost(hr)) { // reset while drawing

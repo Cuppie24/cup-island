@@ -226,9 +226,9 @@ struct Tokens {
     // Darkens antialiased text strokes (DirectWrite's grayscale enhanced
     // contrast): 0 = none, 1 = Windows' usual, higher = bolder-looking edges.
     float textContrast = 1.5f;
-    // ...for dark text on a light theme (decision 216): it already reads heavy, and 1.5 turned its
-    // edges hard and blocky. Picked by the theme's bodyTextColor.
-    float darkTextContrast = 0.5f;
+    // ...for a provider's windows, either theme (decisions 216, 218): 1.5 is for the island's light
+    // text on dark glass, and in a window it turned edges hard and blocky. Also any dark text.
+    float windowTextContrast = 0.5f;
     float inputFontSize = 15;   // a TextInput's text and placeholder: noticeable even when it isn't focused
     float iconSize = 18;
     float buttonSize = 36;
