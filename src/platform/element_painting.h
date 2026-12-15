@@ -37,8 +37,9 @@ float measureText(IDWriteFactory* dw, const Text& text);
 void paintMarquee(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Text& text, float width, float lead, float gap, float height,
                   std::optional<Color> ink = std::nullopt);
 // `precise`: exactly centred on its ink, unsnapped, a ▶ optically nudged (a primary button's glyph, decision 071).
+// `designSize`: at the icon font's nearest design size, a multiple of 4 that fits (Productivity's sidebar, decision 211).
 void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color,
-                bool precise = false);
+                bool precise = false, bool designSize = false);
 // A text button's label, centred.
 void paintLabel(ID2D1DeviceContext* dc, IDWriteFactory* dw, const std::string& label, Vec2 size, const Color& color,
                 TextStyle style = TextStyle::Body);

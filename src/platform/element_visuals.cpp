@@ -778,7 +778,8 @@ void ElementVisuals::paint(View& view)
             else paintText(dc, dw, *text, size, white);
         } else if (auto* icon = std::get_if<Icon>(&item)) {
             Color color = iconColorOf(*icon);
-            paintGlyph(dc, dw, icon->glyph, icon->large ? t.largeIconSize : t.iconSize, pixelSize(size), white.value_or(color)); // the surface's whole pixels
+            paintGlyph(dc, dw, icon->glyph, icon->large ? t.largeIconSize : t.iconSize, pixelSize(size), white.value_or(color), false,
+                       icon->designSize); // the surface's whole pixels
         } else if (auto* button = std::get_if<Button>(&item)) {
             Color color = white.value_or(buttonColorOf(*button, view.lit));
             // A primary's and a toggle's circle is a shape under this (syncFill, decision 101).
@@ -789,7 +790,7 @@ void ElementVisuals::paint(View& view)
             else if (!button->label.empty()) paintLabel(dc, dw, button->label, size, color);
             else if (button->picture) paintPicture(dc, button->picture.get(), size, t.resultIconSize); // a result's own icon (decision 079)
             // Centred in the surface's whole pixels, like the hover shape around it, not the fractional frame.
-            else paintGlyph(dc, dw, button->glyph, glyphSizeOf(*button), pixelSize(size), color);
+            else paintGlyph(dc, dw, button->glyph, glyphSizeOf(*button), pixelSize(size), color, false, button->iconInk); // a sidebar's toggle: crisp (decision 211)
         } else if (auto* image = std::get_if<Image>(&item)) {
             paintImage(dc, image->data.get(), size, view.placed.cornerRadius);
         } else if (auto* input = std::get_if<TextInput>(&item)) {

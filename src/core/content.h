@@ -145,6 +145,7 @@ struct Icon {
     IconTone tone = IconTone::Plain;
     bool large = false; // largeIconSize: the icon over a window's question (window_dialog)
     bool disabled = false; // buttonDisabledColor: the glyph of a button with nothing to do (the tab row's arrows with one page, decision 118)
+    bool designSize = false; // drawn at the icon font's nearest design size: Productivity's sidebar (decision 211)
     bool operator==(const Icon&) const = default;
 };
 struct Button {
@@ -173,7 +174,7 @@ struct Button {
     // the pointer: settings, steppers, less-used controls (decision 064).
     bool secondary = false;
     // Its glyph in iconColor, as bright as the icons beside it: a sidebar's
-    // toggle among its pages' icons (decision 202).
+    // toggle among its pages' icons (decision 202); drawn at the icon font's design size, as they are (decision 211).
     bool iconInk = false;
     // Primary: the card's one main action (Pomodoro's ▶ / ⏸), a filled circle
     // primaryButtonSize wide, its glyph in the island's colour (decision 064).
