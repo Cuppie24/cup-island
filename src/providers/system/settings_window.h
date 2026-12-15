@@ -66,6 +66,7 @@ struct UpdateNote {
     bool checking = false;
     std::optional<CheckOutcome> found;
     std::string version; // Available: the offer's
+    std::string why;     // Failed: why, in a few words ("no internet connection"); empty: unknown
 };
 
 // A page within a sidebar page: none (its settings), or one setting's

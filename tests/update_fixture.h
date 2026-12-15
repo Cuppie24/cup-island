@@ -13,7 +13,8 @@
 
 namespace cup::test {
 
-using Done = std::function<void(std::optional<GitHubRelease>)>;
+using Done = std::function<void(FetchResult)>;
+inline const CheckFailure kOffline{ "no internet connection" };
 using Failed = std::function<void(std::string)>;
 
 inline const std::string kSha = std::string(64, 'A'); // GitHub's digest, upper case to check it's lowered
@@ -46,14 +47,14 @@ struct Updater {
     {
         provider.onStatus([this](const std::optional<UpdateStatus>& s) { status = s; });
     }
-    void wakeAndAnswer(std::optional<GitHubRelease> release)
+    void wakeAndAnswer(FetchResult release)
     {
         host.clock = *host.wake;
         provider.onWake();
         fetches.back()(std::move(release));
     }
     // Update and restart: install() asks GitHub first (decision 172); this answers it.
-    void installWith(std::optional<GitHubRelease> latest)
+    void installWith(FetchResult latest)
     {
         std::size_t asked = fetches.size();
         provider.install();

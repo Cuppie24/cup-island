@@ -307,9 +307,10 @@ void SettingsProvider::onAction(const Action& action)
         if (!hooks_.checkForUpdates || updateNote_.checking) return;
         updateNote_ = { .checking = true };
         publish();
-        hooks_.checkForUpdates([this](CheckOutcome found, const std::string& version) {
+        hooks_.checkForUpdates([this](CheckOutcome found, const std::string& detail) {
             if (!host_) return; // stopped meanwhile
-            updateNote_ = { .found = found, .version = version };
+            bool failed = found == CheckOutcome::Failed; // detail: why, else the offer's version
+            updateNote_ = { .found = found, .version = failed ? "" : detail, .why = failed ? detail : "" };
             publish();
         });
     } else if (id == settings_action::kCentreIsland) {

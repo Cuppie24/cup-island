@@ -96,10 +96,10 @@ void UpdateProvider::checkNow(Reply reply)
     check(); // no-op while one is under way: its answer goes to this reply too
 }
 
-void UpdateProvider::answer(CheckOutcome outcome, const std::string& version)
+void UpdateProvider::answer(CheckOutcome outcome, const std::string& detail)
 {
     std::vector<Reply> waiting = std::exchange(replies_, {});
-    for (const Reply& reply : waiting) reply(outcome, version);
+    for (const Reply& reply : waiting) reply(outcome, detail);
 }
 
 void UpdateProvider::check()
@@ -107,19 +107,20 @@ void UpdateProvider::check()
     if (checking_ || !running_) return;
     checking_ = true;
     std::shared_ptr<bool> alive = alive_;
-    hooks_.fetchLatest([this, alive](std::optional<GitHubRelease> release) {
-        if (*alive) checked(release);
+    hooks_.fetchLatest([this, alive](FetchResult result) {
+        if (*alive) checked(result);
     });
 }
 
-void UpdateProvider::checked(const std::optional<GitHubRelease>& release)
+void UpdateProvider::checked(const FetchResult& result)
 {
     checking_ = false;
     bool confirming = std::exchange(confirming_, false); // install() asked: this answer says what to install
     const Tokens& t = tokens();
+    const GitHubRelease* release = std::get_if<GitHubRelease>(&result);
     if (!release) { // offline, or GitHub didn't answer: try again sooner than a day
         host_->wakeAt(host_->now() + t.updateRetry);
-        answer(CheckOutcome::Failed, "");
+        answer(CheckOutcome::Failed, std::get<CheckFailure>(result).why); // Settings says why (decision 037)
         // Couldn't ask (offline, rate-limited): the offer as found is still a
         // release, and its download may well work (decision 172).
         if (confirming) download();

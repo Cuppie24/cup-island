@@ -4,7 +4,7 @@
 // Windows-only, compiled into the app; every decision (when to check, what's
 // newer, what to offer) is UpdateProvider's.
 
-#include "providers/update/release.h"
+#include "providers/update/check_failure.h"
 
 #include <functional>
 #include <optional>
@@ -13,8 +13,9 @@
 namespace cup {
 
 // GET https://api.github.com/repos/Cuppie24/cup-island/releases/latest.
-// Call on the UI thread; `done` runs there too: the release, or nothing.
-void fetchLatestRelease(const std::string& appVersion, std::function<void(std::optional<GitHubRelease>)> done);
+// Call on the UI thread; `done` runs there too: the release, or why there's
+// none in a few words (the full error is logged).
+void fetchLatestRelease(const std::string& appVersion, std::function<void(FetchResult)> done);
 
 // Downloads the installer into %LOCALAPPDATA%\CupIsland\updates, checks its
 // SHA-256 against the offer and starts it silently, then calls `quit` (the

@@ -52,6 +52,15 @@ the same small dim text as a row's value, easy to read past.
   (`listCardWidth` 340, was 280): narrowing them (decision 030) cost more
   in cut names than it gave in looks.
 
+- **A failed check says why.** "Couldn't check" alone left nothing to act
+  on. The check hands back why it got no release (`CheckFailure`,
+  `check_failure.h`): Windows' network error (no internet connection, a
+  timeout, a failed secure connection, else the code), GitHub's hourly
+  limit and when it resets, a proxy or firewall refusing (no rate-limit
+  headers), or GitHub's HTTP status. The row says "Couldn't check: <why>"
+  in a few words; the content model has no tooltips, so the full error,
+  with Windows' own message, stays in the log (General → Copy logs).
+
 **Consequences.** The install row and headings in `tests/settings_tests.cpp`,
 the status in `tests/update_tests.cpp`, the gap and inset in
 `tests/content_tests.cpp`. The look needs a Windows run.
