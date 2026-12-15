@@ -12,8 +12,8 @@ jobs:
         run: |
           cl /nologo /EHsc /std:c++20 /O2 tools\text_lab\text_lab.cpp /Fe:text_lab.exe
           .\text_lab.exe
-          Get-ChildItem lab_*.png | ForEach-Object { Write-Output "BEGIN $($_.Name)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); Write-Output "END" }
+          Get-ChildItem lab*.png | ForEach-Object { Write-Output "BEGIN $($_.Name)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); Write-Output "END" }
       - uses: actions/upload-artifact@v4
         with:
           name: lab
-          path: lab_*.png
+          path: lab*.png
