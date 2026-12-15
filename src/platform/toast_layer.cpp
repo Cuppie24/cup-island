@@ -70,7 +70,6 @@ void ToastLayer::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Co
     caster_.Shadow(shadow_);
     layer_.Children().InsertAtBottom(caster_);
     elements_.init(c, device, layer_); // its text and button, above the pill
-    elements_.setTextBacking(&Tokens::islandHighlightColor); // its text on the pill's colour, with ClearType (decision 215)
 }
 
 void ToastLayer::remove()

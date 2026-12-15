@@ -824,7 +824,8 @@ void ElementVisuals::paint(View& view)
             else if (button->primary) paintPrimaryButton(dc, dw, *button, pixelSize(size), white);
             else if (button->round) paintRoundButton(dc, dw, *button, size);
             else if (button->quiet) paintLabel(dc, dw, button->label, size, white.value_or(t.captionTextColor), TextStyle::Caption); // a way into more (decision 063)
-            else if (!button->label.empty()) paintLabel(dc, dw, button->label, size, color);
+            else if (!button->label.empty())
+                paintLabel(dc, dw, button->label, size, color, TextStyle::Body, labelWeight_ ? std::optional<float>(t.*labelWeight_) : std::nullopt);
             else if (button->picture) paintPicture(dc, button->picture.get(), size, t.resultIconSize); // a result's own icon (decision 079)
             // Centred in the surface's whole pixels, like the hover shape around it, not the fractional frame.
             else paintGlyph(dc, dw, button->glyph, glyphSizeOf(*button), pixelSize(size), color, false, button->iconInk); // a sidebar's toggle: crisp (decision 211)

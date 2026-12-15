@@ -519,9 +519,15 @@ void paintText(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Text& text, Vec
                lookOf(under).color);
 }
 
-void paintLabel(ID2D1DeviceContext* dc, IDWriteFactory* dw, const std::string& label, Vec2 size, const Color& color, TextStyle style)
+void paintLabel(ID2D1DeviceContext* dc, IDWriteFactory* dw, const std::string& label, Vec2 size, const Color& color, TextStyle style,
+                std::optional<float> weight)
 {
     Text text{ .value = label, .style = style, .centred = true };
+    if (weight) {
+        float px = lookOf(style).fontSize;
+        drawString(dc, dw, format(dw, textFamily(dw, px), px, *weight, DWRITE_TEXT_ALIGNMENT_CENTER).get(), widen(label), size, color);
+        return;
+    }
     drawString(dc, dw, formatOf(dw, text).get(), widen(label), size, color);
 }
 

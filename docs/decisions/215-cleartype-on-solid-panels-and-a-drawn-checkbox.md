@@ -1,6 +1,6 @@
 # 215: ClearType on solid panels; a task's box drawn on whole pixels
 
-Status: Accepted. Needs a run on Windows to see.
+Status: Accepted; its ClearType half reverted by 217 (it drew text as solid bars). The checkbox stays.
 
 **Context.** After 214 (window text at Windows' own weights) the user still
 saw a window's question ("Delete "Tasks"?") as pixelated, and a task's box

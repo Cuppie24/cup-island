@@ -31,6 +31,8 @@ public:
     // Its text sits on one opaque colour (a window's question, a toast's pill): drawn on it, with
     // ClearType (decision 215). The token, read at each draw, so a theme's colour follows.
     void setTextBacking(Color Tokens::*colour) { textBacking_ = colour; }
+    // Its text buttons' labels at this weight token instead of their style's (a window's: decision 217).
+    void setLabelWeight(float Tokens::*weight) { labelWeight_ = weight; }
     // `reveal`: new content starts arriving this much later, when the morph
     // that brought it is far enough along (decision 080).
     // `glide`: what moved glides to its new place instead of jumping there (a window's page, the
@@ -136,6 +138,7 @@ private:
     bool deviceLost_ = false;
     bool shiny_ = false; // setShiny()
     Color Tokens::*textBacking_ = nullptr; // setTextBacking()
+    float Tokens::*labelWeight_ = nullptr; // setLabelWeight()
 };
 
 } // namespace cup::platform
