@@ -258,7 +258,8 @@ bool quietColons(TextStyle style) { return style == TextStyle::Hero || style == 
 winrt::com_ptr<IDWriteTextFormat> formatOf(IDWriteFactory* dw, const Text& text)
 {
     TextLook look = lookOf(text.style);
-    return format(dw, textFamily(dw, look.fontSize), look.fontSize, look.weight,
+    float size = look.fontSize * (text.scale > 0 ? text.scale : 1.0f); // a grown timer's time (decision 212)
+    return format(dw, textFamily(dw, size), size, look.weight,
                   text.centred ? DWRITE_TEXT_ALIGNMENT_CENTER
                   : text.alignEnd ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING,
                   text.italic); // the line being sung (decision 180)
@@ -327,22 +328,33 @@ void paintScaled(ID2D1DeviceContext* dc, float scale, Vec2 size, const std::func
 
 } // namespace
 
+Text dialTime(const Dial& dial) { return Text{ .value = dial.shown, .style = TextStyle::WindowHero, .centred = true, .scale = dial.scale }; }
+
+Rect dialTimeFrame(const Dial& dial, Vec2 size)
+{
+    // Where paintDial leaves room for it, at 1x, then grown as the dial is (decision 209).
+    const Tokens& t = tokens();
+    float s = dial.scale > 0 ? dial.scale : 1.0f;
+    float line = lineHeight(TextStyle::WindowCaption), big = lineHeight(TextStyle::WindowHero), gap = t.windowDialGap;
+    float headingHeight = dial.heading.empty() ? 0 : line + gap, labelHeight = dial.label.empty() ? 0 : line + gap;
+    float top = (size.y / s - headingHeight - big - labelHeight) / 2 + headingHeight;
+    return { 0, std::round(top * s), size.x, std::ceil(big * s) };
+}
+
 void paintDial(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Dial& dial, Vec2 whole, const Color& accent)
 {
     if (dial.large) return paintScaled(dc, dial.scale, whole, [&](Vec2 size) {
-        // A window's timer (decision 206): "Focus" in the accent, the time, "Round 2 of 4", windowDialGap apart.
+        // A window's timer (decision 206): "Focus" in the accent, room for the time, "Round 2 of 4", windowDialGap
+        // apart. The time is the visuals' own, its digits rolling (dialTime, decision 212).
         const Tokens& t = tokens();
         Text heading{ .value = dial.heading, .style = TextStyle::WindowCaption, .centred = true };
-        Text time{ .value = dial.shown, .style = TextStyle::WindowHero, .centred = true };
         Text label{ .value = dial.label, .style = TextStyle::WindowCaption, .centred = true };
         float line = lineHeight(TextStyle::WindowCaption), big = lineHeight(TextStyle::WindowHero), gap = t.windowDialGap;
         float headingHeight = dial.heading.empty() ? 0 : line + gap, labelHeight = dial.label.empty() ? 0 : line + gap;
         float top = (size.y - headingHeight - big - labelHeight) / 2;
         if (headingHeight > 0)
             drawString(dc, dw, formatOf(dw, heading).get(), widen(heading.value), D2D1::RectF(0, top, size.x, top + line), accent);
-        top += headingHeight;
-        paintLine(dc, dw, time, D2D1::RectF(0, top, size.x, top + big)); // tabular, its colon quiet
-        top += big + gap;
+        top += headingHeight + big + gap;
         if (labelHeight > 0)
             drawString(dc, dw, formatOf(dw, label).get(), widen(label.value), D2D1::RectF(0, top, size.x, top + line), lookOf(label.style).color);
     });
@@ -407,7 +419,7 @@ void paintLine(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Text& text, D2D
     }
     if (text.style == TextStyle::WindowHero) // set tight, as the design's -1.6 px (decision 206); IDWriteTextLayout1 is Windows 8
         if (auto tight = layout.try_as<IDWriteTextLayout1>()) {
-            float half = -tokens().windowHeroTightening / 2;
+            float half = -tokens().windowHeroTightening * text.scale / 2;
             tight->SetCharacterSpacing(half, half, 0, DWRITE_TEXT_RANGE{ 0, static_cast<UINT32>(widen(text.value).size()) });
         }
     if (text.struck) layout->SetStrikethrough(TRUE, DWRITE_TEXT_RANGE{ 0, static_cast<UINT32>(widen(text.value).size()) });
@@ -442,6 +454,11 @@ std::vector<TextCharacter> charactersOf(IDWriteFactory* dw, const Text& text, Ve
     std::wstring value = widen(text.value);
     auto layout = wrappedLayout(dw, text, size.x, size.y);
     if (figures(text.style)) useTabularFigures(dw, layout.get(), static_cast<UINT32>(value.size()));
+    if (text.style == TextStyle::WindowHero) // set tight as paintLine sets it (decision 206): the characters' places closer
+        if (auto tight = layout.try_as<IDWriteTextLayout1>()) {
+            float half = -tokens().windowHeroTightening * text.scale / 2;
+            tight->SetCharacterSpacing(half, half, 0, DWRITE_TEXT_RANGE{ 0, static_cast<UINT32>(value.size()) });
+        }
     std::vector<TextCharacter> out;
     for (UINT32 i = 0; i < value.size();) {
         UINT32 length = value[i] >= 0xD800 && value[i] <= 0xDBFF && i + 1 < value.size() ? 2 : 1; // never half a character
@@ -463,10 +480,10 @@ void paintCharacter(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Text& text
                                               height, layout.put()));
     if (figures(text.style)) useTabularFigures(dw, layout.get(), static_cast<UINT32>(character.size()));
     const Tokens& t = tokens();
-    Color color = text.style == TextStyle::Hero && character == L":" ? t.captionTextColor : lookOf(text.style).color;
+    Color color = quietColons(text.style) && character == L":" ? t.captionTextColor : lookOf(text.style).color;
     // A Hero time's digits on its box's middle, as paintText puts a whole one (decision 120):
     // centred by its line, it sat a few pixels under the buttons beside it.
-    float nudge = text.style == TextStyle::Hero ? figureNudge(dw, layout.get()) : 0;
+    float nudge = text.style == TextStyle::Hero || text.style == TextStyle::WindowHero ? figureNudge(dw, layout.get()) : 0;
     dc->DrawTextLayout(D2D1::Point2F(left, nudge), layout.get(), brushOf(dc, color).get(), D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
 }
 

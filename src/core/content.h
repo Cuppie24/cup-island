@@ -81,6 +81,7 @@ struct Text {
     bool alignEnd = false; // right-aligned in its frame
     bool marquee = false;  // too long: scrolls ("swims") in a loop instead of ending in "…"
     bool centred = false;  // centred in its frame (wins over alignEnd)
+    float scale = 1;       // drawn this many times its style's size: set by the host only (a grown timer's time, decision 212)
     bool struck = false;   // struck through: a solved to-do
     // Its numbers (every run of digits) in the brightest text colour, the rest
     // in its style's: values picked out among quiet words, in one text, so
