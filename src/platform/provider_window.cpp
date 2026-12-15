@@ -398,6 +398,8 @@ ElementVisuals& ProviderWindow::visualsFor(const std::string& key)
     return page_;
 }
 
+void ProviderWindow::setFloatHovered(bool on) { floating_.setLifted(on); }
+
 void ProviderWindow::setHovered(const std::string& key, std::optional<std::size_t> nav, std::optional<Rect> row, float rowRadius,
                                 const std::string& pageRow, const std::string& pageCard)
 {

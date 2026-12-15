@@ -150,6 +150,7 @@ struct Tokens {
     float windowFloatPrimaryGlyph = 14; // ...its pause / play glyph
     float windowFloatDividerMargin = 2; // ...more room either side of its line
     float windowFloatShadowBlur = 16; // ...its shadow, toastShadowColor, toastShadowOffset down
+    float windowFloatHoverShadowBlur = 24; // ...wider with the pointer on it, under hoverColor's tint: it opens its page (decision 210)
     // The floating timer (WindowContent::floating, decision 202): a pill this tall, this far in
     // from the pane's bottom-right corner; its ring; padding at its start and end; gaps
     // between its parts, and between its buttons; the line before its buttons this tall.

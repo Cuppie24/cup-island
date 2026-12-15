@@ -250,6 +250,8 @@ void showHover(Shown& s)
     {
         WindowColours colours;
         s.window->setHovered(key, nav, row, radius, pageRow, pageCard);
+        // The floating timer's body lights as a whole: a click there opens its page (decision 210).
+        s.window->setFloatHovered(s.pointer && !s.drag && !s.menu && overFloatingBody(s.scene, *s.pointer));
     }
     // The grab cursor (decisions 143, 144): a closed hand carrying a card, an open one over what picks one up.
     using Grab = platform::ProviderWindow::Grab;

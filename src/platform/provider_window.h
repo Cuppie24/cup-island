@@ -78,6 +78,7 @@ public:
     bool glass() const { return glass_; }
     // What's under the pointer: an item's key, a sidebar entry, a lit row (page coordinates), and the
     // page's row (windowRowAt), whose buttons shown on hover appear (decision 120). ""/nullopt: nothing.
+    void setFloatHovered(bool on); // the pointer on the floating timer's body (decision 210)
     void setHovered(const std::string& key, std::optional<std::size_t> nav, std::optional<Rect> row, float rowRadius,
                     const std::string& pageRow, const std::string& pageCard = {});
     // Where a click at `point` (page coordinates) puts the caret in `field`

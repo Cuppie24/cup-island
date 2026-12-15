@@ -95,6 +95,9 @@ WindowHit windowHitTest(const WindowScene& scene, Vec2 point);
 
 // Over a pill floating on the page (its toast, its floating timer): nothing on the page under it reacts.
 bool overFloating(const WindowScene& scene, Vec2 point);
+// Over the floating timer's body, not one of its buttons (decision 210): the pill as a whole lights,
+// to say a click there opens its page. Its buttons light on their own.
+bool overFloatingBody(const WindowScene& scene, Vec2 point);
 
 // A point in the window to the page's own coordinates (scrolled).
 Vec2 toPage(const WindowScene& scene, Vec2 point);

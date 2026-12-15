@@ -33,6 +33,9 @@ public:
     // The floating timer (decision 206): the board's fainter edge (windowFloatEdgeColor) and wider shadow
     // (windowFloatShadowBlur). After build().
     void setFloating();
+    // The floating timer with the pointer on its body (decision 210): tinted hoverColor, its shadow
+    // windowFloatHoverShadowBlur wide, over hoverFadeDuration; so it reads as something to click.
+    void setLifted(bool on);
     void refresh(bool coloursOnly);                            // tokens changed: its fill fades, its content follows
     ElementVisuals& elements() { return elements_; }           // hover and press on its button
     // Held down on its pill (toastKey, decision 200): it shrinks; let go, it springs back
@@ -81,6 +84,8 @@ private:
     bool shown_ = false;
     float slide_ = 0; // the shown one's: how far it goes back down
     bool floating_ = false; // setFloating()'s
+    bool lifted_ = false;   // setLifted()'s
+    wuc::CompositionColorBrush tint_{ nullptr }; // over the pill, hoverColor when lifted, clear otherwise
 };
 
 } // namespace cup::platform

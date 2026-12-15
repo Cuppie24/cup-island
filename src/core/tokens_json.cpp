@@ -92,6 +92,7 @@ const Field kFields[] = {
     { "windowFloatPrimaryGlyph", &Tokens::windowFloatPrimaryGlyph },
     { "windowFloatDividerMargin", &Tokens::windowFloatDividerMargin },
     { "windowFloatShadowBlur", &Tokens::windowFloatShadowBlur },
+    { "windowFloatHoverShadowBlur", &Tokens::windowFloatHoverShadowBlur },
     { "windowFloatHeight", &Tokens::windowFloatHeight },
     { "windowFloatInset", &Tokens::windowFloatInset },
     { "windowFloatRingSize", &Tokens::windowFloatRingSize },
