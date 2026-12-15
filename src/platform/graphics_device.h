@@ -52,7 +52,9 @@ private:
     winrt::com_ptr<IDWriteRenderingParams> textParams_; // crisp, fuller small text (decision 024)
     winrt::com_ptr<IDWriteRenderingParams> outlineParams_; // big text, smoothed both ways (decision 107)
     winrt::com_ptr<IDWriteRenderingParams> systemParams_;  // the user's own ClearType settings, for text on a backing (decision 215)
+    winrt::com_ptr<IDWriteRenderingParams> darkTextParams_; // dark text on a light theme: darkTextContrast (decision 216)
     float textParamsContrast_ = -1;                     // the textContrast token they were built for
+    float darkParamsContrast_ = -1;                     // ...and darkTextContrast
     void updateTextParams();                            // rebuilds them when textContrast changed
     wuc::CompositionGraphicsDevice device_{ nullptr };
 };
