@@ -652,6 +652,40 @@ void paintMarquee(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Text& text, 
 
 namespace {
 
+// A task's box (Unchecked, Checked) drawn as lines on whole pixels (decision 215): the icon font's
+// box at a size off its 4 px grid (15.3 px) put its one-pixel sides across two pixels, so its left
+// and top looked thicker than its right and bottom.
+bool paintCheckbox(ID2D1DeviceContext* dc, Glyph glyph, float fontSize, Vec2 size, const Color& color)
+{
+    if (glyph != Glyph::Unchecked && glyph != Glyph::Checked) return false;
+    float w = std::max(1.0f, std::round(fontSize / 16));               // the stroke: one pixel at 100%
+    float side = std::round(fontSize * 14 / 16);                       // the font's box: 14 of its 16
+    float x = std::floor((size.x - side) / 2), y = std::floor((size.y - side) / 2);
+    float r = std::round(fontSize * 3 / 16);
+    auto brush = brushOf(dc, color);
+    // The stroke's middle half a width in, so each side covers whole pixels.
+    D2D1_ROUNDED_RECT box{ D2D1::RectF(x + w / 2, y + w / 2, x + side - w / 2, y + side - w / 2), r, r };
+    dc->DrawRoundedRectangle(box, brush.get(), w);
+    if (glyph == Glyph::Checked) {
+        winrt::com_ptr<ID2D1Factory> factory;
+        dc->GetFactory(factory.put());
+        winrt::com_ptr<ID2D1PathGeometry> path;
+        winrt::com_ptr<ID2D1GeometrySink> sink;
+        winrt::com_ptr<ID2D1StrokeStyle> round;
+        if (!factory || FAILED(factory->CreatePathGeometry(path.put())) || FAILED(path->Open(sink.put()))) return true;
+        auto at = [&](float u, float v) { return D2D1::Point2F(x + u * side, y + v * side); };
+        sink->BeginFigure(at(0.27f, 0.52f), D2D1_FIGURE_BEGIN_HOLLOW);
+        sink->AddLine(at(0.43f, 0.68f));
+        sink->AddLine(at(0.74f, 0.34f));
+        sink->EndFigure(D2D1_FIGURE_END_OPEN);
+        if (FAILED(sink->Close())) return true;
+        auto props = D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND);
+        factory->CreateStrokeStyle(props, nullptr, 0, round.put());
+        dc->DrawGeometry(path.get(), brush.get(), w * 1.25f, round.get());
+    }
+    return true;
+}
+
 // The canvas's filled controls (decision 206), its SVG shapes in a 24-unit box: stop, pause, play, skip.
 // Drawn, not a font's glyph: the icon fonts' are outlines. False: not one of them.
 bool paintSolid(ID2D1DeviceContext* dc, Glyph glyph, float side, Vec2 size, const Color& color)
@@ -704,6 +738,7 @@ bool paintSolid(ID2D1DeviceContext* dc, Glyph glyph, float side, Vec2 size, cons
 void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color, bool precise, bool designSize)
 {
     if (paintSolid(dc, glyph, fontSize, size, color)) return;
+    if (paintCheckbox(dc, glyph, fontSize, size, color)) return;
     if (glyph == Glyph::Grip) { // a card's drag handle: one rounded line (decision 134), not the icon font's two bars
         const Tokens& t = tokens();
         float w = std::min(size.x, t.windowDragLineWidth), h = std::min(size.y, t.windowDragLineThickness);

@@ -53,27 +53,38 @@ void GraphicsDevice::create(wuc::Compositor const& compositor)
         reinterpret_cast<abi::ICompositionGraphicsDevice**>(winrt::put_abi(device_))));
 }
 
-// The user's own gamma, no ClearType (the surfaces are transparent),
-// smoothing both ways (NATURAL_SYMMETRIC, decision 154), and grayscale
-// contrast from the textContrast token: higher darkens thin strokes on
-// light-on-dark text (decision 024).
-void GraphicsDevice::updateTextParams()
+// Grayscale params at `contrast`: the user's own gamma, no ClearType (the surfaces are transparent),
+// smoothed both ways (NATURAL_SYMMETRIC, decision 154).
+winrt::com_ptr<IDWriteRenderingParams> grayscaleParams(IDWriteFactory* dwrite, IDWriteRenderingParams* defaults, float contrast)
 {
-    float contrast = tokens().textContrast;
-    if (contrast == textParamsContrast_ && textParams_) return;
-    textParamsContrast_ = contrast;
-    winrt::com_ptr<IDWriteRenderingParams> defaults;
-    if (FAILED(dwrite_->CreateRenderingParams(defaults.put()))) return;
-    textParams_ = nullptr;
-    if (auto factory1 = dwrite_.try_as<IDWriteFactory1>()) {
+    winrt::com_ptr<IDWriteRenderingParams> out;
+    winrt::com_ptr<IDWriteFactory> factory;
+    factory.copy_from(dwrite);
+    if (auto factory1 = factory.try_as<IDWriteFactory1>()) {
         winrt::com_ptr<IDWriteRenderingParams1> params;
         if (SUCCEEDED(factory1->CreateCustomRenderingParams(defaults->GetGamma(), defaults->GetEnhancedContrast(), contrast, 0.0f,
                                                             DWRITE_PIXEL_GEOMETRY_FLAT, DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC, params.put())))
-            textParams_ = params;
+            out = params;
     }
-    if (!textParams_) // no IDWriteFactory1: no separate grayscale contrast
-        dwrite_->CreateCustomRenderingParams(defaults->GetGamma(), contrast, 0.0f, DWRITE_PIXEL_GEOMETRY_FLAT,
-                                             DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC, textParams_.put());
+    if (!out) // no IDWriteFactory1: no separate grayscale contrast
+        dwrite->CreateCustomRenderingParams(defaults->GetGamma(), contrast, 0.0f, DWRITE_PIXEL_GEOMETRY_FLAT, DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC,
+                                            out.put());
+    return out;
+}
+
+// Grayscale contrast from the textContrast token: higher darkens thin strokes on light-on-dark
+// text (decision 024). Dark text on a light theme takes darkTextContrast (decision 216).
+void GraphicsDevice::updateTextParams()
+{
+    float contrast = tokens().textContrast, dark = tokens().darkTextContrast;
+    if (contrast == textParamsContrast_ && dark == darkParamsContrast_ && textParams_) return;
+    textParamsContrast_ = contrast;
+    darkParamsContrast_ = dark;
+    winrt::com_ptr<IDWriteRenderingParams> defaults;
+    if (FAILED(dwrite_->CreateRenderingParams(defaults.put()))) return;
+    textParams_ = grayscaleParams(dwrite_.get(), defaults.get(), contrast);
+    darkTextParams_ = grayscaleParams(dwrite_.get(), defaults.get(), dark);
+    systemParams_ = defaults; // as Windows draws ClearType text: the user's gamma, contrast, level and pixel layout
     // Big text (decision 107): drawn as outlines, smoothed both ways and not
     // snapped to pixel rows. NATURAL's horizontal-only smoothing stair-stepped
     // a big time's round tops and bottoms and flattened them, as if cropped;
@@ -115,7 +126,7 @@ wuc::CompositionDrawingSurface GraphicsDevice::createSurface(Vec2 size)
 }
 
 bool GraphicsDevice::draw(wuc::CompositionDrawingSurface const& surface,
-                          const std::function<void(ID2D1DeviceContext*)>& paint, bool bigText)
+                          const std::function<void(ID2D1DeviceContext*)>& paint, bool bigText, std::optional<Color> backing)
 {
     auto interop = surface.as<abi::ICompositionDrawingSurfaceInterop>();
     winrt::com_ptr<ID2D1DeviceContext> context;
@@ -134,9 +145,17 @@ bool GraphicsDevice::draw(wuc::CompositionDrawingSurface const& surface,
     // smoothing left curves stair-stepped, so it smooths both ways (decision 154).
     context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     updateTextParams(); // textContrast is live-tunable
-    IDWriteRenderingParams* params = bigText && outlineParams_ ? outlineParams_.get() : textParams_.get();
+    // Dark text (a light theme's, by its body colour) takes its own, lighter contrast (decision 216).
+    const Color& ink = tokens().bodyTextColor;
+    bool darkText = 0.2126f * ink.r + 0.7152f * ink.g + 0.0722f * ink.b < 128;
+    IDWriteRenderingParams* params = bigText && outlineParams_ ? outlineParams_.get() : darkText && darkTextParams_ ? darkTextParams_.get() : textParams_.get();
     if (params) context->SetTextRenderingParams(params);
     context->Clear(D2D1::ColorF(0, 0, 0, 0));
+    if (backing && backing->a == 255 && !bigText) { // ClearType on the colour under it (decision 215)
+        context->Clear(D2D1::ColorF(backing->r / 255.0f, backing->g / 255.0f, backing->b / 255.0f, 1.0f));
+        context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+        if (systemParams_) context->SetTextRenderingParams(systemParams_.get());
+    }
     paint(context.get());
     hr = interop->EndDraw();
     if (isDeviceLost(hr)) { // reset while drawing

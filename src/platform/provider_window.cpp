@@ -166,6 +166,7 @@ bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& composito
     dialogDecor_ = layer(compositor_, root_); // a question over all of that (decision 122), still under the title bar's buttons
     dialogLayer_ = layer(compositor_, root_);
     dialog_.init(compositor_, device, dialogLayer_);
+    dialog_.setTextBacking(&Tokens::islandHighlightColor); // its panel's colour (decision 215)
     chromeLayer_ = layer(compositor_, root_);
     focusLayer_ = layer(compositor_, root_); // the keyboard's ring, over everything
     menu_.build(compositor_, device, root_);  // a card's menu (decision 142), over even that
