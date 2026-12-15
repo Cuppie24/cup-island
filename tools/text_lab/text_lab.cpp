@@ -57,7 +57,7 @@ int main()
         { text, 14.0f, 400, 20 / 255.f, 20 / 255.f, 28 / 255.f, 0.9f, L"Cancel   Task 1   Update and restart (14 regular)" },
     };
     const UINT W = 520, H = 30 * (UINT)samples.size() + 10;
-    for (const Variant& v : std::vector<Variant>{}) {
+    for (const Variant& v : std::vector<Variant>{ { "R_cleartype", DWRITE_RENDERING_MODE1_NATURAL, g, 0.5f, 1.0f, DWRITE_GRID_FIT_MODE_DEFAULT, true } }) {
         IWICBitmap* bmp = nullptr; CHECK(wic->CreateBitmap(W, H, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bmp));
         ID2D1RenderTarget* rt = nullptr;
         auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
