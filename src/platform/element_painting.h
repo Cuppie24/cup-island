@@ -56,6 +56,10 @@ void paintKeys(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Keys& keys, Vec
 // A Divider: its line, in the track colour (decision 064).
 void paintDivider(ID2D1DeviceContext* dc, Vec2 size, bool faint = false);
 // A Dial's middle (decision 065): its time big, its label under it, the two centred as a block. Its ring is shapes.
+// A large Dial's time (decision 212): its text, rolling as a Hero time does, and where in the dial's
+// frame of `size` it goes (the room paintDial leaves for it), both grown with the dial.
+Text dialTime(const Dial& dial);
+Rect dialTimeFrame(const Dial& dial, Vec2 size);
 void paintDial(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Dial& dial, Vec2 size, const Color& accent); // a large one's heading in the accent (decision 206)
 // Button::primary: its glyph in the island's colour (decision 064), over its
 // filled circle, which is a shape whose colour fades (ElementVisuals, decision 101).

@@ -179,6 +179,23 @@ bool rescaledOnly(const Item& was, const Item& now)
     return false;
 }
 
+// What rolls (decision 107): a Hero text, or a large Dial's time (decision 212); and the frame its cells fill.
+Text rollingTextOf(const Item& item)
+{
+    if (auto* dial = std::get_if<Dial>(&item)) return dialTime(*dial);
+    return std::get<Text>(item);
+}
+
+Vec2 rollingSizeOf(const Placed& placed)
+{
+    Vec2 size = pixelSize(sizeOf(placed));
+    if (auto* dial = std::get_if<Dial>(&placed.item)) {
+        Rect at = dialTimeFrame(*dial, size);
+        return { at.width, at.height };
+    }
+    return size;
+}
+
 bool revealsOnHover(const Item& item)
 {
     auto* button = std::get_if<Button>(&item);
@@ -360,6 +377,12 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
         middle.Brush(compositor_.CreateSurfaceBrush(view.surface));
         middle.Size(toFloat2(size));
         parts.visual.Children().InsertAtTop(middle);
+        if (dial->large) { // its time's digits roll as a Hero time's do (decision 212), over its heading and label
+            Rect at = dialTimeFrame(*dial, size);
+            view.rolling = createRollingText(compositor_, *device_, dialTime(*dial), { at.width, at.height }, view.grey);
+            view.rolling.visual.Offset({ at.x - view.rolling.lead, at.y, 0 });
+            parts.visual.Children().InsertAtTop(view.rolling.visual);
+        }
     } else if (isRing(placed.item)) {
         RingParts parts = createRing(compositor_, size, accent, tokens().ringThickness);
         view.visual = parts.visual;
@@ -620,7 +643,7 @@ bool ElementVisuals::update(View& view, const Placed& placed, Ms now)
     if (view.highlight && focusedField(placed.item) != wasFocused) // focus came or went: background follows (or hover keeps it)
         fadeTo(compositor_, view.highlight, focusedField(placed.item) || placed.key == hovered_ ? 1.0f : 0.0f, tokens().hoverFadeDuration);
     if (view.surface && !newPicture) paint(view);
-    if (view.rolling.visual && !rollTo(compositor_, *device_, view.rolling, std::get<Text>(placed.item), pixelSize(sizeOf(placed))))
+    if (view.rolling.visual && !rollTo(compositor_, *device_, view.rolling, rollingTextOf(placed.item), rollingSizeOf(placed)))
         deviceLost_ = true;
     if (view.dropping.visual && !dropTo(compositor_, *device_, view.dropping, std::get<Text>(placed.item), pixelSize(sizeOf(placed)), now))
         deviceLost_ = true;
@@ -739,8 +762,8 @@ void ElementVisuals::paint(View& view)
     const Item& item = view.placed.item;
     if (view.rolling.visual) { // its characters' own surfaces (decision 107)
         view.rolling.grey = view.grey;
-        if (!repaintRolling(*device_, view.rolling, pixelSize(size))) deviceLost_ = true;
-        return;
+        if (!repaintRolling(*device_, view.rolling, rollingSizeOf(view.placed))) deviceLost_ = true;
+        if (!std::holds_alternative<Dial>(item)) return; // a Dial's heading and label are on its surface (decision 212)
     }
     if (view.dropping.visual) { // the line being sung: its own sprite's surface (decision 180)
         view.dropping.grey = view.grey;
