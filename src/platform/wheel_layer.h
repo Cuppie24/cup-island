@@ -23,8 +23,9 @@ public:
 
 private:
     struct Option {
-        wuc::SpriteVisual small{ nullptr }, big{ nullptr };
-        wuc::CompositionDrawingSurface smallSurface{ nullptr }, bigSurface{ nullptr };
+        // Not "small": Windows headers #define it (rpcndr.h).
+        wuc::SpriteVisual quiet{ nullptr }, sharp{ nullptr };
+        wuc::CompositionDrawingSurface quietSurface{ nullptr }, sharpSurface{ nullptr };
     };
     void rebuild(const WheelScene& wheel); // the options' sprites and their fades, for these options at this size
     void paint();                          // their words, and the unit's

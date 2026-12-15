@@ -79,11 +79,11 @@ void WheelLayer::rebuild(const WheelScene& w)
     for (std::size_t i = 0; i < w.options.size(); ++i) {
         Rect f = optionFrame(w, i);
         Option o;
-        o.smallSurface = device_->createSurface({ f.width, f.height });
-        o.bigSurface = device_->createSurface({ f.width, f.height });
-        o.small = compositor_.CreateSpriteVisual();
-        o.big = compositor_.CreateSpriteVisual();
-        for (auto [sprite, surface] : { std::pair{ o.small, o.smallSurface }, std::pair{ o.big, o.bigSurface } }) {
+        o.quietSurface = device_->createSurface({ f.width, f.height });
+        o.sharpSurface = device_->createSurface({ f.width, f.height });
+        o.quiet = compositor_.CreateSpriteVisual();
+        o.sharp = compositor_.CreateSpriteVisual();
+        for (auto [sprite, surface] : { std::pair{ o.quiet, o.quietSurface }, std::pair{ o.sharp, o.sharpSurface } }) {
             sprite.Brush(compositor_.CreateSurfaceBrush(surface));
             sprite.Size({ f.width, f.height });
             sprite.Offset({ f.x, f.y, 0 });
@@ -93,12 +93,12 @@ void WheelLayer::rebuild(const WheelScene& w)
         // at none, the others' from one row out, quieter the farther it is (the board's 0.5, then 0.22).
         std::wstring distance = L"(Abs(col.Offset.Y + " + number(static_cast<float>(i) * w.rowHeight + w.rowHeight / 2) + L" - " + number(middle) +
                                 L") / " + number(std::max(1.0f, w.rowHeight)) + L")";
-        auto big = compositor_.CreateExpressionAnimation(L"Clamp(1 - " + distance + L", 0, 1)");
-        big.SetReferenceParameter(L"col", column_);
-        o.big.StartAnimation(L"Opacity", big);
-        auto small = compositor_.CreateExpressionAnimation(L"Clamp(" + distance + L", 0, 1) * Clamp(0.78 - 0.28 * " + distance + L", 0.08, 0.5)");
-        small.SetReferenceParameter(L"col", column_);
-        o.small.StartAnimation(L"Opacity", small);
+        auto sharp = compositor_.CreateExpressionAnimation(L"Clamp(1 - " + distance + L", 0, 1)");
+        sharp.SetReferenceParameter(L"col", column_);
+        o.sharp.StartAnimation(L"Opacity", sharp);
+        auto quiet = compositor_.CreateExpressionAnimation(L"Clamp(" + distance + L", 0, 1) * Clamp(0.78 - 0.28 * " + distance + L", 0.08, 0.5)");
+        quiet.SetReferenceParameter(L"col", column_);
+        o.quiet.StartAnimation(L"Opacity", quiet);
         options_.push_back(o);
     }
     // The unit at the band's right, in from its end as a row's text is.
@@ -119,10 +119,10 @@ void WheelLayer::paint()
     IDWriteFactory* dw = device_->dwrite();
     for (std::size_t i = 0; i < options_.size() && i < w.options.size(); ++i) {
         Rect f = optionFrame(w, i);
-        Text small{ .value = w.options[i], .style = TextStyle::WheelValue, .centred = true, .scale = w.scale };
-        Text big{ .value = w.options[i], .style = TextStyle::WheelPicked, .centred = true, .scale = w.scale };
-        device_->draw(options_[i].smallSurface, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, small, { f.width, f.height }); });
-        device_->draw(options_[i].bigSurface, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, big, { f.width, f.height }); }, /* bigText */ true);
+        Text quiet{ .value = w.options[i], .style = TextStyle::WheelValue, .centred = true, .scale = w.scale };
+        Text sharp{ .value = w.options[i], .style = TextStyle::WheelPicked, .centred = true, .scale = w.scale };
+        device_->draw(options_[i].quietSurface, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, quiet, { f.width, f.height }); });
+        device_->draw(options_[i].sharpSurface, [&](ID2D1DeviceContext* dc) { paintText(dc, dw, sharp, { f.width, f.height }); }, /* bigText */ true);
     }
     Text unit{ .value = w.unit, .style = TextStyle::WindowCaption, .alignEnd = true, .scale = w.scale };
     auto size = unitSurface_.Size();
