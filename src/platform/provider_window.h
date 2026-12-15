@@ -12,6 +12,7 @@
 #include "platform/graphics_device.h"
 #include "platform/menu_layer.h"
 #include "platform/toast_layer.h"
+#include "platform/toast_stack.h"
 #include "platform/win.h"
 
 #include <functional>
@@ -123,7 +124,7 @@ private:
     bool cloaked_ = false;
     std::function<void()> shown_;
     ElementVisuals sidebar_, page_, footer_, chrome_;
-    ToastLayer toast_; // over the pane, clipped to it (decision 121)
+    ToastStack toast_; // over the pane, clipped to it (decision 121); stacked (decision 208)
     ToastLayer floating_; // the floating timer (decision 199): a pill like the toast, under it
     // A question (decision 122): its scrim and panel (rebuilt with each draw), its items over them.
     wuc::ContainerVisual dialogDecor_{ nullptr }, dialogLayer_{ nullptr };

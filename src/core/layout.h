@@ -105,6 +105,7 @@ struct TabStrip {
 // A toast (decision 071): a pill floating over the card's bottom, above its
 // content, which doesn't move for it; its text and button in it.
 struct ToastScene {
+    std::uint64_t id = 0; // Toast::id: which one, in its stack (decision 208)
     Rect frame;    // pill coordinates
     float radius = 0;
     float slide = 0; // how far it slides up into place: from just below the card's bottom edge
@@ -115,7 +116,7 @@ struct ToastScene {
     // ...where it is, full (the toast's own coordinates): resting on the pill's edge along its bottom,
     // its round ends where they meet the curve of the pill's ends (decision 204). Empty: no bar.
     Rect bar;
-    std::vector<Placed> elements; // keys "toast/..."
+    std::vector<Placed> elements; // keys "toast/<id>/..."
     bool operator==(const ToastScene&) const = default;
 };
 
@@ -151,7 +152,7 @@ struct Scene {
     std::optional<TabStrip> tabs;  // Expanded's page row (decision 165)
     std::vector<Vec2> badges;      // notification dots' centres (decision 038, core/badges.h)
     std::vector<Vec2> accentBadges; // ...those drawn in the accent, not red (decision 152)
-    std::optional<ToastScene> toast; // a toast floating over the card's bottom (decision 071, core/toast.h)
+    std::vector<ToastScene> toasts; // toasts floating over the card's bottom, oldest first (decisions 071, 208, core/toast_stack.h)
     std::optional<MenuScene> menu;   // a row's menu, open over the card (decision 086, core/menu.h)
     bool dropTarget = false;       // the dragged bubble is over the pill: letting go swaps them (pill lightens)
     Vec2 bubbleTuck;               // no bubble: it shrinks to this point, on the top edge inside the pill

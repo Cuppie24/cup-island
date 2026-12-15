@@ -1,7 +1,7 @@
 #include "core/card_overlays.h"
 
 #include "core/dialog.h"
-#include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/text_edit.h"
 #include "core/tokens.h"
 
@@ -74,16 +74,12 @@ void showToast(IslandState& s, const ToastShown& e, Ms now)
 {
     CardOverlays* over = overlaysOf(s, e.toast.activityId);
     if (!over) return; // its card isn't on screen
-    over->toast = e.toast;
-    startToast(*over->toast, now);
+    pushToast(over->toasts, e.toast, ++s.lastToastId, now); // under the others, pushing them up (decision 208)
 }
 
 void closeDialog(IslandState& s) { s.card.dialog.reset(); }
-void closeToast(IslandState& s) { s.card.toast.reset(); }
-void holdToast(IslandState& s, const ToastHeld& e, Ms now)
-{
-    if (s.card.toast) holdToast(*s.card.toast, e.held, now);
-}
+void closeToast(IslandState& s, const ToastClosed& e) { closeToast(s.card.toasts, e.id); }
+void holdToast(IslandState& s, const ToastHeld& e, Ms now) { holdToast(s.card.toasts, e.id, e.held, now); }
 
 void dropStaleOverlays(IslandState& s)
 {
@@ -98,7 +94,7 @@ void dropStaleOverlays(IslandState& s)
     }
     // The island's question and note go with its card.
     if (s.card.dialog && !shown(s, s.card.dialog->activityId)) s.card.dialog.reset();
-    if (s.card.toast && !shown(s, s.card.toast->activityId)) s.card.toast.reset();
+    if (!s.card.toasts.empty() && !shown(s, s.card.toasts.front().activityId)) s.card.toasts.clear();
     if (s.listDrag && (!cardOnScreen(s, s.listDrag->activityId) || dialogOver(s, s.listDrag->activityId))) s.listDrag.reset();
 }
 

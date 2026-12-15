@@ -18,30 +18,38 @@ namespace cup::platform {
 
 class ToastLayer {
 public:
-    // Added to `parent` right above `below` (the content): it floats over it.
+    // Added to `parent` right above `below` (the content): it floats over it. No `below`: on top
+    // of `parent`, as big as it (one of a ToastStack's, decision 208).
     void build(wuc::Compositor const& compositor, GraphicsDevice& device, wuc::ContainerVisual const& parent, wuc::Visual const& below);
+    void remove(); // out of its parent: gone (a stack's, once it has faded out)
     // The still frame it slides in: clipped to it, so the toast hides below the card's
     // bottom edge. The blob binds its size to the card's.
     wuc::ContainerVisual const& frame() const { return frame_; }
-    void show(const std::optional<ToastScene>& toast, Ms now); // nullopt: it slides back down, fading out
+    // nullopt: it slides back down, fading out. Shown already and moved (a stack's pushed up, or
+    // closing a gap): it glides there from where it was.
+    void show(const std::optional<ToastScene>& toast, Ms now);
     // On the island (not a provider's window): its edge shines on liquid glass (decision 165). After build().
     void setShiny();
     void refresh(bool coloursOnly);                            // tokens changed: its fill fades, its content follows
     ElementVisuals& elements() { return elements_; }           // hover and press on its button
-    // Held down on its pill (kToastKey, decision 200): it shrinks; let go, it springs back
+    // Held down on its pill (toastKey, decision 200): it shrinks; let go, it springs back
     // (and, let go on it, goes: show(nullopt) fades it out as it does).
     void press(bool down);
 
 private:
     void animate(bool in, float slide);
+    void glideFrom(Vec2 by);
     void applyShadow();        // toastShadowBlur, -Offset, -Color
     void placeBar(Rect frame, Rect bar);
     void runBar(const ToastScene& toast, Ms now); // counting down, or held still
     void paintShadowMask(Vec2 size, float radius); // the pill's shape for the shadow, redrawn when it changes
 
     wuc::Compositor compositor_{ nullptr };
+    wuc::ContainerVisual parent_{ nullptr };
     wuc::ContainerVisual frame_{ nullptr };                   // still, clipped to the card
+    wuc::ContainerVisual mover_{ nullptr };                   // glides it from where it was to where it is (a stack's, decision 208)
     wuc::ContainerVisual layer_{ nullptr };                   // slides and fades as one: the pill and its content
+    std::optional<Rect> placed_;                              // where it was last shown
     // The shadow (decisions 151, 170): a sprite under the pill that draws nothing itself
     // and casts a DropShadow masked by the pill's shape, as raised art's (decision 094).
     wuc::SpriteVisual caster_{ nullptr };

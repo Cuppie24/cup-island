@@ -70,7 +70,7 @@ void questionTests()
     const WindowKey key{ "pomodoro", PomodoroProvider::kWindowId };
     auto in = [&](const std::string& id, float value = 0, const std::string& text = "") { registry.route({ "pomodoro", "", id, value, text, key.windowId }); };
     auto dialog = [&]() -> const Dialog* { const OpenWindow* w = findWindow(registry.windows(), key); return w && w->dialog ? &*w->dialog : nullptr; };
-    auto toast = [&] { const OpenWindow* w = findWindow(registry.windows(), key); return w && w->toast ? w->toast->text : std::string(); };
+    auto toast = [&] { const OpenWindow* w = findWindow(registry.windows(), key); return w && !w->toasts.empty() ? w->toasts.back().text : std::string(); };
     expect(findWindow(registry.windows(), key), "its window open");
     in(inGroup(1, todo_action::kAdd), 0, "Write\nShip");
 

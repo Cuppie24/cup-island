@@ -13,12 +13,19 @@ namespace cup::platform {
 void ToastLayer::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::ContainerVisual const& parent, wuc::Visual const& below)
 {
     compositor_ = c;
+    parent_ = parent;
     frame_ = c.CreateContainerVisual();
     frame_.Clip(c.CreateInsetClip()); // the card's edges: below the bottom one, the toast is out of sight
-    parent.Children().InsertAbove(frame_, below);
+    if (below) parent.Children().InsertAbove(frame_, below);
+    else {
+        frame_.RelativeSizeAdjustment({ 1, 1 }); // a stack's: its frame's size, which the stack's owner sets
+        parent.Children().InsertAtTop(frame_);
+    }
+    mover_ = c.CreateContainerVisual();
+    frame_.Children().InsertAtTop(mover_);
     layer_ = c.CreateContainerVisual();
     layer_.Opacity(0.0f);
-    frame_.Children().InsertAtTop(layer_);
+    mover_.Children().InsertAtTop(layer_);
 
     // The pill: the island's raised colour (the theme's), under the toast's text and button,
     // with the menu's faint edge and a shadow (decision 151): on a page of the same dark it stands apart.
@@ -58,6 +65,11 @@ void ToastLayer::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Co
     elements_.init(c, device, layer_); // its text and button, above the pill
 }
 
+void ToastLayer::remove()
+{
+    if (parent_ && frame_) parent_.Children().Remove(frame_);
+}
+
 void ToastLayer::setShiny()
 {
     if (shine_.shape) return;
@@ -73,6 +85,8 @@ void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
     elements_.apply(toast ? toast->elements : std::vector<Placed>{}, now);
     if (toast) {
         Rect f = snapToPixels(toast->frame); // on the pixels its button and text are on
+        if (shown_ && placed_ && (placed_->x != f.x || placed_->y != f.y)) glideFrom({ placed_->x - f.x, placed_->y - f.y });
+        placed_ = f;
         background_.Offset({ f.x, f.y, 0 });
         background_.Size({ f.width, f.height });
         float half = tokens().dividerThickness / 2; // the edge's stroke inside the frame, not cut by it
@@ -87,7 +101,7 @@ void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
         placeBar(f, toast->bar);
         runBar(*toast, now);
     }
-    if (!toast) barUntil_ = Ms{ -1 }, barHeld_.reset(); // the next one's bar starts afresh
+    if (!toast) barUntil_ = Ms{ -1 }, barHeld_.reset(), placed_.reset(); // the next one's bar starts afresh
     if (toast && !shown_) layer_.Scale({ 1, 1, 1 }); // a press on the last one doesn't carry over
     if (toast) slide_ = toast->slide;
     if (toast.has_value() != shown_) animate(toast.has_value(), slide_); // a new one over a shown one just takes its place
@@ -136,6 +150,18 @@ void ToastLayer::runBar(const ToastScene& toast, Ms now)
     drain.InsertKeyFrame(1.0f, { 0, barHeight_ }, compositor_.CreateLinearEasingFunction());
     drain.Duration(left);
     barShape_.StartAnimation(L"Size", drain);
+}
+
+// Placed where it is now, it starts `by` away (where it was) and glides here: pushed up by a new
+// one under it, or down into a gap one above or below it left (decision 208). Both ends given (decision 008).
+void ToastLayer::glideFrom(Vec2 by)
+{
+    const Tokens& t = tokens();
+    auto glide = compositor_.CreateVector3KeyFrameAnimation();
+    glide.InsertKeyFrame(0.0f, { by.x, by.y, 0.0f });
+    glide.InsertKeyFrame(1.0f, { 0.0f, 0.0f, 0.0f }, easingFor(compositor_, settleCurve(t)));
+    glide.Duration(std::max(t.toastSlideDuration, Ms{ 1 }));
+    mover_.StartAnimation(L"Offset", glide);
 }
 
 // In: up from below the card's bottom edge into place, fading in, settling

@@ -1,7 +1,7 @@
 #include "core/hit_test.h"
 
 #include "core/segments.h"
-#include "core/toast.h"
+#include "core/toast_stack.h"
 
 #include <algorithm>
 #include <string>
@@ -39,7 +39,7 @@ std::optional<Hit> hitTest(const Scene& scene, Vec2 point)
     if (scene.menu && scene.menu->frame.contains(point)) return std::nullopt;
     // A toast floats over the content (decision 071): its button first, else its pill (a click sends it away,
     // decision 200); never what's under it.
-    if (scene.toast && scene.toast->frame.contains(point)) return toastHit(*scene.toast, point);
+    if (toastAt(scene.toasts, point)) return toastsHit(scene.toasts, point);
     return hitIn(scene.elements, point);
 }
 
@@ -59,7 +59,7 @@ std::string rowAt(const Scene& scene, Vec2 point)
 {
     auto rowOf = [](const Placed& p) { return p.key.substr(0, p.key.rfind('/')); };
     auto isRow = [](const Placed& p) { return p.key.rfind("tab/", 0) != 0; };
-    if (scene.toast && scene.toast->frame.contains(point)) return {}; // a floating toast covers the rows (decision 071)
+    if (toastAt(scene.toasts, point)) return {}; // a floating toast covers the rows (decision 071)
     if (scene.menu && scene.menu->frame.contains(point)) return {};   // ...and a row's menu (decision 086)
     for (const Placed& p : scene.elements)
         if (isRow(p) && p.hitFrame.contains(point)) return rowOf(p);

@@ -6,6 +6,7 @@
 #include "core/dialog.h"
 #include "core/menu.h"
 #include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/tokens.h"
 #include "core/tokens_json.h"
 #include "core/window_drag.h"
@@ -210,12 +211,16 @@ void relayout(Shown& s)
     showHover(s); // what's lit follows the new layout: a row under the pointer, a focused field's (decision 122)
 }
 
-// The pointer on its toast holds it (decision 199): its clock and countdown bar stop until it leaves.
+// The pointer on one of its toasts holds it (decision 199): its clock and countdown bar stop until it
+// leaves; the others run on (decision 208). Worked out first: each change lays the windows out again.
 void holdToastUnder(Shown& s)
 {
-    if (!s.scene.toast) return;
-    bool over = s.pointer && !s.drag && s.scene.toast->frame.contains({ s.pointer->x - s.scene.pane.x, s.pointer->y - s.scene.pane.y });
-    if (over != s.scene.toast->heldLeft.has_value()) g_hooks.registry->holdWindowToast(s.key, over, g_hooks.now()); // the windows sync after
+    const ToastScene* on = s.pointer && !s.drag ? toastAt(s.scene.toasts, { s.pointer->x - s.scene.pane.x, s.pointer->y - s.scene.pane.y }) : nullptr;
+    std::vector<std::pair<std::uint64_t, bool>> changes;
+    for (const ToastScene& x : s.scene.toasts)
+        if ((on == &x) != x.heldLeft.has_value()) changes.emplace_back(x.id, on == &x);
+    WindowKey key = s.key; // `s` may be laid out again in between
+    for (auto [id, held] : changes) g_hooks.registry->holdWindowToast(key, id, held, g_hooks.now());
 }
 
 void showHover(Shown& s)
@@ -321,8 +326,8 @@ void act(Shown& s, const WindowHit& hit)
     ProviderRegistry& registry = *g_hooks.registry;
     switch (hit.part) {
     case WindowPart::Content:
-        if (hit.hit->action.actionId == kToastDismiss) // its toast's pill clicked (decision 200): it goes, its provider untold
-            registry.closeWindowToast(s.key);
+        if (auto id = dismissedToast(hit.hit->action)) // a toast's pill clicked (decision 200): that one goes, its provider untold
+            registry.closeWindowToast(s.key, *id);
         else if (s.scene.dialog && answersDialog(hit.hit->action.actionId))
             answer(s, hit.hit->action.actionId == kDialogConfirm ? kDialogConfirm : hit.hit->action.actionId == kDialogSecond ? kDialogSecond : kDialogCancel); // its field's text with it
         else if (!openMenu(s, hit.hit->action.actionId))

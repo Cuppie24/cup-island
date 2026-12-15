@@ -127,6 +127,8 @@ const wchar_t* codepoint(Glyph glyph)
     case Glyph::Sidebar: return L"\uE90C"; // DockLeft: a pane at the left, a sidebar's toggle (decision 202)
     case Glyph::Sync: return L"\uE895";   // Sync: a page of lyrics back to the line being sung
     case Glyph::Lyrics: return L"\uED1E"; // Subtitles: lines of words, media's lyrics button (decision 180)
+    case Glyph::Success: return L"\uEC61"; // CompletedSolid: a toast saying it worked (decision 208)
+    case Glyph::Failure: return L"\uEB90"; // StatusErrorFull: ...or that it didn't
     case Glyph::Gauge: return L"\uEC4A";    // SpeedHigh: something costs performance (liquid glass's question, decision 165)
     case Glyph::Fire: return L"\U0001F525"; // not in the icon fonts: Segoe UI Emoji's, in colour (paintGlyph)
     }

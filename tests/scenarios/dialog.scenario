@@ -81,3 +81,20 @@ card notes                          -> Expanded expanded=notes
 toast-note notes                    -> Expanded toast=notes
 wait 2499                           -> Expanded toast=notes
 wait 1                              -> Expanded toast=none
+
+scenario: toasts stack, each on its own clock, three at most; the oldest goes first past that (decision 208)
+panel notes keep
+click
+card notes                          -> Expanded expanded=notes
+toast notes                         -> Expanded toasts=1
+wait 1000                           -> Expanded toasts=1
+toast-note notes                    -> Expanded toasts=2
+toast-note notes                    -> Expanded toasts=3
+wait 2499                           -> Expanded toasts=3
+wait 1                              -> Expanded toasts=1
+toast-note notes                    -> Expanded toasts=2
+toast-note notes                    -> Expanded toasts=3
+toast-note notes                    -> Expanded toasts=3
+wait 1500                           -> Expanded toasts=3
+toast-acted-oldest                  -> Expanded toasts=2
+toast-acted                         -> Expanded toasts=1

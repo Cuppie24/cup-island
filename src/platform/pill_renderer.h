@@ -5,7 +5,7 @@
 
 #include "core/layout.h"
 #include "core/motion.h"
-#include "core/toast.h"
+#include "core/toast_stack.h"
 #include "core/tokens.h"
 #include "platform/blob.h"
 #include "platform/graphics_device.h"
@@ -57,25 +57,25 @@ public:
     void pressRelease(bool bubble) { (bubble ? bubble_ : pill_).pressRelease(); }
 
     // Pointer feedback on one of the pill's content elements (see ElementVisuals).
-    // A floating toast's elements (keys "toast/...", decision 071) are its own; the rest are the content's.
+    // A floating toast's elements (keys "toast/<id>/...", decisions 071, 208) are its stack's; the rest are the content's.
     void setHovered(const std::string& key)
     {
         bool onToast = isToast(key);
         pill_.elements().setHovered(onToast ? std::string() : key);
-        pill_.toastElements().setHovered(onToast ? key : std::string());
+        pill_.toasts().setHovered(onToast ? key : std::string());
     }
     void setHoveredRow(const std::string& row) { pill_.elements().setHoveredRow(row); }
     void setHoveredTab(const std::optional<std::string>& tab) { pill_.elements().setHoveredTab(tab); } // decision 072
-    // The toast's pill (kToastKey, decision 200) is pressed as a whole; anything else is an element.
+    // A toast's (its pill pressed as a whole, decision 200) go to its stack; anything else is an element.
     void pressElement(const std::string& key)
     {
-        if (key == kToastKey) pill_.pressToast(true);
-        else elementsFor(key).press(key);
+        if (isToast(key)) pill_.toasts().press(key);
+        else pill_.elements().press(key);
     }
     void releaseElement(const std::string& key)
     {
-        if (key == kToastKey) pill_.pressToast(false);
-        else elementsFor(key).release(key);
+        if (isToast(key)) pill_.toasts().release(key);
+        else pill_.elements().release(key);
     }
     void scrubElement(const std::string& key, float fraction, Ms now) { elementsFor(key).scrub(key, fraction, now); }
     void endScrub(const std::string& key, std::optional<float> seekTo, Ms now) { elementsFor(key).endScrub(key, seekTo, now); }
@@ -89,8 +89,8 @@ public:
 
 private:
     void applyContent(); // the latest pending scene's content, for both blobs
-    static bool isToast(const std::string& key) { return key.rfind("toast/", 0) == 0; }
-    ElementVisuals& elementsFor(const std::string& key) { return isToast(key) ? pill_.toastElements() : pill_.elements(); }
+    static bool isToast(const std::string& key) { return toastIdOf(key).has_value(); }
+    ElementVisuals& elementsFor(const std::string&) { return pill_.elements(); } // scrubbing: a toast has no bar to scrub
 
     // Liquid glass on or off as tokens() say (glass, glassStyle), handed to
     // both blobs; a failed start isn't tried again until it's picked anew.
