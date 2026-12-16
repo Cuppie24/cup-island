@@ -821,7 +821,15 @@ void refreshWindows()
     for (auto& [key, s] : g_shown) {
         {
             WindowColours colours;
+            // At once, not over the island's recolour time (decision 224): a window's background (Mica,
+            // its fill) switches at once, and text fading after it sat white on white for a moment.
+            Tokens now = tokens();
+            std::optional<Ms> fade = now.recolorFor;
+            now.recolorFor = Ms{ 0 };
+            setTokens(now);
             s->window->refresh(coloursOnly);
+            now.recolorFor = fade;
+            setTokens(now);
         }
         relayout(*s);
     }
