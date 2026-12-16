@@ -45,7 +45,7 @@ struct SettingsHooks {
     std::function<void(bool)> captureKeys;
     std::string version; // the running build's, shown under the list (decision 036); empty: no line
     // "Check for updates" (decision 036): checks now, then calls back on the
-    // UI thread with what it found (Available: the offer's version). Empty: no row.
+    // UI thread with what it found (Available: the offer's version; Failed: why). Empty: no row.
     std::function<void(std::function<void(CheckOutcome, const std::string&)>)> checkForUpdates;
     std::function<void()> installUpdate; // installs the offer (decisions 037, 152)
     std::function<void(const std::string&)> openPage; // a page in the browser: What's new (decision 152). Empty: no row

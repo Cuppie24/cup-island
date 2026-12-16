@@ -12,7 +12,7 @@
 // (UpdateHooks), so this stays pure and is tested on Linux.
 
 #include "core/provider.h"
-#include "providers/update/release.h"
+#include "providers/update/check_failure.h"
 
 #include <functional>
 #include <memory>
@@ -25,8 +25,8 @@ namespace cup {
 struct UpdateHooks {
     std::string version; // the running build's (cup_version.h): only X.Y.Z checks
     // Asks GitHub for the latest release, then calls `done` on the UI thread:
-    // the release, or nothing on any failure (offline, rate-limited, bad reply).
-    std::function<void(std::function<void(std::optional<GitHubRelease>)> done)> fetchLatest;
+    // the release, or why there's none (offline, rate-limited, bad reply).
+    std::function<void(std::function<void(FetchResult)> done)> fetchLatest;
     // Downloads the offer's installer, checks it and starts it; the app then
     // quits. If that fails, calls `failed` on the UI thread with what to tell the user.
     std::function<void(const UpdateOffer&, std::function<void(std::string)> failed)> install;
@@ -57,9 +57,10 @@ public:
     void onWake() override;                       // time for a check
 
     // "Check for updates" (Settings): checks now, then tells `reply` what it
-    // found (Available: `version` is the offer's). A check already under way
-    // answers it too. An offer is shown as after any check.
-    using Reply = std::function<void(CheckOutcome, const std::string& version)>;
+    // found. `detail`: Available, the offer's version; Failed, why in a few
+    // words (CheckFailure::why). A check already under way answers it too.
+    // An offer is shown as after any check.
+    using Reply = std::function<void(CheckOutcome, const std::string& detail)>;
     void checkNow(Reply reply);
 
     // Installs the offer: Settings' Update and restart (decisions 037, 152).
@@ -91,8 +92,8 @@ public:
 
 private:
     void check();
-    void checked(const std::optional<GitHubRelease>& release);
-    void answer(CheckOutcome outcome, const std::string& version); // every waiting Reply
+    void checked(const FetchResult& result);
+    void answer(CheckOutcome outcome, const std::string& detail); // every waiting Reply
     void publish(); // the status, to whoever listens (Settings)
     UpdateStatus status() const; // the offer's, at its stage
     void withdraw(bool forget = true); // no offer any more; forget: and not after a restart either (not when just stopping)

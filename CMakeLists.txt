@@ -112,6 +112,7 @@ add_library(cup_providers STATIC
     src/providers/search/recent_files.cpp
     src/providers/search/search_provider.cpp
     src/providers/service_host.cpp
+    src/providers/update/check_failure.cpp
     src/providers/update/release.cpp
     src/providers/update/release_json.cpp
     src/providers/update/update_provider.cpp

@@ -37,7 +37,7 @@ void runUpdateInstallTests()
         Updater offline("0.3.0");
         offline.provider.start(offline.host);
         offline.wakeAndAnswer(releaseOf("0.4.0"));
-        offline.installWith(std::nullopt);
+        offline.installWith(kOffline);
         expect(offline.installed == std::vector<std::string>{ "0.4.0" } && offline.status->stage == UpdateStage::Installing,
                "at install: GitHub can't be asked: the offer as found");
         offline.provider.stop();

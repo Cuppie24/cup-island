@@ -45,7 +45,7 @@ Row updateRow(const UpdateNote& note, const std::string& running, const std::opt
     }
     std::string said = note.checking ? "Checking…" : !note.found ? (running.empty() ? "" : "Version " + running) : *note.found == CheckOutcome::UpToDate ? "Up to date"
                      : *note.found == CheckOutcome::Available ? note.version + " available"
-                     : *note.found == CheckOutcome::Failed    ? "Couldn't check"
+                     : *note.found == CheckOutcome::Failed    ? (note.why.empty() ? "Couldn't check" : "Couldn't check: " + note.why)
                                                               : "Not in dev builds";
     return groupItem(itemText("Check for updates", said),
                      { Button{ .glyph = Glyph::Refresh, .actionId = P::kCheckUpdates, .enabled = !note.checking, .compact = true } });

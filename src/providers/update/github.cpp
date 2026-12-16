@@ -96,8 +96,9 @@ bool runInstaller(const std::filesystem::path& installer)
 // Why GitHub said no, not just the code: a 403 is its rate limit (60 an
 // hour per IP without a login, shared by everyone behind that IP) or a
 // network in between refusing. Its rate-limit headers and message tell
-// which. The message names the IP: cut there, logs get shared.
-void logRefusal(const http::HttpResponseMessage& response, const winrt::hstring& body)
+// which. The message names the IP: cut there, logs get shared. Returns the
+// short reason for Settings' row.
+CheckFailure refusal(const http::HttpResponseMessage& response, const winrt::hstring& body)
 {
     auto header = [&](const wchar_t* name) {
         auto headers = response.Headers();
@@ -112,35 +113,41 @@ void logRefusal(const http::HttpResponseMessage& response, const winrt::hstring&
     if (auto at = message.find(" for "); at != std::string::npos) message.resize(at);
     for (char& c : message)
         if (c == '\r' || c == '\n') c = ' ';
-    logLine("update check: GitHub answered %d: %s", static_cast<int>(response.StatusCode()), message.c_str());
+    int status = static_cast<int>(response.StatusCode());
+    logLine("update check: GitHub answered %d: %s", status, message.c_str());
     if (left.empty()) {
         logLine("  no rate-limit headers: something other than GitHub's API answered");
-        return;
+        return failureOfStatus(status, std::nullopt, std::nullopt);
     }
-    long long minutes = -1;
+    std::optional<long long> minutes;
     if (long long at = std::atoll(reset.c_str()); at > 0) {
         auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         minutes = (at - now + 59) / 60;
     }
-    logLine("  rate limit: %s left, resets in %lld min", left.c_str(), minutes);
+    logLine("  rate limit: %s left, resets in %lld min", left.c_str(), minutes.value_or(-1));
+    return failureOfStatus(status, std::atoll(left.c_str()), minutes);
 }
 
-winrt::fire_and_forget fetch(std::string appVersion, std::function<void(std::optional<GitHubRelease>)> done)
+winrt::fire_and_forget fetch(std::string appVersion, std::function<void(FetchResult)> done)
 {
     winrt::apartment_context ui; // `done` runs back on this (the UI) thread
-    std::optional<GitHubRelease> release;
+    FetchResult result = unreadableReply();
     try {
         auto response = co_await client(appVersion, true).GetAsync(winrt::Windows::Foundation::Uri(kLatestRelease));
         if (response.IsSuccessStatusCode()) {
-            release = parseRelease(co_await response.Content().ReadAsStringAsync());
-            if (release) logLine("update check: the latest release is %s", release->tag.c_str());
-            else logLine("update check: GitHub's answer didn't parse");
+            if (auto release = parseRelease(co_await response.Content().ReadAsStringAsync())) {
+                logLine("update check: the latest release is %s", release->tag.c_str());
+                result = std::move(*release);
+            } else {
+                logLine("update check: GitHub's answer didn't parse");
+            }
         } else {
-            logRefusal(response, co_await response.Content().ReadAsStringAsync());
+            result = refusal(response, co_await response.Content().ReadAsStringAsync());
         }
     } catch (const winrt::hresult_error& e) {
         // The code on its own line: Windows' message is localised, and a line it breaks must not take the code with it.
-        logLine("update check failed: 0x%08x", static_cast<unsigned>(e.code()));
+        result = failureOfError(static_cast<std::uint32_t>(e.code()));
+        logLine("update check failed: 0x%08x (%s)", static_cast<unsigned>(e.code()), std::get<CheckFailure>(result).why.c_str());
         logLine("  %ls", e.message().c_str());
     }
     try {
@@ -149,7 +156,7 @@ winrt::fire_and_forget fetch(std::string appVersion, std::function<void(std::opt
         co_return; // the app is closing: nobody to tell
     }
     // Out of a fire_and_forget an exception is a fail-fast (decision 158): logged instead.
-    platform::guardedTask("after the update check", [&] { done(release); });
+    platform::guardedTask("after the update check", [&] { done(std::move(result)); });
 }
 
 winrt::fire_and_forget install(UpdateOffer offer, std::string appVersion, std::function<void()> quit, std::function<void(std::string)> failed)
@@ -203,7 +210,7 @@ winrt::fire_and_forget install(UpdateOffer offer, std::string appVersion, std::f
 
 } // namespace
 
-void fetchLatestRelease(const std::string& appVersion, std::function<void(std::optional<GitHubRelease>)> done)
+void fetchLatestRelease(const std::string& appVersion, std::function<void(FetchResult)> done)
 {
     fetch(appVersion, std::move(done));
 }

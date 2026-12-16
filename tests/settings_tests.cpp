@@ -173,8 +173,11 @@ void updatesAndVersion()
     pending(CheckOutcome::UpToDate, "");
     expect(said() == "Up to date", "updates: up to date");
     press();
+    pending(CheckOutcome::Failed, "no internet connection");
+    expect(said() == "Couldn't check: no internet connection", "updates: failed, and why (decision 037)");
+    press();
     pending(CheckOutcome::Failed, "");
-    expect(said() == "Couldn't check", "updates: offline");
+    expect(said() == "Couldn't check", "updates: failed, no reason given");
     s.onWindowClosed(kSettingsWindowId);
     s.onAction({ "system.settings", SettingsProvider::kPanelId, P::kOpenWindow, 0 });
     expect(said() == "Version 0.4.0", "updates: reopened, the row starts fresh");

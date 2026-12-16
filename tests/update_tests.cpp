@@ -40,6 +40,24 @@ void versionTests()
     expect(offerFor(running, oddPage) && offerFor(running, oddPage)->page.empty(), "offer: a page off GitHub is dropped");
 }
 
+// Why a check failed, in a few words for Settings' row (decision 037).
+void failureTests()
+{
+    expect(failureOfError(0x80072EE7).why == "no internet connection" && failureOfError(0x80072EFD).why == "no internet connection",
+           "failure: no DNS, no connection");
+    expect(failureOfError(0x80072EE2).why == "GitHub took too long to answer", "failure: a timeout");
+    expect(failureOfError(0x80072F05).why.find("clock") != std::string::npos, "failure: an out-of-date certificate points at the clock");
+    expect(failureOfError(0x80072F8F).why == "secure connection failed", "failure: TLS");
+    expect(failureOfError(0x80004005).why == "error 0x80004005", "failure: an unknown code, named");
+    expect(failureOfStatus(403, 0, 23).why == "GitHub's hourly limit, try in 23 min" && failureOfStatus(429, 0, std::nullopt).why == "GitHub's hourly limit, try again later",
+           "failure: GitHub's rate limit, and when it resets");
+    expect(failureOfStatus(403, std::nullopt, std::nullopt).why == "the network refused it (HTTP 403)", "failure: no rate-limit headers: not GitHub");
+    expect(failureOfStatus(403, 12, 5).why == "GitHub answered HTTP 403" && failureOfStatus(404, 59, 60).why == "GitHub answered HTTP 404",
+           "failure: GitHub refused, limit left");
+    expect(failureOfStatus(502, 59, 60).why == "GitHub is having trouble (HTTP 502)", "failure: GitHub's own trouble");
+    expect(!unreadableReply().why.empty(), "failure: an answer that didn't parse");
+}
+
 void providerTests()
 {
     const Tokens& t = tokens();
@@ -55,7 +73,7 @@ void providerTests()
     u.provider.start(u.host);
     expect(u.host.wake == Ms{ 1000000 } + t.updateFirstCheckDelay && u.fetches.empty(), "the first check waits out startup");
 
-    u.wakeAndAnswer(std::nullopt);
+    u.wakeAndAnswer(kOffline);
     expect(u.host.wake == u.host.clock + t.updateRetry && u.host.load(UpdateProvider::kLastCheckKey).empty(), "offline: try again sooner, nothing saved");
 
     u.wakeAndAnswer(releaseOf("0.3.0"));
@@ -158,8 +176,9 @@ void providerTests()
         c.provider.checkNow(note);
         c.provider.checkNow(note);
         expect(c.fetches.size() == 1 && said.empty(), "check now: one request, however many clicks");
-        c.fetches.back()(std::nullopt);
-        expect(said.size() == 2 && said[0].first == CheckOutcome::Failed && said[1].first == CheckOutcome::Failed, "check now: offline, both told");
+        c.fetches.back()(kOffline);
+        expect(said.size() == 2 && said[0] == std::pair{ CheckOutcome::Failed, kOffline.why } && said[1] == said[0],
+               "check now: offline, both told, and why");
         said.clear();
         c.provider.checkNow(note);
         c.fetches.back()(releaseOf("0.3.0"));
@@ -270,6 +289,7 @@ void runUpdateTests()
 {
     mandatoryTests();
     versionTests();
+    failureTests();
     providerTests();
     latestReleaseTests();
 }
