@@ -45,6 +45,11 @@ std::optional<WindowFocus> stepWindowFocus(const WindowScene& scene, const std::
 // Home and End: the page's first or last stop.
 std::optional<WindowFocus> pageEndFocus(const WindowScene& scene, bool last);
 
+// The page's row the stop `focus` is in ("<slot>/<row>", as windowRowAt names it), or "" for
+// none: the sidebar's, the footer's, a stop that's gone. Its buttons shown on hover (a task's
+// delete) show while the keys are on anything in it, as under the pointer (decision 225).
+std::string windowFocusRow(const WindowScene& scene, const std::string& focus);
+
 // Enter and Space on `focus`: what a click there means (a page picked, an
 // item's action stamped with the window's id). Nothing for a stop that's gone.
 WindowHit activateFocus(const WindowScene& scene, const WindowFocus& focus);

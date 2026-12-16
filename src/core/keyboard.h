@@ -18,7 +18,7 @@ enum class Arrow { Up, Down, Left, Right };
 // art; a page-row icon that isn't the shown page's, or a button there.
 struct Focusable {
     std::string id;             // "el:<element key>", "tab:<a page-row button's id>"
-    Rect frame;                 // where it is, to aim arrows (a list row out of its window: where it would be)
+    Rect frame;                 // where it is, to aim arrows and ring it: its row when the row is its click or it is the row's only stop, else its own shape (decision 225)
     Vec2 point;                 // where Enter clicks: inside its hit area, so hit-testing finds it
     std::optional<InList> list; // in a scrolling list: scroll it into view before landing (ListRevealed)
     std::string activityId;

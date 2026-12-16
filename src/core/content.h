@@ -166,7 +166,7 @@ struct Button {
     std::string label;      // a text button ("Clear all") instead of the glyph; as wide as its text
     bool compact = false;   // smallButtonSize: list rows (a to-do's checkbox), not main controls. Not "small": windows.h #defines it
     bool large = false;     // largeButtonSize, a bigger glyph: a card's main controls beside its ▶ (media's skips, decision 107)
-    bool revealOnHover = false; // hidden until the pointer is on its row: a list item's delete (decision 020)
+    bool revealOnHover = false; // hidden until the pointer or the keyboard's stop is on its row: a list item's delete (decisions 020, 225)
     bool revealWithSlot = false; // hidden until the pointer is anywhere on its slot: a window card's drag handle (decision 129)
     bool destructive = false;   // its label in dangerColor: a dialog's "Clear"
     bool editsText = false;     // starts editing the Text whose editAction is this button's actionId (decision 029)

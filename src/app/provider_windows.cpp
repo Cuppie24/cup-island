@@ -164,6 +164,7 @@ void showFocus(Shown& s)
     WindowColours colours;
     bool shows = f && (!f->inPage || (f->frame.y >= s.scene.pane.y - 0.5f && f->frame.y + f->frame.height <= s.scene.pane.y + s.scene.pane.height + 0.5f));
     s.window->setFocusRing(shows ? std::optional<Rect>(f->frame) : std::nullopt, f ? f->radius : 0);
+    s.window->setFocusedRow(windowFocusRow(s.scene, s.focus)); // a task's delete shows while the keys are in its row (decision 225)
 }
 
 // Lays it out at its size now and draws it: after any change, and in the

@@ -954,10 +954,19 @@ void ElementVisuals::setHoveredRow(const std::string& row, const std::string& sl
         if (revealsOnHover(view.placed.item)) fadeTo(compositor_, view.visual, revealedNow(view.placed) ? 1.0f : 0.0f, tokens().hoverFadeDuration);
 }
 
+void ElementVisuals::setFocusedRow(const std::string& row)
+{
+    if (row == focusedRow_) return;
+    focusedRow_ = row;
+    for (auto& [key, view] : views_)
+        if (revealsOnHover(view.placed.item)) fadeTo(compositor_, view.visual, revealedNow(view.placed) ? 1.0f : 0.0f, tokens().hoverFadeDuration);
+}
+
 bool ElementVisuals::revealedNow(const Placed& placed) const
 {
     auto* button = std::get_if<Button>(&placed.item);
     if (button && button->revealWithSlot) return !hoveredSlot_.empty() && slotOf(placed.key) == hoveredSlot_;
+    if (!focusedRow_.empty() && rowOf(placed.key) == focusedRow_) return true; // the keys are in its row (decision 225)
     return rowOf(placed.key) == hoveredRow_;
 }
 

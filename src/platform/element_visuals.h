@@ -49,6 +49,9 @@ public:
     // "<slot>/<row>" under the pointer, "" = none: reveals its revealOnHover buttons; `slot`, the
     // card under it, its revealWithSlot ones (a window card's handle, decision 129).
     void setHoveredRow(const std::string& row, const std::string& slot = {});
+    // The row the keyboard's stop is in, "" = none: its revealOnHover buttons show as under the
+    // pointer, so the keys never land on one that isn't there (decision 225).
+    void setFocusedRow(const std::string& row);
     // The tab under the pointer (Tab::id, "" = Home), none = std::nullopt: its muted content
     // (Placed::muted) is drawn in colour and at full strength meanwhile (decision 072).
     void setHoveredTab(const std::optional<std::string>& tab);
@@ -127,7 +130,7 @@ private:
     std::map<std::string, View> views_;
     ListViewports lists_; // scrolling lists' clipped, eased containers (decision 029)
     std::string hovered_;
-    std::string hoveredRow_, hoveredSlot_;
+    std::string hoveredRow_, hoveredSlot_, focusedRow_;
     bool revealedNow(const Placed& placed) const; // a reveal-on-hover item: shown now
     Ms reveal_{}; // the latest apply()'s: what's built during it waits this long
     bool glide_ = false; // ...and whether what moves in it glides

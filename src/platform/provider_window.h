@@ -74,6 +74,8 @@ public:
     void refresh(bool coloursOnly); // tokens changed: recoloured, or rebuilt on the next draw()
     // The keyboard's focus ring (decision 033) around `frame` (window coordinates), or none.
     void setFocusRing(std::optional<Rect> frame, float radius);
+    // The page's row the keyboard's stop is in (windowFocusRow), or "": its buttons shown on hover appear (decision 225).
+    void setFocusedRow(const std::string& pageRow) { page_.setFocusedRow(pageRow); }
     // Glass (decision 104): Windows 11's Mica behind it (decision 155), the window see-through over it; off, solid.
     void setGlass(bool on);
     bool glass() const { return glass_; }
