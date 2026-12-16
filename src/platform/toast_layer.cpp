@@ -51,9 +51,10 @@ void ToastLayer::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Co
     tint.FillBrush(tint_);
     background_.Shapes().Append(tint);
     layer_.Children().InsertAtBottom(background_);
-    // Its countdown bar (decisions 199, 204), over the pill and under its text and button: a shape with
-    // round ends of its own, inside the pill's, drawn smooth. (Cut by a geometric clip, its ends came
-    // out stepped: a clip isn't antialiased.) Soft, as the pill (decision 161).
+    // Its countdown bar (decisions 199, 223), over the pill and under its text and button: the pill's
+    // own shape again, seen through a visual only as tall as the bar (a ShapeVisual shows nothing
+    // outside its size), so the bar's ends are the pill's curve, drawn smooth. (A geometric clip cut
+    // them stepped: it isn't antialiased; the visual's own straight top edge has nothing to step.)
     barShape_ = c.CreateRoundedRectangleGeometry();
     barFill_ = c.CreateColorBrush(toUiColor(t.captionTextColor));
     auto bar = c.CreateSpriteShape(barShape_);
@@ -129,7 +130,7 @@ void ToastLayer::show(const std::optional<ToastScene>& toast, Ms now)
         caster_.Offset({ f.x, f.y, 0 });
         caster_.Size({ f.width, f.height });
         paintShadowMask({ f.width, f.height }, toast->radius);
-        placeBar(f, toast->bar);
+        placeBar(f, toast->radius, toast->bar);
         runBar(*toast, now);
     }
     if (!toast) barUntil_ = Ms{ -1 }, barHeld_.reset(), placed_.reset(); // the next one's bar starts afresh
@@ -148,13 +149,17 @@ void ToastLayer::press(bool down)
 }
 
 // Where core put it (ToastScene::bar, the toast's coordinates); none: a note's, hidden (decision 204).
-void ToastLayer::placeBar(Rect f, Rect bar)
+// The visual is the bar's strip; the shape in it is the pill inside its edge, moved so it lies where
+// the pill does (decision 223).
+void ToastLayer::placeBar(Rect f, float radius, Rect bar)
 {
     barVisual_.IsVisible(bar.width > 0);
-    barVisual_.Offset({ f.x, f.y, 0 });
-    barVisual_.Size({ f.width, f.height });
-    barShape_.Offset({ bar.x, bar.y });
-    barShape_.CornerRadius({ bar.height / 2, bar.height / 2 }); // round ends, kept round as it shortens
+    barVisual_.Offset({ f.x + bar.x, f.y + bar.y, 0 });
+    float edge = bar.x; // the pill's edge, which the bar stays inside
+    float r = std::max(0.0f, radius - edge);
+    barShape_.Offset({ 0, edge - bar.y }); // the pill's top, from the strip's
+    barShape_.Size({ bar.width, f.height - 2 * edge });
+    barShape_.CornerRadius({ r, r });
     if (bar.width != barLength_ || bar.height != barHeight_) barUntil_ = Ms{ -1 }; // a new length: run again from here
     barLength_ = bar.width;
     barHeight_ = bar.height;
@@ -173,15 +178,15 @@ void ToastLayer::runBar(const ToastScene& toast, Ms now)
     float whole = static_cast<float>(std::max(toast.duration, Ms{ 1 }).count());
     float from = toast.duration > Ms{ 0 } ? std::clamp(static_cast<float>(left.count()) / whole, 0.0f, 1.0f) : 0.0f;
     fadeColor(barFill_, held ? t.buttonColor : t.captionTextColor, t.toastSlideDuration);
-    // Its length shrinks from the right, not a scale: a scale would squash its round ends (decision 204).
-    barShape_.StopAnimation(L"Size");
-    barShape_.Size({ from * barLength_, barHeight_ });
+    // The window narrows from the right, not a scale: a scale would squash the curve at its left (decision 223).
+    barVisual_.StopAnimation(L"Size");
+    barVisual_.Size({ from * barLength_, barHeight_ });
     if (held || left <= Ms{ 0 } || barLength_ <= 0) return;
     auto drain = compositor_.CreateVector2KeyFrameAnimation(); // both ends given (decision 008)
     drain.InsertKeyFrame(0.0f, { from * barLength_, barHeight_ });
     drain.InsertKeyFrame(1.0f, { 0, barHeight_ }, compositor_.CreateLinearEasingFunction());
     drain.Duration(left);
-    barShape_.StartAnimation(L"Size", drain);
+    barVisual_.StartAnimation(L"Size", drain);
 }
 
 // Placed where it is now, it starts `by` away (where it was) and glides here: pushed up by a new

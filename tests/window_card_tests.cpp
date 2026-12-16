@@ -160,12 +160,10 @@ void toastTests()
     {
         const Rect& bar = s.toasts.front().bar;
         Vec2 size{ s.toasts.front().frame.width, s.toasts.front().frame.height };
-        float r = s.toasts.front().radius - t.dividerThickness, cy = t.dividerThickness + r; // the left end's curve, inside the edge
-        float endX = bar.x, endY = bar.y + bar.height / 2;
-        float inside = std::hypot(endX - (t.dividerThickness + r), endY - (size.y - cy));
-        expect(bar.width > 0 && bar.height == t.toastBarHeight && std::abs(bar.y + bar.height - (size.y - t.dividerThickness)) < 0.01f &&
-                   std::abs(bar.x + bar.width / 2 - size.x / 2) < 0.01f && inside <= r + 0.01f && inside >= r - 0.5f,
-               "toast: its bar rests on the edge along the bottom, its round ends on the curve of the pill's (decision 204)");
+        float edge = t.dividerThickness;
+        expect(bar.height == t.toastBarHeight && std::abs(bar.y + bar.height - (size.y - edge)) < 0.01f && std::abs(bar.x - edge) < 0.01f &&
+                   std::abs(bar.width - (size.x - 2 * edge)) < 0.01f,
+               "toast: its bar is the strip along the bottom inside the edge, end to end: the pill's curve shapes its ends (decision 223)");
     }
     // The pointer on it holds it (decision 199): no end while held; off it, the time it had left from then.
     showWindowToast(windows, { "p", "w" }, { .text = "held", .actionLabel = "Undo", .actionId = "undo" }, Ms{ 0 });

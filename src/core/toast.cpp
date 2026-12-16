@@ -43,20 +43,14 @@ std::optional<Hit> toastHit(const ToastScene& toast, Vec2 point)
     return Hit{ { .actionId = kToastDismiss, .text = std::to_string(toast.id) }, toastKey(toast.id) };
 }
 
-Rect toastBarFrame(Vec2 size, float radius)
+Rect toastBarFrame(Vec2 size)
 {
     const Tokens& t = tokens();
-    float height = std::min(t.toastBarHeight, size.y);
-    if (height <= 0 || size.x <= 0) return {};
-    // The edge's inside: a curve of radius r about (edge + r, bottom - edge - r). The bar's round end
-    // reaches out at its middle, height / 2 above the edge; how far in the curve is there is its inset.
     float edge = t.dividerThickness;
-    float r = std::max(0.0f, radius - edge);
-    float up = r - height / 2; // the end's middle, above the curve's centre
-    float inset = edge + (up > 0 ? r - std::sqrt(r * r - up * up) : r);
-    float length = size.x - 2 * inset;
-    if (length <= height) return {}; // too small a pill for one
-    return { inset, size.y - edge - height, length, height };
+    float height = std::min(t.toastBarHeight, size.y - 2 * edge);
+    float length = size.x - 2 * edge;
+    if (height <= 0 || length <= 0) return {};
+    return { edge, size.y - edge - height, length, height };
 }
 
 ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, float bottom, Ms now, const MeasureText& measure,
@@ -88,7 +82,7 @@ ToastScene placeToast(const Toast& toast, const Source& source, Vec2 cardSize, f
     float top = std::round(bottom - h);
     ToastScene scene{ .id = toast.id, .frame = { std::round((cardSize.x - w) / 2), top, w, h }, .radius = h / 2, .slide = cardSize.y - top,
                       .until = toast.until, .duration = toast.duration, .heldLeft = toast.heldLeft,
-                      .bar = toast.actionLabel.empty() ? Rect{} : toastBarFrame({ w, h }, h / 2) }; // a note has no bar (decision 204)
+                      .bar = toast.actionLabel.empty() ? Rect{} : toastBarFrame({ w, h }) }; // a note has no bar (decision 204)
     Slot slot{ note };
     Rect inner{ scene.frame.x + pad.x, scene.frame.y + pad.y, std::max(0.0f, w - 2 * pad.x), height };
     placeSlot({ toastKey(toast.id), &slot, inner }, source, std::max(0.0f, scene.radius - pad.y), now, scene.elements, measure);
