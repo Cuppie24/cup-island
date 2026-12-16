@@ -68,7 +68,7 @@ private:
         wuc::CompositionColorBrush backing{ nullptr };
         Shine shine; // ...and on liquid glass, its shiny edge (decision 165), or a large plain button's; only where shiny_
         bool shineHost = false; // shine is made and in a visual
-        // A one-colour text's colour: it's painted white and shown through
+        // A one-colour text's colour: it's painted in its shade (decision 220) and shown through
         // this brush, so a recolour fades it like a shape (decision 102).
         wuc::CompositionColorBrush ink{ nullptr };
         Color inkTarget{ 0, 0, 0, 0 };
