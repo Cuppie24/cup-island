@@ -12,8 +12,9 @@ jobs:
         run: |
           cl /nologo /EHsc /std:c++20 /O2 tools\text_lab\text_lab.cpp /Fe:text_lab.exe
           .\text_lab.exe
+          $html = "<html><body style='margin:0;background:#f3f3f6;font-family:Segoe UI Variable Text,Segoe UI'><div style='padding:4px 8px;font-size:15.3px;font-weight:700;color:#1a1a1a'>Delete &ldquo;Tasks&rdquo;? Reset statistics?</div><div style='padding:4px 8px;font-size:13.6px;font-weight:600;color:#1a1a1a'>Check for updates &nbsp; Cancel &nbsp; Delete &nbsp; Add task</div><div style='padding:4px 8px;font-size:11.9px;font-weight:600;color:#575757;font-family:Segoe UI Variable Small,Segoe UI'>Which version this is, and newer ones. Its 3 tasks go with it.</div><div style='padding:4px 8px;font-size:13.6px;color:#1a1a1a'>Check for updates &nbsp; Cancel &nbsp; Delete &nbsp; Add task</div></body></html>"
+          Set-Content -Path lab.html -Value $html -Encoding utf8
+          $edge = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+          & $edge --headless --disable-gpu --disable-lcd-text --force-device-scale-factor=1 --window-size=470,140 "--screenshot=$PWD\lab_edge.png" "file:///$($PWD.Path.Replace('\','/'))/lab.html" | Out-Null
+          Start-Sleep -Seconds 5
           Get-ChildItem lab*.png | ForEach-Object { Write-Output "BEGIN $($_.Name)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); Write-Output "END" }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lab
-          path: lab*.png

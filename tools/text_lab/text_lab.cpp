@@ -18,123 +18,98 @@
 template <class T> void release(T*& p) { if (p) { p->Release(); p = nullptr; } }
 #define CHECK(x) do { HRESULT hr_ = (x); if (FAILED(hr_)) { printf("FAILED 0x%08lx at %s:%d\n", (unsigned long)hr_, __FILE__, __LINE__); exit(1); } } while (0)
 
-struct Variant { const char* name; DWRITE_RENDERING_MODE1 mode; float gamma; float contrast; float gray; DWRITE_GRID_FIT_MODE grid; bool cleartype; };
-struct Sample { const wchar_t* family; float size; int weight; float r, g, b, a; const wchar_t* text; };
+
+struct Sample { const wchar_t* family; float size; int weight; float ink; const wchar_t* text; };
+struct Theme { const char* name; float bg[3]; bool darkInk; };
+
+void save(IWICImagingFactory* wic, const std::string& name, UINT W, UINT H, std::vector<BYTE>& px)
+{
+    IWICBitmap* bmp = nullptr; CHECK(wic->CreateBitmapFromMemory(W, H, GUID_WICPixelFormat32bppBGRA, W * 4, W * 4 * H, px.data(), &bmp));
+    std::wstring wname(name.begin(), name.end());
+    IWICStream* st = nullptr; wic->CreateStream(&st); CHECK(st->InitializeFromFilename(wname.c_str(), GENERIC_WRITE));
+    IWICBitmapEncoder* enc = nullptr; wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc); enc->Initialize(st, WICBitmapEncoderNoCache);
+    IWICBitmapFrameEncode* fr = nullptr; enc->CreateNewFrame(&fr, nullptr); fr->Initialize(nullptr);
+    WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA; fr->SetPixelFormat(&fmt);
+    fr->WriteSource(bmp, nullptr); fr->Commit(); enc->Commit();
+    release(fr); release(enc); release(st); release(bmp);
+    printf("wrote %s\n", name.c_str());
+}
 
 int main()
 {
     CHECK(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
-    ID2D1Factory* d2d = nullptr; CHECK(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &d2d));
     IDWriteFactory3* dw = nullptr; CHECK(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory3), reinterpret_cast<IUnknown**>(&dw)));
     IWICImagingFactory* wic = nullptr; CHECK(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)));
-
     IDWriteRenderingParams* defaults = nullptr; CHECK(dw->CreateRenderingParams(&defaults));
-    IDWriteRenderingParams1* d1 = nullptr; defaults->QueryInterface(&d1);
     float g = defaults->GetGamma();
-    printf("system gamma %.2f contrast %.2f gray %.2f cleartype %.2f mode %d\n", g, defaults->GetEnhancedContrast(), d1 ? d1->GetGrayscaleEnhancedContrast() : -1.0f,
-           defaults->GetClearTypeLevel(), (int)defaults->GetRenderingMode());
-    float sysGray = d1 ? d1->GetGrayscaleEnhancedContrast() : 1.0f;
-    BOOL has = FALSE; UINT32 idx;
-    IDWriteFontCollection* fonts = nullptr; dw->GetSystemFontCollection(&fonts);
-    fonts->FindFamilyName(L"Segoe UI Variable Text", &idx, &has); printf("Segoe UI Variable: %d\n", has);
-    const wchar_t* text = has ? L"Segoe UI Variable Text" : L"Segoe UI";
-    const wchar_t* smallCut = has ? L"Segoe UI Variable Small" : L"Segoe UI";
+    printf("system gamma %.2f contrast %.2f\n", g, defaults->GetEnhancedContrast());
 
-    std::vector<Variant> variants = {
-        { "c0.5", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, g, 0.5f, 0.5f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-        { "c1.5", DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, g, 0.5f, 1.5f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-        { "gdinatural_c1", DWRITE_RENDERING_MODE1_GDI_NATURAL, g, 0.5f, 1.0f, DWRITE_GRID_FIT_MODE_DEFAULT, false },
-    };
-    // The window's text at 100%: title 18*0.85 bold, body 16*0.85 semibold, caption 15*0.85 / 14*0.85 semibold, grey.
-    std::vector<Sample> samples = {
-        { L"Segoe UI", 14.0f, 600, 0.1f, 0.1f, 0.1f, 1.0f, L"Default permissions  (Segoe UI 14 semibold)" },
-        { L"Segoe UI Variable Text", 14.0f, 600, 0.1f, 0.1f, 0.1f, 1.0f, L"Default permissions  (Variable 14 semibold)" },
-        { L"Segoe UI Variable Text", 13.6f, 600, 0.1f, 0.1f, 0.1f, 1.0f, L"Default permissions  (Variable 13.6 semibold)" },
-        { L"Segoe UI", 12.0f, 400, 0.3f, 0.3f, 0.3f, 1.0f, L"By default, ChatGPT can read and edit files (Segoe UI 12)" },
-        { L"Segoe UI Variable Text", 12.75f, 400, 0.3f, 0.3f, 0.3f, 1.0f, L"By default, ChatGPT can read and edit files (Var 12.75)" },
-        { L"Segoe UI Variable Small", 12.0f, 400, 0.3f, 0.3f, 0.3f, 1.0f, L"By default, ChatGPT can read and edit files (Var Small 12)" },
-    };
-    const UINT W = 560, H = 30 * (UINT)samples.size() + 10;
-    for (const Variant& v : std::vector<Variant>{ { "R_cleartype", DWRITE_RENDERING_MODE1_NATURAL, g, 0.5f, 1.0f, DWRITE_GRID_FIT_MODE_DEFAULT, true } }) {
-        IWICBitmap* bmp = nullptr; CHECK(wic->CreateBitmap(W, H, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &bmp));
-        ID2D1RenderTarget* rt = nullptr;
-        auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
-        CHECK(d2d->CreateWicBitmapRenderTarget(bmp, props, &rt));
-        IDWriteRenderingParams3* params = nullptr;
-        CHECK(dw->CreateCustomRenderingParams(v.gamma, v.contrast, v.gray, v.cleartype ? 1.0f : 0.0f, v.cleartype ? DWRITE_PIXEL_GEOMETRY_RGB : DWRITE_PIXEL_GEOMETRY_FLAT,
-                                              v.mode, v.grid, &params));
-        rt->BeginDraw();
-        rt->Clear(D2D1::ColorF(227 / 255.f, 227 / 255.f, 232 / 255.f, 1.0f)); // the dialog's panel, opaque
-        rt->SetTextAntialiasMode(v.cleartype ? D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE : D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-        rt->SetTextRenderingParams(params);
-        float y = 6;
-        for (const Sample& s : samples) {
-            IDWriteTextFormat* f = nullptr;
-            CHECK(dw->CreateTextFormat(s.family, nullptr, (DWRITE_FONT_WEIGHT)s.weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, s.size, L"en-us", &f));
-            ID2D1SolidColorBrush* b = nullptr; rt->CreateSolidColorBrush(D2D1::ColorF(s.r, s.g, s.b, s.a), &b);
-            rt->DrawText(s.text, (UINT32)wcslen(s.text), f, D2D1::RectF(8, y, (float)W, y + 30), b);
-            y += 30;
-            release(b); release(f);
-        }
-        CHECK(rt->EndDraw());
-        std::string name = std::string("lab_") + v.name + ".png";
-        std::wstring wname(name.begin(), name.end());
-        IWICStream* st = nullptr; wic->CreateStream(&st); CHECK(st->InitializeFromFilename(wname.c_str(), GENERIC_WRITE));
-        IWICBitmapEncoder* enc = nullptr; wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc); enc->Initialize(st, WICBitmapEncoderNoCache);
-        IWICBitmapFrameEncode* fr = nullptr; enc->CreateNewFrame(&fr, nullptr); fr->Initialize(nullptr);
-        fr->WriteSource(bmp, nullptr); fr->Commit(); enc->Commit();
-        release(fr); release(enc); release(st); release(params); release(rt); release(bmp);
-        printf("wrote %s\n", name.c_str());
-    }
-    // As the app draws: a D3D device (WARP here), a D2D device context, a transparent premultiplied target,
-    // grayscale text; the result composited over the panel colour afterwards (like DirectComposition).
     ID3D11Device* d3d = nullptr;
     CHECK(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION, &d3d, nullptr, nullptr));
     IDXGIDevice* dxgi = nullptr; CHECK(d3d->QueryInterface(&dxgi));
     ID2D1Factory1* f1 = nullptr; CHECK(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &f1));
     ID2D1Device* dev = nullptr; CHECK(f1->CreateDevice(dxgi, &dev));
-    for (int axisPass = 1; axisPass < 2; ++axisPass)
-    for (const Variant& v : variants) {
-        if (v.cleartype) continue;
+
+    // A window's text at 100% with islandScale 0.85, as 0.16.31 ships it.
+    std::vector<Sample> samples = {
+        { L"Segoe UI Variable Text", 15.3f, 700, 1.0f, L"Delete \x201CTasks\x201D? Reset statistics?" },
+        { L"Segoe UI Variable Text", 13.6f, 600, 1.0f, L"Check for updates   Cancel   Delete   Add task" },
+        { L"Segoe UI Variable Small", 11.9f, 600, 0.6f, L"Which version this is, and newer ones. Its 3 tasks go with it." },
+        { L"Segoe UI Variable Text", 13.6f, 400, 1.0f, L"Check for updates   Cancel   Delete   Add task" },
+        { L"Segoe UI Variable Small", 11.9f, 400, 0.6f, L"Which version this is, and newer ones. Its 3 tasks go with it." },
+    };
+    std::vector<Theme> themes = { { "light", { 243, 243, 246 }, true }, { "dark", { 30, 32, 42 }, false } };
+    struct Grid { const char* name; DWRITE_GRID_FIT_MODE mode; };
+    const UINT W = 470, H = 26 * (UINT)samples.size() + 8;
+    for (const Theme& th : themes)
+    for (float contrast : { 0.5f, 1.5f })
+    for (Grid grid : { Grid{ "fit", DWRITE_GRID_FIT_MODE_DEFAULT }, Grid{ "nofit", DWRITE_GRID_FIT_MODE_DISABLED } })
+    for (int masked = 0; masked < 2; ++masked) { // 1: as the app, painted white and coloured through a mask (decision 102)
+        if (contrast > 1 && (grid.mode != DWRITE_GRID_FIT_MODE_DEFAULT || !masked)) continue;
         ID2D1DeviceContext* dc = nullptr; CHECK(dev->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc));
         auto pf = D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED);
         ID2D1Bitmap1* target = nullptr; CHECK(dc->CreateBitmap(D2D1::SizeU(W, H), nullptr, 0, D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET, pf), &target));
         ID2D1Bitmap1* cpu = nullptr; CHECK(dc->CreateBitmap(D2D1::SizeU(W, H), nullptr, 0, D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, pf), &cpu));
-        dc->SetTarget(target);
+        std::vector<BYTE> out(W * H * 4);
+        for (UINT i = 0; i < W * H; ++i) { out[i * 4] = (BYTE)th.bg[2]; out[i * 4 + 1] = (BYTE)th.bg[1]; out[i * 4 + 2] = (BYTE)th.bg[0]; out[i * 4 + 3] = 255; }
         IDWriteRenderingParams3* params = nullptr;
-        CHECK(dw->CreateCustomRenderingParams(v.gamma, v.contrast, v.gray, 0.0f, DWRITE_PIXEL_GEOMETRY_FLAT, v.mode, v.grid, &params));
-        dc->BeginDraw();
-        dc->Clear(D2D1::ColorF(0, 0, 0, 0));
-        dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-        dc->SetTextRenderingParams(params);
-        float y = 6;
-        for (const Sample& s : samples) {
+        CHECK(dw->CreateCustomRenderingParams(g, defaults->GetEnhancedContrast(), contrast, 0.0f, DWRITE_PIXEL_GEOMETRY_FLAT, DWRITE_RENDERING_MODE1_NATURAL_SYMMETRIC, grid.mode, &params));
+        float y = 4;
+        for (const Sample& s : samples) { // one pass per line: each has its own ink
+            float lum = th.darkInk ? 0.1f + (1 - s.ink) * 0.6f : s.ink; // light theme: near-black body, grey caption
+            float ink = lum * 255;
+            dc->SetTarget(target);
+            dc->BeginDraw();
+            dc->Clear(D2D1::ColorF(0, 0, 0, 0));
+            dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+            dc->SetTextRenderingParams(params);
             IDWriteTextFormat* f = nullptr;
             CHECK(dw->CreateTextFormat(s.family, nullptr, (DWRITE_FONT_WEIGHT)s.weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, s.size, L"en-us", &f));
-            if (axisPass) { // as the app: the exact weight on the weight axis
-                IDWriteTextFormat3* f3 = nullptr;
-                if (SUCCEEDED(f->QueryInterface(&f3))) { DWRITE_FONT_AXIS_VALUE a{ DWRITE_FONT_AXIS_TAG_WEIGHT, (float)s.weight }; f3->SetFontAxisValues(&a, 1); release(f3); }
-            }
-            ID2D1SolidColorBrush* b = nullptr; dc->CreateSolidColorBrush(D2D1::ColorF(s.r, s.g, s.b, s.a), &b);
-            dc->DrawText(s.text, (UINT32)wcslen(s.text), f, D2D1::RectF(8, y, (float)W, y + 30), b);
-            y += 30;
+            IDWriteTextFormat3* f3 = nullptr;
+            if (SUCCEEDED(f->QueryInterface(&f3))) { DWRITE_FONT_AXIS_VALUE a{ DWRITE_FONT_AXIS_TAG_WEIGHT, (float)s.weight }; f3->SetFontAxisValues(&a, 1); release(f3); }
+            float drawn = masked ? 1.0f : lum;
+            ID2D1SolidColorBrush* b = nullptr; dc->CreateSolidColorBrush(D2D1::ColorF(drawn, drawn, drawn, 1.0f), &b);
+            dc->DrawText(s.text, (UINT32)wcslen(s.text), f, D2D1::RectF(8, y, (float)W, y + 26), b);
             release(b); release(f);
+            CHECK(dc->EndDraw());
+            D2D1_POINT_2U origin{ 0, 0 }; D2D1_RECT_U all{ 0, 0, W, H };
+            CHECK(cpu->CopyFromBitmap(&origin, target, &all));
+            D2D1_MAPPED_RECT m{}; CHECK(cpu->Map(D2D1_MAP_OPTIONS_READ, &m));
+            for (UINT yy = 0; yy < H; ++yy) for (UINT xx = 0; xx < W; ++xx) {
+                const BYTE* p = m.bits + yy * m.pitch + xx * 4;
+                float a = p[3] / 255.0f;
+                if (a == 0) continue;
+                for (int c = 0; c < 3; ++c) { // the compositor's blend: ink through the alpha, over the background
+                    float v = ink * a + out[(yy * W + xx) * 4 + c] * (1 - a);
+                    out[(yy * W + xx) * 4 + c] = (BYTE)(v + 0.5f);
+                }
+            }
+            cpu->Unmap();
+            y += 26;
         }
-        CHECK(dc->EndDraw());
-        D2D1_POINT_2U origin{ 0, 0 }; D2D1_RECT_U all{ 0, 0, W, H };
-        CHECK(cpu->CopyFromBitmap(&origin, target, &all));
-        D2D1_MAPPED_RECT m{}; CHECK(cpu->Map(D2D1_MAP_OPTIONS_READ, &m));
-        IWICBitmap* bmp = nullptr; CHECK(wic->CreateBitmapFromMemory(W, H, GUID_WICPixelFormat32bppPBGRA, m.pitch, m.pitch * H, m.bits, &bmp));
-        cpu->Unmap();
-        std::string name = std::string(axisPass ? "labX_" : "labT_") + v.name + ".png";
-        std::wstring wname(name.begin(), name.end());
-        IWICStream* st = nullptr; wic->CreateStream(&st); CHECK(st->InitializeFromFilename(wname.c_str(), GENERIC_WRITE));
-        IWICBitmapEncoder* enc = nullptr; wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc); enc->Initialize(st, WICBitmapEncoderNoCache);
-        IWICBitmapFrameEncode* fr = nullptr; enc->CreateNewFrame(&fr, nullptr); fr->Initialize(nullptr);
-        WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppPBGRA; fr->SetPixelFormat(&fmt);
-        fr->WriteSource(bmp, nullptr); fr->Commit(); enc->Commit();
-        release(fr); release(enc); release(st); release(bmp); release(params); release(cpu); release(target); release(dc);
-        printf("wrote %s\n", name.c_str());
+        char name[128]; sprintf_s(name, "lab_%s_c%.1f_%s_%s.png", th.name, contrast, grid.name, masked ? "mask" : "direct");
+        save(wic, name, W, H, out);
+        release(params); release(cpu); release(target); release(dc);
     }
     return 0;
 }
