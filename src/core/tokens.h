@@ -229,6 +229,11 @@ struct Tokens {
     // ...for a provider's windows, either theme (decisions 216, 218): 1.5 is for the island's light
     // text on dark glass, and in a window it turned edges hard and blocky. Also any dark text.
     float windowTextContrast = 0.5f;
+    // A window's icons and checkboxes beside its semibold labels (decision 221): the icon font has
+    // one thin weight. Unitless: an icon grows by this share of its size on every side (0: as the
+    // font draws it); a checkbox's border in pixels at the font's 16 px (1: as the font's).
+    float windowIconEmbolden = 0.02f;
+    float windowCheckboxStroke = 1.5f;
     float inputFontSize = 15;   // a TextInput's text and placeholder: noticeable even when it isn't focused
     float iconSize = 18;
     float buttonSize = 36;

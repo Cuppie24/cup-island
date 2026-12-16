@@ -655,10 +655,14 @@ namespace {
 // A task's box (Unchecked, Checked) drawn as lines on whole pixels (decision 215): the icon font's
 // box at a size off its 4 px grid (15.3 px) put its one-pixel sides across two pixels, so its left
 // and top looked thicker than its right and bottom.
+IconWeight iconWeight; // setIconWeight(): the UI thread's only
+
 bool paintCheckbox(ID2D1DeviceContext* dc, Glyph glyph, float fontSize, Vec2 size, const Color& color)
 {
     if (glyph != Glyph::Unchecked && glyph != Glyph::Checked) return false;
     float w = std::max(1.0f, std::round(fontSize / 16));               // the stroke: one pixel at 100%
+    // A window's: heavier, beside a semibold title (decision 221). Its outer edge stays on whole pixels.
+    if (iconWeight.checkboxStroke != 1) w = std::max(1.0f, iconWeight.checkboxStroke * fontSize / 16);
     float side = std::round(fontSize * 14 / 16);                       // the font's box: 14 of its 16
     float x = std::floor((size.x - side) / 2), y = std::floor((size.y - side) / 2);
     float r = std::round(fontSize * 3 / 16);
@@ -735,6 +739,8 @@ bool paintSolid(ID2D1DeviceContext* dc, Glyph glyph, float side, Vec2 size, cons
 
 } // namespace
 
+void setIconWeight(IconWeight weight) { iconWeight = weight; }
+
 void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color, bool precise, bool designSize)
 {
     if (paintSolid(dc, glyph, fontSize, size, color)) return;
@@ -784,6 +790,13 @@ void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float f
     D2D1_DRAW_TEXT_OPTIONS options = emoji ? D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT : D2D1_DRAW_TEXT_OPTIONS_NONE;
     if (precise) options = options | D2D1_DRAW_TEXT_OPTIONS_NO_SNAP;
     dc->DrawTextLayout(at, glyphLayout.get(), brush.get(), options);
+    // A window's icon, heavier (decision 221): the icon font has one weight, a one-pixel line at 16 px,
+    // thin beside a semibold label. Drawn again a fraction of a pixel to each side, unsnapped, its lines
+    // grow by that much either way. Not the title bar's small glyphs, nor an emoji.
+    float e = iconWeight.embolden * fontSize;
+    if (e <= 0 || emoji || fontSize < 12) return;
+    for (D2D1_POINT_2F d : { D2D1::Point2F(-e, 0), D2D1::Point2F(e, 0), D2D1::Point2F(0, -e), D2D1::Point2F(0, e) })
+        dc->DrawTextLayout(D2D1::Point2F(at.x + d.x, at.y + d.y), glyphLayout.get(), brush.get(), options | D2D1_DRAW_TEXT_OPTIONS_NO_SNAP);
 }
 
 void paintSteps(ID2D1DeviceContext* dc, const Steps& steps, Vec2 whole, const Color& accent)

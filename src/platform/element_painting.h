@@ -36,6 +36,14 @@ float measureText(IDWriteFactory* dw, const Text& text);
 // scrolling one copy's width plus the gap loops seamlessly.
 void paintMarquee(ID2D1DeviceContext* dc, IDWriteFactory* dw, const Text& text, float width, float lead, float gap, float height,
                   std::optional<Color> ink = std::nullopt);
+// How heavy the glyphs painted from here on are (decision 221): `embolden`, a share of an icon's size
+// added on every side, and a checkbox's border in pixels at 16 px. A window's, set around its paint
+// (ElementVisuals::paint); { 0, 1 } is the font's own, the island's.
+struct IconWeight {
+    float embolden = 0;
+    float checkboxStroke = 1;
+};
+void setIconWeight(IconWeight weight);
 // `precise`: exactly centred on its ink, unsnapped, a ▶ optically nudged (a primary button's glyph, decision 071).
 // `designSize`: at the icon font's nearest design size, a multiple of 4 that fits (Productivity's sidebar, decision 211).
 void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color,

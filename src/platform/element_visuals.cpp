@@ -797,6 +797,8 @@ void ElementVisuals::syncFill(View& view, Ms duration)
 void ElementVisuals::paint(View& view)
 {
     const Tokens& t = tokens();
+    // A window's icons and checkboxes are heavier, beside its semibold labels (decision 221).
+    setIconWeight(windowText_ ? IconWeight{ t.windowIconEmbolden, t.windowCheckboxStroke } : IconWeight{});
     Vec2 size = sizeOf(view.placed);
     IDWriteFactory* dw = device_->dwrite();
     const Item& item = view.placed.item;
