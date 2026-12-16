@@ -88,7 +88,7 @@ void guarded(const char* what, const std::function<void()>& work)
     }
 }
 
-// Windows in their own theme (decision 150): while one paints, its tokens
+// Windows in their own theme and glass (decisions 150, 226): while one paints, its tokens
 // stand in for the island's, which are back once it's done. Only around
 // painting: what a click routes may redraw the island at once, in its own.
 struct WindowColours {

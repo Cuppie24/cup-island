@@ -1,7 +1,7 @@
 #pragma once
 // The Settings window (decisions 030, 032, 104): built from a SettingsView by
 // one pure function. Pages in a sidebar (Appearance, General, Updates) of
-// grouped settings; a setting with choices (themes, music colours)
+// grouped settings, Appearance's under "Island theme" and "App theme" (decision 226); a setting with choices (themes, music colours)
 // or the keyboard shortcuts opens a page within its page, with a back arrow.
 // Its button in the page row only opens it.
 
@@ -28,8 +28,8 @@ inline constexpr const char* kOpenShortcuts = "shortcuts.open";
 inline constexpr const char* kPickTabRow = "tabrow.pick:";     // + 0 (top) or 1 (bottom): its row's Segments (decision 093)
 inline constexpr const char* kBack = "settings.back";
 inline constexpr const char* kPickTheme = "theme.pick:";       // + its index in tokens().themes
-inline constexpr const char* kOpenWindowTheme = "windowtheme.open";      // decision 150
-inline constexpr const char* kPickWindowThemeMode = "windowtheme.mode:"; // + 0 island, 1 system, 2 manual: its Segments
+inline constexpr const char* kOpenWindowTheme = "windowtheme.open";      // the app theme's (decisions 150, 226)
+inline constexpr const char* kPickWindowThemeMode = "windowtheme.mode:"; // + 0 system, 1 manual: its Segments
 inline constexpr const char* kPickWindowTheme = "windowtheme.pick:";     // + its index in tokens().themes (Manual)
 inline constexpr const char* kEditShortcut = "shortcut.edit:"; // + its index in commands()
 inline constexpr const char* kResetShortcut = "shortcut.reset:"; // + its index in commands(): back to its default (decision 103)
@@ -44,7 +44,9 @@ inline constexpr const char* kOpenGlass = "glass.open";                    // de
 inline constexpr const char* kPickGlass = "glass.pick:";                   // + 0 off, 1 frosted, 2 liquid (decision 165)
 inline constexpr const char* kConfirmLiquid = "glass.liquid.confirm";      // ...liquid's question answered yes
 inline constexpr const char* kPickTransparency = "transparency.pick:";     // + 0 low, 1 medium, 2 high
-inline constexpr const char* kToggleGlassWindows = "glasswindows.toggle";  // decision 104
+inline constexpr const char* kOpenAppGlass = "appglass.open";              // the windows' glass (decision 226)
+inline constexpr const char* kToggleAppGlass = "appglass.toggle";
+inline constexpr const char* kPickAppTransparency = "apptransparency.pick:"; // + 0 low, 1 medium, 2 high
 inline constexpr const char* kCopyLogs = "logs.copy";
 inline constexpr const char* kCentreIsland = "island.centre";
 inline constexpr const char* kCheckUpdates = "updates.check";
@@ -70,8 +72,9 @@ struct UpdateNote {
 };
 
 // A page within a sidebar page: none (its settings), or one setting's
-// choices. Themes, WindowTheme, MusicColours and Glass are within Appearance, Shortcuts within General.
-enum class SettingsPage { List, Themes, WindowTheme, Shortcuts, MusicColours, Glass };
+// choices. Themes, MusicColours and Glass (the island's), WindowTheme and AppGlass (the windows',
+// decision 226) are within Appearance, Shortcuts within General.
+enum class SettingsPage { List, Themes, WindowTheme, Shortcuts, MusicColours, Glass, AppGlass };
 
 // A setting added after people already had the app (decision 048): shown
 // with a "New" tag until it's been seen, and a dot on its parent's row while
@@ -82,7 +85,8 @@ struct SettingItem {
 };
 
 // Every announced setting, oldest first: add a line when adding a setting.
-// Rows' ids: "theme", "windowtheme", "glass" (and "transparency", "glasswindows" on its page), "musiccolours" (and "covercolours", "compactcolours", "fade" on its page),
+// Rows' ids: "theme", "glass" (and "liquidglass", "transparency" on its page), "musiccolours" (and "covercolours", "compactcolours", "fade" on its page),
+// "windowtheme" (the app theme's), "appglass" (and "apptransparency" on its page),
 // "tabrow", "centre", "autostart", "shortcuts", "logs", "updates".
 std::vector<SettingItem> announcedSettings();
 
@@ -105,8 +109,9 @@ struct SettingsView {
     std::optional<bool> glass;              // the island as glass (decision 089); nothing: no row (Windows 10)
     std::optional<bool> liquidGlass;        // ...as liquid glass (decision 165); nothing: no such pick, Glass is a switch
     std::optional<Transparency> transparency; // how see-through (decision 096); nothing: no choice
-    std::optional<bool> glassWindows;       // windows as glass too (decision 104); nothing: no row
-    std::optional<WindowThemeMode> windowTheme; // where windows take their colours (decision 150); nothing: no row
+    std::optional<bool> appGlass;           // windows as glass, their own pick (decisions 104, 226); nothing: no row
+    std::optional<Transparency> appTransparency; // ...and how see-through; nothing: no choice
+    std::optional<WindowThemeMode> windowTheme; // where windows take their colours (decisions 150, 226); nothing: no row
     std::string windowThemeName;            // Manual: the theme picked for them
     std::vector<SettingItem> announced;     // what can be new (announcedSettings)...
     std::set<std::string> unseen;           // ...and which of those haven't been seen yet: tagged "New"

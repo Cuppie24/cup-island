@@ -45,7 +45,7 @@ void syncWindows();
 void refreshWindows();
 
 // Glass (decision 104): Windows' Mica behind every window (decision 155), now and as
-// they open. The app decides: Settings' Glass windows, with the island's glass on.
+// they open. The app decides: Settings' app Glass (decision 226), while Windows' transparency is on.
 void setWindowsGlass(bool on);
 
 // The platform window shown for it; none if it isn't on screen. An owner for

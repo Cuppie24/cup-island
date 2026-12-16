@@ -35,13 +35,18 @@ bool rescaleTokens(const std::filesystem::path& file, float scale);
 // file's, now and after every reload. Returns true if tokens changed.
 bool setTheme(const std::string& name);
 
-// Windows' own theme (decision 150): a name in "themes" that providers'
-// windows are drawn in, or nothing: the island's tokens, cover colours and
-// all. Kept over every reload. Returns true if the windows' tokens changed.
+// The app theme (decisions 150, 226): a name in "themes" that providers'
+// windows are drawn in, or nothing: the island's theme (never its cover
+// colours). Kept over every reload. Returns true if the windows' tokens changed.
 bool setWindowTheme(std::optional<std::string> name);
 
-// The tokens windows are drawn with: nullptr while they're the island's
-// (tokens()), else the island's with the window theme's colours instead.
+// The windows' own glass and how see-through it is (decision 226), apart from
+// the island's: Settings' picks, kept over every reload. True if the windows' tokens changed.
+bool setWindowGlass(bool on);
+bool setWindowTransparency(Transparency level);
+
+// The tokens windows are drawn with: the file's with the app theme's colours
+// and the windows' glass picks. nullptr only before the first load.
 const Tokens* windowTokens();
 
 // The playing cover's colour (decision 051): its palette goes over the

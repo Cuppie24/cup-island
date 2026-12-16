@@ -59,7 +59,7 @@ src/providers/  data sources + provider_registry; own_apps (windows that are app
                 MediaPresenter rules, SMTC provider for real Windows media: its smtc_reader reads sessions on a thread of its own, decision 144;
                 app_volume, the playing app's volume, likewise, decision 180), lyrics/ (the line being sung: LRC text, what to ask LRCLIB, one lookup per song, pure; lrclib_fetch asks, decision 180),
                 pomodoro/ (the first panel: a timer card, the rest in its window, decision 106; tasks in groups, task_board, decision 117; a group exported, task_export, decision 197), search/ (the search card: apps, Settings, files; decisions 077, 079), service_host (Cup Island's service: setup, updates and providers' calls, decisions 076, 078), system/ (Home's theme and Settings widgets:
-                app themes, windows' own theme (decision 150), the monitor the island was dragged to (decision 178), Start with Windows, Copy logs), update/ (updates from GitHub
+                the island's theme and glass, the windows' own (decisions 150, 226), the monitor the island was dragged to (decision 178), Start with Windows, Copy logs), update/ (updates from GitHub
                 Releases, offered in Settings with an accent dot, decision 152: versions and offers, pure; installing asks again and takes the latest, decision 172; github.cpp fetches and installs, decision 036)
 src/indexer/    the file index's logic (decision 075), pure: USN records from raw bytes, the index by MFT record,
                 journal changes and resume-or-rescan, queries and ranking, the snapshot file, the pipe's

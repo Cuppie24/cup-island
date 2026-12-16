@@ -89,7 +89,9 @@ void runTokensTests()
     // Themes (decision 022): name -> the colour tokens it changes. Dark or light,
     // every shipped one keeps its text readable on its island.
     const auto& shippedThemes = fromFile.tokens.themes;
-    expect(shippedThemes.size() >= 2 && shippedThemes[0].name == "Midnight" && shippedThemes[0].colors.empty(), "the default theme is the colours as written");
+    expect(shippedThemes.size() >= 3 && shippedThemes[0].name == "Graphite" && !shippedThemes[0].light && shippedThemes[1].name == "Midnight" &&
+               shippedThemes[1].colors.empty(),
+           "Graphite is listed first (decision 226); Midnight, the default, is the colours as written");
     for (const Theme& theme : shippedThemes) {
         Tokens themed = withTheme(fromFile.tokens, theme.name);
         expect(contrast(themed.titleTextColor, themed.islandColor) >= 7 && contrast(themed.bodyTextColor, themed.islandColor) >= 4.5 &&
