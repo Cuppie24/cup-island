@@ -30,11 +30,11 @@ bool toastDone(const Toast& toast, Ms now);
 // else the pill's own (kToastDismiss, key toastKey(id)). None off it.
 std::optional<Hit> toastHit(const ToastScene& toast, Vec2 point);
 
-// Its countdown bar's frame, full (decision 204), in a pill `size` with corners
-// `radius`: on the inside of its edge (dividerThickness) along its bottom, and
-// no longer than reaches the curve of its ends, so its own round ends sit in
-// them, drawn smooth, never cut by them.
-Rect toastBarFrame(Vec2 size, float radius);
+// Its countdown bar's frame, full (decision 223), in a pill `size`: the strip
+// along its bottom, inside its edge (dividerThickness), end to end. The
+// platform fills only what of the pill lies in it, so the bar's ends follow
+// the curve of the pill's and thin out along it.
+Rect toastBarFrame(Vec2 size);
 
 // Where it floats: a pill as wide as its icon (ToastKind, decision 208), text and button (at most the card's
 // width less its padding), centred, its bottom `bottom` (the content's
