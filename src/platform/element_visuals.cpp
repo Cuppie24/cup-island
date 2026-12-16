@@ -22,6 +22,8 @@ namespace {
 
 // Pixel snapping (decision 024): sizes up to whole pixels, positions to the nearest one.
 Vec2 pixelSize(Vec2 size) { return { std::ceil(size.x), std::ceil(size.y) }; }
+// Dark enough that its glyphs' edges are shaped as dark text's (decision 220).
+bool isDarkInk(const Color& c) { return 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b < 128; }
 // Snapped as sizeOf's edges are (snapEdge, decision 105): rounded straight
 // here while the size was snapped there, an edge at 243.49998 put the
 // visual at 243 and sized it from 244, a pixel short: a dark gap under a
@@ -106,7 +108,7 @@ Color iconColorOf(const Icon& icon)
 }
 
 // The one colour an item's pixels are drawn in, if it's one (decision 102):
-// then they're painted white and coloured by a brush that fades. Text in
+// then they're painted in their shade (decision 220) and coloured by a brush that fades. Text in
 // one colour, an icon, a button's glyph or label; not an emoji (its own
 // colours), a round button (two), or a picture.
 std::optional<Color> inkOf(const Item& item, bool lit)
@@ -448,7 +450,7 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
             parts.highlight.Shapes().InsertAt(0, under);
         }
         syncFill(view, Ms{ 0 }); // a primary's or a toggle's circle, under the glyph
-        if (auto ink = inkOf(placed.item, false)) { // its glyph or label in one colour: painted white, coloured through (decision 102)
+        if (auto ink = inkOf(placed.item, false)) { // its glyph or label in one colour: painted in its shade, coloured through (decisions 102, 220)
             view.ink = compositor_.CreateColorBrush(toUiColor(*ink));
             view.inkTarget = *ink;
             auto masked = compositor_.CreateMaskBrush();
@@ -496,7 +498,7 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
             view.surface = device_->createSurface(size);
             auto pixels = compositor_.CreateSurfaceBrush(view.surface);
             if (auto ink = inkOf(placed.item, false)) {
-                // One colour (a text, an icon): painted white, coloured by a brush through it, which fades (decision 102).
+                // One colour (a text, an icon): painted in its shade (decision 220), coloured by a brush through it, which fades (decision 102).
                 view.ink = compositor_.CreateColorBrush(toUiColor(*ink));
                 view.inkTarget = *ink;
                 auto masked = compositor_.CreateMaskBrush();
@@ -720,7 +722,7 @@ void ElementVisuals::recolor(View& view)
     // 101). Text and glyphs are pixels in a surface: redrawn in their new
     // colours at once (a crossfade of two copies looked like one laid over the other).
     syncFill(view, recolorDuration(t));
-    if (view.ink) { // one colour (text, an icon, a glyph): its brush fades, its white pixels stay (decision 102)
+    if (view.ink) { // one colour (text, an icon, a glyph): its brush fades, its pixels stay unless its shade flips (decisions 102, 220)
         fadeInk(view, recolorDuration(t));
         return;
     }
@@ -731,8 +733,10 @@ void ElementVisuals::fadeInk(View& view, Ms duration)
 {
     std::optional<Color> ink = inkOf(view.placed.item, view.lit);
     if (!ink || *ink == view.inkTarget) return; // unchanged: a fade under way carries on
+    bool flipped = isDarkInk(*ink) != isDarkInk(view.inkTarget);
     view.inkTarget = *ink;
     fadeColor(view.ink, *ink, duration);
+    if (flipped) paint(view); // its pixels' edges were shaped for the other shade (decision 220)
 }
 
 void ElementVisuals::syncFill(View& view, Ms duration)
@@ -806,24 +810,26 @@ void ElementVisuals::paint(View& view)
         if (!repaintDropping(*device_, view.dropping, pixelSize(size))) deviceLost_ = true;
         return;
     }
-    // Coloured by its brush (decision 102): its pixels are white.
-    std::optional<Color> white = view.ink ? std::optional<Color>(Color{ 255, 255, 255 }) : std::nullopt;
+    // Coloured by its brush (decision 102), which takes only these pixels' alpha. They are painted in
+    // the ink's own shade, not white: DirectWrite shapes a glyph's edges for the colour it draws, and
+    // white's fuller edges, tinted dark, made a light theme's text a fifth heavier and blocky (decision 220).
+    std::optional<Color> shade = view.ink ? std::optional<Color>(Color{ view.inkTarget.r, view.inkTarget.g, view.inkTarget.b }) : std::nullopt;
     auto content = [&](ID2D1DeviceContext* dc) {
         if (auto* text = std::get_if<Text>(&item)) {
-            if (view.marqueeWidth > 0) paintMarquee(dc, dw, *text, view.marqueeWidth, view.lead, t.marqueeGap, size.y, white);
-            else paintText(dc, dw, *text, size, white);
+            if (view.marqueeWidth > 0) paintMarquee(dc, dw, *text, view.marqueeWidth, view.lead, t.marqueeGap, size.y, shade);
+            else paintText(dc, dw, *text, size, shade);
         } else if (auto* icon = std::get_if<Icon>(&item)) {
             Color color = iconColorOf(*icon);
-            paintGlyph(dc, dw, icon->glyph, icon->large ? t.largeIconSize : t.iconSize, pixelSize(size), white.value_or(color), false,
+            paintGlyph(dc, dw, icon->glyph, icon->large ? t.largeIconSize : t.iconSize, pixelSize(size), shade.value_or(color), false,
                        icon->designSize); // the surface's whole pixels
         } else if (auto* button = std::get_if<Button>(&item)) {
-            Color color = white.value_or(buttonColorOf(*button, view.lit));
+            Color color = shade.value_or(buttonColorOf(*button, view.lit));
             // A primary's and a toggle's circle is a shape under this (syncFill, decision 101).
             if (isChip(*button)) paintChip(dc, dw, *button, pixelSize(size)); // decision 213
-            else if (button->pill) paintPillButton(dc, dw, *button, pixelSize(size), white.value_or(*inkOf(item, view.lit))); // decision 202
-            else if (button->primary) paintPrimaryButton(dc, dw, *button, pixelSize(size), white);
+            else if (button->pill) paintPillButton(dc, dw, *button, pixelSize(size), shade.value_or(*inkOf(item, view.lit))); // decision 202
+            else if (button->primary) paintPrimaryButton(dc, dw, *button, pixelSize(size), shade);
             else if (button->round) paintRoundButton(dc, dw, *button, size);
-            else if (button->quiet) paintLabel(dc, dw, button->label, size, white.value_or(t.captionTextColor), TextStyle::Caption); // a way into more (decision 063)
+            else if (button->quiet) paintLabel(dc, dw, button->label, size, shade.value_or(t.captionTextColor), TextStyle::Caption); // a way into more (decision 063)
             else if (!button->label.empty())
                 paintLabel(dc, dw, button->label, size, color);
             else if (button->picture) paintPicture(dc, button->picture.get(), size, t.resultIconSize); // a result's own icon (decision 079)
