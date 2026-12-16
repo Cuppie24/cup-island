@@ -34,8 +34,11 @@ windows, "add modern dark ... right now there's only pitch black midnight".
   and solid in a light theme, as the island is.
 - **Graphite**, a second neutral dark theme: `[32, 32, 32]`, the grey of
   Windows 11's own dark apps, under Midnight's inks. In the one list of
-  themes, so the island can take it too. Midnight stays first: the default,
-  and what System picks for dark.
+  themes, so the island can take it too, and listed first (the user: "it
+  should come first"). So it's what System picks for the windows in dark
+  mode. The island's default stays Midnight: with nothing saved, or a saved
+  theme that's gone, the island takes the theme that is the colours as
+  written, wherever it's listed, so an island never picked for stays black.
 - "App glass" is announced as new (decision 048) under its own id, `appglass`.
 
 **Consequences.** `tests/window_theme_tests.cpp`, `tests/settings_new_tests.cpp`.

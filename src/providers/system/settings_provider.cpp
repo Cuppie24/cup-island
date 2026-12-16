@@ -8,11 +8,14 @@
 namespace cup {
 namespace {
 
-// The theme's place in tokens.json's list; an unknown name counts as the first (the default).
+// The theme's place in tokens.json's list. An unknown name counts as the
+// default: the theme that is the colours as written (Midnight), wherever it's
+// listed (decision 226: Graphite is listed first), else the first.
 std::size_t indexOf(const std::string& theme)
 {
     const auto& themes = tokens().themes;
     auto it = std::find_if(themes.begin(), themes.end(), [&](const Theme& t) { return t.name == theme; });
+    if (it == themes.end()) it = std::find_if(themes.begin(), themes.end(), [](const Theme& t) { return t.colors.empty(); });
     return it == themes.end() ? 0 : static_cast<std::size_t>(it - themes.begin());
 }
 
