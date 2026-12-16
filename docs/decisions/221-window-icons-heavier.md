@@ -1,6 +1,6 @@
 # 221: A window's icons and checkboxes are heavier
 
-Status: Accepted. The look on Windows needs a run.
+Status: Accepted; how an icon is made heavier was replaced by 222.
 
 **Context.** With a window's labels semibold again (219), the user: "Icons
 have less weight than their labels. The same with checkboxes." Every icon is

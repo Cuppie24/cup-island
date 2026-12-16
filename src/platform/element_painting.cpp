@@ -1,4 +1,5 @@
 #include "platform/element_painting.h"
+#include "platform/icon_outline.h"
 
 #include "core/chip.h"
 #include "core/item_metrics.h"
@@ -789,14 +790,21 @@ void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float f
     // Precise: not snapped to the pixel grid, which could move it up to half a pixel off its circle's centre.
     D2D1_DRAW_TEXT_OPTIONS options = emoji ? D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT : D2D1_DRAW_TEXT_OPTIONS_NONE;
     if (precise) options = options | D2D1_DRAW_TEXT_OPTIONS_NO_SNAP;
+    // A window's icon, heavier (decisions 221, 222): its outline filled and stroked, so its lines grow
+    // by `embolden` of its size on each side. Not the title bar's small glyphs, an emoji, or the pin's
+    // two layers. Drawn a few times side by side instead, its edges piled up and came out stepped.
+    float stroke = 2 * iconWeight.embolden * fontSize;
+    if (stroke > 0 && !emoji && fontSize >= 12 && glyph != Glyph::Pinned) {
+        DWRITE_TEXT_METRICS box{};
+        DWRITE_LINE_METRICS line{};
+        UINT32 lines = 0;
+        if (SUCCEEDED(glyphLayout->GetMetrics(&box)) && SUCCEEDED(glyphLayout->GetLineMetrics(&line, 1, &lines)) && lines == 1) {
+            D2D1_POINT_2F origin = D2D1::Point2F(at.x + box.left, at.y + box.top + line.baseline);
+            if (!precise) origin = D2D1::Point2F(std::round(origin.x), std::round(origin.y)); // on whole pixels (decision 211)
+            if (paintHeavyIcon(dc, dw, iconFamily(dw), codepoint(glyph)[0], fontSize, origin, brush.get(), stroke)) return;
+        }
+    }
     dc->DrawTextLayout(at, glyphLayout.get(), brush.get(), options);
-    // A window's icon, heavier (decision 221): the icon font has one weight, a one-pixel line at 16 px,
-    // thin beside a semibold label. Drawn again a fraction of a pixel to each side, unsnapped, its lines
-    // grow by that much either way. Not the title bar's small glyphs, nor an emoji.
-    float e = iconWeight.embolden * fontSize;
-    if (e <= 0 || emoji || fontSize < 12) return;
-    for (D2D1_POINT_2F d : { D2D1::Point2F(-e, 0), D2D1::Point2F(e, 0), D2D1::Point2F(0, -e), D2D1::Point2F(0, e) })
-        dc->DrawTextLayout(D2D1::Point2F(at.x + d.x, at.y + d.y), glyphLayout.get(), brush.get(), options | D2D1_DRAW_TEXT_OPTIONS_NO_SNAP);
 }
 
 void paintSteps(ID2D1DeviceContext* dc, const Steps& steps, Vec2 whole, const Color& accent)
