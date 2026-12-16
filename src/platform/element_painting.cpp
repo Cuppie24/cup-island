@@ -801,7 +801,7 @@ void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float f
         if (SUCCEEDED(glyphLayout->GetMetrics(&box)) && SUCCEEDED(glyphLayout->GetLineMetrics(&line, 1, &lines)) && lines == 1) {
             D2D1_POINT_2F origin = D2D1::Point2F(at.x + box.left, at.y + box.top + line.baseline);
             if (!precise) origin = D2D1::Point2F(std::round(origin.x), std::round(origin.y)); // on whole pixels (decision 211)
-            if (paintHeavyIcon(dc, dw, iconFamily(dw), codepoint(glyph)[0], fontSize, origin, brush.get(), stroke)) return;
+            if (paintHeavyIcon(dc, dw, iconFamily(dw), codepoint(glyph)[0], fontSize, origin, brush.get(), stroke, size)) return;
         }
     }
     dc->DrawTextLayout(at, glyphLayout.get(), brush.get(), options);

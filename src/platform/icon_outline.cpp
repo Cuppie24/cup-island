@@ -1,9 +1,26 @@
 #include "platform/icon_outline.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace cup::platform {
+namespace {
+
+// How far to move ink reaching from `low` to `high` so it lies within 0..`room`: by whole pixels,
+// which keeps its lines on the pixel grid, or exactly centred when a whole pixel would push its
+// other side out.
+float fitShift(float low, float high, float room)
+{
+    if (low >= 0 && high <= room) return 0;
+    float shift = low < 0 ? std::ceil(-low) : -std::ceil(high - room);
+    if (low + shift >= 0 && high + shift <= room) return shift;
+    return (room - (low + high)) / 2; // centred: as far in as it goes on both sides
+}
+
+} // namespace
 
 bool paintHeavyIcon(ID2D1DeviceContext* dc, IDWriteFactory* dw, const wchar_t* family, wchar_t code, float fontSize, D2D1_POINT_2F origin,
-                    ID2D1Brush* brush, float stroke)
+                    ID2D1Brush* brush, float stroke, Vec2 size)
 {
     winrt::com_ptr<IDWriteFontCollection> fonts;
     UINT32 index = 0;
@@ -26,10 +43,20 @@ bool paintHeavyIcon(ID2D1DeviceContext* dc, IDWriteFactory* dw, const wchar_t* f
     if (!factory || FAILED(factory->CreatePathGeometry(path.put())) || FAILED(path->Open(sink.put()))) return false;
     HRESULT outlined = face->GetGlyphRunOutline(fontSize, &glyph, nullptr, nullptr, 1, FALSE, FALSE, sink.get());
     if (FAILED(sink->Close()) || FAILED(outlined)) return false;
+    // Kept inside its surface (decision 223): an icon's ink can fill its box, and the stroke, or its
+    // origin rounded to a whole pixel, then reached past the edge and was cut off (a palette's top).
+    // Moved in; shrunk about its middle only if the stroked icon is bigger than the surface.
+    D2D1_RECT_F ink{};
+    float scale = 1;
+    if (SUCCEEDED(path->GetWidenedBounds(stroke, nullptr, nullptr, &ink)) && ink.right > ink.left && ink.bottom > ink.top && size.x > 0 && size.y > 0) {
+        scale = std::min({ 1.0f, size.x / (ink.right - ink.left), size.y / (ink.bottom - ink.top) });
+        origin.x += fitShift(origin.x + ink.left * scale, origin.x + ink.right * scale, size.x);
+        origin.y += fitShift(origin.y + ink.top * scale, origin.y + ink.bottom * scale, size.y);
+    }
     // The outline is about the glyph's origin; the surface's own transform (its atlas offset) stays under it.
     D2D1_MATRIX_3X2_F was{};
     dc->GetTransform(&was);
-    dc->SetTransform(D2D1::Matrix3x2F::Translation(origin.x, origin.y) * was);
+    dc->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale) * D2D1::Matrix3x2F::Translation(origin.x, origin.y) * was);
     dc->FillGeometry(path.get(), brush);
     if (stroke > 0) dc->DrawGeometry(path.get(), brush, stroke);
     dc->SetTransform(was);
