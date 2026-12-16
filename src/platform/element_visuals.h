@@ -28,7 +28,8 @@ public:
     // On the island (not a provider's window): on liquid glass, filled
     // controls get a shiny edge (decision 165). Before any content.
     void setShiny(bool on) { shiny_ = on; }
-    // In a provider's window: its text takes windowTextContrast, not the island's (decision 218).
+    // In a provider's window: its text takes windowTextContrast, not the island's (decision 218), and
+    // its icons and checkboxes are heavier (decision 221).
     void setWindowText() { windowText_ = true; }
     // `reveal`: new content starts arriving this much later, when the morph
     // that brought it is far enough along (decision 080).
