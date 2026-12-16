@@ -232,7 +232,7 @@ struct Tokens {
     // A window's icons and checkboxes beside its semibold labels (decision 221): the icon font has
     // one thin weight. Unitless: an icon grows by this share of its size on every side (0: as the
     // font draws it); a checkbox's border in pixels at the font's 16 px (1: as the font's).
-    float windowIconEmbolden = 0.02f;
+    float windowIconEmbolden = 0.01f;
     float windowCheckboxStroke = 1.5f;
     float inputFontSize = 15;   // a TextInput's text and placeholder: noticeable even when it isn't focused
     float iconSize = 18;
