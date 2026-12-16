@@ -355,13 +355,33 @@ void windowTests()
     page = island.windowScene();
     expect(textIn(page, "Left without Enter") && !writingField(page), "...added, and the button back in its place");
     {
-        // "+ Add task" is lower than a task's row, its + right over the tasks' boxes (decision 141).
+        // "+ Add task" is as tall as a task's row, its + right over the tasks' boxes (decision 224).
         const Placed* plus = buttonIn(page, writeTask);
         const Placed* tick = buttonIn(page, inGroup(1, std::string(todo_action::kToggle) + "1"));
-        const Tokens& tk = tokens();
-        expect(plus && tick && plus->frame.height == tk.lowButtonHeight && tick->frame.height == tk.smallButtonSize &&
-                   plus->frame.height < tick->frame.height && plus->frame.x == tick->frame.x && plus->frame.width == tick->frame.width,
-               "Add task: a lower row than a task's, its + where their boxes are");
+        expect(plus && tick && plus->frame.height == tick->frame.height && plus->frame.x == tick->frame.x && plus->frame.width == tick->frame.width,
+               "Add task: a task row's height, its + where their boxes are");
+        // ...so clicked, nothing moves (decision 224): the row being written is where the button was, the
+        // card as tall, what's under it where it was. In an ordinary window and a maximized one (decision 209).
+        for (Vec2 size : { Vec2{ 1000, 2000 }, Vec2{ 2560, 1382 } }) {
+            WindowScene before = windowLayout(*island.window(), size, 0, island.now, {}, &typing);
+            const Placed *button = buttonIn(before, writeTask), *under = textIn(before, "New group");
+            Rect buttonAt = button ? button->frame : Rect{}, underAt = under ? under->frame : Rect{};
+            island.inWindow(writeTask);
+            WindowScene after = windowLayout(*island.window(), size, 0, island.now, {}, &typing);
+            focusArrived(typing, after);
+            after = windowLayout(*island.window(), size, 0, island.now, {}, &typing);
+            const Placed *field = writingField(after), *still = textIn(after, "New group");
+            expect(button && under && field && still && field->frame.y == buttonAt.y && field->frame.height == buttonAt.height &&
+                       field->frame.x == buttonAt.x && still->frame == underAt,
+                   "Add task clicked: the row where the button was, as tall; nothing under it moved");
+            FieldOutcome out = cup::fieldKey(typing, after, FieldKey::Escape, false, false);
+            if (out.send) island.registry.route(*out.send);
+            WindowScene back = windowLayout(*island.window(), size, 0, island.now, {}, &typing);
+            const Placed* again = buttonIn(back, writeTask);
+            expect(again && again->frame == buttonAt && textIn(back, "New group") && textIn(back, "New group")->frame == underAt,
+                   "...and Esc'd, the button back where it was");
+        }
+        page = island.windowScene();
     }
     // Left blank, nothing is added and the row goes; Esc drops what's in it.
     island.inWindow(writeTask);
