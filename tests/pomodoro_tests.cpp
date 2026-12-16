@@ -418,6 +418,16 @@ void windowTests()
            "the keys on its box or on it: its row is the focused one, so the delete shows");
     expect(windowRowAt(page, { page.pane.x + remove->frame.x + 2, page.pane.y + remove->frame.y - page.scroll + 2 }) == taskRow,
            "...the same row the pointer on it names");
+    // Each is a stop of its own shape: the box's ring round the box, the delete's round the delete,
+    // not one ring round the row for both; so Right and Left go between them too.
+    expect(onBox && afterBox && onBox->pageFrame.width == tick->frame.width && onBox->pageFrame.x == tick->frame.x &&
+               afterBox->pageFrame.x == remove->frame.x && afterBox->pageFrame.width == remove->frame.width,
+           "a task's checkbox and its delete: each ringed by its own shape");
+    auto right = onBox ? moveWindowFocus(page, onBox->id, Arrow::Right) : std::nullopt;
+    auto backLeft = afterBox ? moveWindowFocus(page, afterBox->id, Arrow::Left) : std::nullopt;
+    expect(right && right->id == afterBox->id && backLeft && backLeft->id == onBox->id, "Right from the box: the delete; Left: back");
+    WindowHit ticked = onBox ? activateFocus(page, *onBox) : WindowHit{};
+    expect(ticked.hit && ticked.hit->action.actionId == inGroup(1, std::string(todo_action::kToggle) + "1"), "Space on the checkbox ticks the task");
     WindowHit pressed = afterBox ? activateFocus(page, *afterBox) : WindowHit{};
     expect(pressed.hit && pressed.hit->action.actionId == inGroup(1, std::string(todo_action::kDelete) + "1"), "Enter on it deletes the task");
     expect(windowFocusRow(page, "").empty() && windowFocusRow(page, "el:gone/row/0").empty() &&

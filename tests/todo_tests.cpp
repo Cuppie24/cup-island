@@ -392,6 +392,17 @@ void runTodoTests()
     // (decision 031), from the stop's point, which is on the delete's own row.
     auto binStop = findFocusable(top, "el:" + bin->key);
     expect(binStop && rowAt(top, binStop->point) == bin->key.substr(0, bin->key.rfind('/')), "the keys on it: its row is the lit one, so it shows");
+    const Placed* tickBox = firstOf(top, [&](const Placed& p) {
+        auto* b = std::get_if<Button>(&p.item);
+        return b && b->glyph == Glyph::Checked && p.list && p.list->row == doneText->list->row;
+    });
+    auto boxStop = tickBox ? findFocusable(top, "el:" + tickBox->key) : std::nullopt;
+    expect(boxStop && binStop && boxStop->frame.width == tickBox->frame.width && binStop->frame.x == bin->frame.x &&
+               binStop->frame.width == bin->frame.width,
+           "a to-do's checkbox and its delete: stops of their own, each ringed by its own shape");
+    auto next = boxStop ? nextFocus(top, boxStop->id) : std::nullopt;
+    auto across = boxStop ? moveFocus(top, boxStop->id, Arrow::Right) : std::nullopt;
+    expect(next && next->id == binStop->id && across && across->id == binStop->id, "Tab or Right from the checkbox: its delete");
     expect(binStop && hitTest(top, binStop->point) && hitTest(top, binStop->point)->key == bin->key, "Enter on it presses it");
     auto onBin = hitTest(top, { bin->frame.x + bin->frame.width / 2, bin->frame.y + bin->frame.height / 2 });
     expect(onBin && onBin->action.actionId.rfind(todo_action::kDelete, 0) == 0, "the delete button gets its clicks, not the row's tick");

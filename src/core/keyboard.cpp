@@ -42,18 +42,27 @@ std::vector<Focusable> focusables(const Scene& scene)
     // A dialog keeps focus to itself (decision 033): Cancel and its answer,
     // not the tabs behind it, as a dialog does anywhere.
     bool dialog = std::any_of(scene.elements.begin(), scene.elements.end(), [](const Placed& p) { return dialogButton(p.item); });
+    // Stops to a row: where one row has several (a task's box and its delete), each is its own.
+    auto rowOf = [](const Placed& p) { return p.key.substr(0, p.key.rfind('/')); };
+    auto stops = [&](const Placed& p) { return clickable(p.item) && (!dialog || dialogButton(p.item)); };
+    auto alone = [&](const Placed& p) {
+        return std::count_if(scene.elements.begin(), scene.elements.end(), [&](const Placed& q) { return stops(q) && rowOf(q) == rowOf(p); }) == 1;
+    };
     for (const Placed& p : scene.elements) {
-        if (!clickable(p.item) || (dialog && !dialogButton(p.item))) continue;
-        // A whole-row button (Row::clickAnywhere) is aimed at by its row, which is what lights up.
-        Rect frame = p.listRow ? *p.listRow : p.frame;
+        if (!stops(p)) continue;
+        // A whole-row button (Row::clickAnywhere) is aimed at by its row, which is what lights up;
+        // so is a row's only stop. Several in one row are each aimed at by their own shape, or
+        // one ring would stand for all of them and Left and Right would find none (decision 225).
+        bool byRow = p.listRow && (p.litByRow || alone(p));
+        Rect frame = byRow ? *p.listRow : p.frame;
         // In a list, the row where it is, scrolled and whole (the window clips listRow): the
         // keys' highlight is as big as the pointer's (decision 079).
-        if (p.list) frame = p.wholeRow ? *p.wholeRow : p.frame.height > 0 ? Rect{ frame.x, p.frame.y, frame.width, p.frame.height } : frame;
+        if (p.list && byRow) frame = p.wholeRow ? *p.wholeRow : p.frame.height > 0 ? Rect{ frame.x, p.frame.y, frame.width, p.frame.height } : frame;
         Vec2 point = empty(p.hitFrame) ? centre(p.frame) : centre(p.hitFrame);
         // Segments (decision 093): Enter and Space move to the next option, round to the first.
         if (auto* segments = std::get_if<Segments>(&p.item))
             point = centre(segmentFrame(*segments, p.frame, (segments->picked + 1) % segments->options.size()));
-        float radius = p.listRow ? p.listRowRadius : p.cornerRadius;
+        float radius = byRow ? p.listRowRadius : p.cornerRadius;
         found.push_back({ "el:" + p.key, frame, point, p.list, p.activityId, radius });
     }
     if (dialog) return found; // in reading order already: one row, Cancel first
