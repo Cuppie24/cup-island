@@ -16,6 +16,7 @@ A Dynamic Island for Windows: a standalone C++/WinRT app (Win32 + Composition).
   `cmake --preset core && cmake --build --preset core && ctest --preset core`
 - Full app (Windows only): `.\build.ps1 -Run` (Release) or `-Debug -Run`; presets `windows` / `windows-debug` (Ninja + MSVC). `platform/` and `app/` can't be built on Linux.
   Before changing how visuals animate, read `docs/decisions/008-composition-animation-handoffs.md`: Composition behaves in ways the code alone won't tell you.
+  Before changing how text or icons look (weight, contrast, "pixelated"), read `docs/decisions/220-text-painted-in-its-own-shade.md`: DirectWrite shapes a glyph's edges for the colour it is drawn in, so text is painted in its own shade, never white and tinted. A test render must go through the app's own path (mask and tint) to show what the app draws.
 
 ## Branches
 - Name a branch after its feature, in kebab-case with no prefix: `spring-motion`, `file-index`.
