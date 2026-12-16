@@ -309,7 +309,7 @@ void glassTests()
            "glass: on and medium by default (nothing saved, as after an update), the app told; one row on Appearance");
     settings.onAction(fromWindow(P::kOpenGlass));
     auto level = [&] { return *itemOf<Segments>(windowRow(h, "Transparency")); };
-    expect(pageOf(h, kAppearancePage)->title == "Glass" && itemOf<Switch>(windowRow(h, "Glass effect"))->on &&
+    expect(pageOf(h, kAppearancePage)->title == "Island glass" && itemOf<Switch>(windowRow(h, "Glass effect"))->on &&
                level().options == std::vector<std::string>{ "Low", "Medium", "High" } && level().picked == 1,
            "glass: its page within Appearance, the switch on, three levels side by side, medium picked");
     settings.onAction(fromWindow(std::string(P::kPickTransparency) + "2"));
@@ -395,44 +395,83 @@ void glassTests()
     expect(said.back() == "on" && itemOf<Switch>(windowRow(lh, "Glass effect"))->on, "liquid glass: saved where it can't be drawn: glass, on, a switch");
     plain.stop();
 
-    // Glass for windows (decision 104): on the Glass page, on until turned off; its window changes at once.
+    // The windows' glass (decisions 104, 226): its own row under App theme, with its own page; its window changes at once.
     PanelHost wh;
     std::vector<bool> windows;
-    SettingsProvider glassy({ .setGlass = [](bool) {}, .setTransparency = [](Transparency) {}, .setGlassWindows = [&](bool on) { windows.push_back(on); } });
+    std::vector<Transparency> appLevels;
+    SettingsProvider glassy({ .setGlass = [](bool) {}, .setTransparency = [](Transparency) {},
+                              .setAppGlass = [&](bool on) { windows.push_back(on); }, .setAppTransparency = [&](Transparency t) { appLevels.push_back(t); } });
     glassy.start(wh);
     openWindow(glassy);
-    expect(windows == std::vector<bool>{ true } && !windowRow(wh, "Glass for windows"), "glass windows: on by default, the app told; not on Appearance");
+    const WindowPage* look = pageOf(wh, kAppearancePage);
+    expect(windows == std::vector<bool>{ true } && appLevels == std::vector<Transparency>{ Transparency::Medium } && look->sections.size() == 3 &&
+               look->sections[0].title == "Island theme" && look->sections[1].title == "App theme" && look->sections[1].rows.back().id == "appglass" &&
+               itemOf<Button>(&look->sections[1].rows.back())->actionId == P::kOpenAppGlass,
+           "app glass: on by default, the app told; a Glass row of its own under App theme, apart from the island's");
     glassy.onAction(fromWindow(P::kOpenGlass));
-    const Row* row = windowRow(wh, "Glass for windows");
-    expect(row && itemOf<Switch>(row)->on && row->clickAnywhere && detailOf(wh, "Glass for windows") == "Settings and other windows, like the island" &&
-               nameOf(pageOf(wh, kAppearancePage)->sections[0].rows.back()) == "Glass for windows",
-           "glass windows: a switch on the Glass page, after how see-through, saying what it covers");
-    glassy.onAction(fromWindow(P::kToggleGlassWindows));
-    expect(windows.back() == false && wh.store[SettingsProvider::kGlassWindowsKey] == "off" && !itemOf<Switch>(windowRow(wh, "Glass for windows"))->on,
-           "glass windows: a click turns it off, saved, the app told at once");
+    expect(!windowRow(wh, "Glass for windows") && pageOf(wh, kAppearancePage)->title == "Island glass", "app glass: nothing about windows on the island's Glass page");
+    glassy.onAction(fromWindow(P::kBack));
+    glassy.onAction(fromWindow(P::kOpenAppGlass));
+    const Row* row = windowRow(wh, "Glass effect");
+    expect(pageOf(wh, kAppearancePage)->title == "App glass" && row && itemOf<Switch>(row)->on && itemOf<Switch>(row)->actionId == P::kToggleAppGlass &&
+               itemOf<Segments>(windowRow(wh, "Transparency"))->picked == 1,
+           "app glass: its page, a switch and how see-through, as the island's has");
+    glassy.onAction(fromWindow(P::kToggleAppGlass));
+    expect(windows.back() == false && wh.store[SettingsProvider::kAppGlassKey] == "off" && !itemOf<Switch>(windowRow(wh, "Glass effect"))->on,
+           "app glass: a click turns it off, saved, the app told at once");
+    glassy.onAction(fromWindow(std::string(P::kPickAppTransparency) + "2"));
+    expect(appLevels.back() == Transparency::High && wh.store[SettingsProvider::kAppTransparencyKey] == "high" && wh.store[SettingsProvider::kTransparencyKey].empty() &&
+               itemOf<Segments>(windowRow(wh, "Transparency"))->picked == 2,
+           "app glass: its transparency picked in place, saved under its own key; the island's untouched");
+    glassy.onAction(fromWindow(P::kBack));
+    expect(detailOf(wh, "Glass") == "On" && itemOf<Button>(&pageOf(wh, kAppearancePage)->sections[1].rows.back())->actionId == P::kOpenAppGlass &&
+               nameOf(pageOf(wh, kAppearancePage)->sections[1].rows.back()) == "Glass" &&
+               std::get<Text>(pageOf(wh, kAppearancePage)->sections[1].rows.back().items[0]).detail == "Off",
+           "app glass: back on Appearance, the island's Glass still on, the windows' off");
     glassy.stop();
     glassy.start(wh);
-    expect(windows.back() == false, "glass windows: off kept over a restart");
+    expect(windows.back() == false && appLevels.back() == Transparency::High, "app glass: off and High kept over a restart");
     glassy.stop();
+
+    // Before decision 226 the windows' glass hung on the island's ("glasswindows", and only while Glass was on):
+    // the first start after the update keeps how they looked, as their own picks.
+    auto migrated = [](const char* glass, const char* glassWindows, const char* transparency) {
+        PanelHost old;
+        if (*glass) old.store[SettingsProvider::kGlassKey] = glass;
+        if (*glassWindows) old.store[SettingsProvider::kGlassWindowsKey] = glassWindows;
+        if (*transparency) old.store[SettingsProvider::kTransparencyKey] = transparency;
+        SettingsProvider updated({ .setGlass = [](bool) {}, .setAppGlass = [](bool) {}, .setAppTransparency = [](Transparency) {} });
+        updated.start(old);
+        updated.stop();
+        return old.store[SettingsProvider::kAppGlassKey] + " " + old.store[SettingsProvider::kAppTransparencyKey];
+    };
+    expect(migrated("on", "", "low") == "on low" && migrated("liquid", "on", "") == "on medium" && migrated("on", "off", "high") == "off high" &&
+               migrated("off", "on", "") == "off medium" && migrated("", "", "") == "on medium",
+           "app glass: from an older version, glass where the island's and Glass for windows were both on, as see-through as the island");
+    PanelHost kept;
+    kept.store[SettingsProvider::kGlassKey] = "off";
+    kept.store[SettingsProvider::kAppGlassKey] = "on";
+    kept.store[SettingsProvider::kTransparencyKey] = "high";
+    kept.store[SettingsProvider::kAppTransparencyKey] = "low";
+    std::vector<bool> keptGlass;
+    std::vector<Transparency> keptLevels;
+    SettingsProvider apart({ .setGlass = [](bool) {}, .setAppGlass = [&](bool on) { keptGlass.push_back(on); }, .setAppTransparency = [&](Transparency t) { keptLevels.push_back(t); } });
+    apart.start(kept);
+    expect(keptGlass.back() && keptLevels.back() == Transparency::Low && kept.store[SettingsProvider::kAppGlassKey] == "on",
+           "app glass: once saved it's its own: on and Low beside an island that's solid and High");
+    apart.stop();
+
     PanelHost tagged;
     tagged.store[SettingsProvider::kAutostartKey] = "on"; // an update from before it: new
-    tagged.store[SettingsProvider::kSeenKey] = "seen1\nglass\ntransparency\n";
-    SettingsProvider updated({ .setGlass = [](bool) {}, .setTransparency = [](Transparency) {}, .setGlassWindows = [](bool) {} });
+    tagged.store[SettingsProvider::kSeenKey] = "seen1\nglass\ntransparency\nliquidglass\n";
+    SettingsProvider updated({ .setGlass = [](bool) {}, .setTransparency = [](Transparency) {}, .setAppGlass = [](bool) {} });
     updated.start(tagged);
     openWindow(updated);
-    expect(tagged.published.back().content.badge && itemOf<Button>(windowRow(tagged, "Glass"))->badge, "glass windows: new after an update: a dot on Glass' row");
-    updated.onAction(fromWindow(P::kOpenGlass));
-    expect(itemOf<Tag>(windowRow(tagged, "Glass for windows")), "glass windows: tagged New on its page");
-    updated.onAction(fromWindow(P::kBack));
+    const Row* appGlass = &pageOf(tagged, kAppearancePage)->sections[1].rows.back();
+    expect(tagged.published.back().content.badge && appGlass->id == "appglass" && itemOf<Tag>(appGlass) && !itemOf<Button>(windowRow(tagged, "Glass"))->badge,
+           "app glass: new after an update: tagged New on its own row, no dot on the island's Glass");
     WindowScene laid = windowLayout(*findOpen(tagged), { 900, 700 }, 0, Ms{ 0 });
-    const Placed* chevron = nullptr;
-    for (const Placed& p : laid.page)
-        if (auto* b = std::get_if<Button>(&p.item); b && b->actionId == P::kOpenGlass) chevron = &p;
-    bool dotted = chevron && std::any_of(laid.badges.begin(), laid.badges.end(), [&](Vec2 c) {
-        return c.x >= chevron->frame.x && c.x <= chevron->frame.x + chevron->frame.width + tokens().badgeSize && c.y >= chevron->frame.y - tokens().badgeSize &&
-               c.y <= chevron->frame.y + chevron->frame.height;
-    });
-    expect(laid.badges.size() == 1 && dotted && laid.nav[0].badge, "glass windows: laid out, the dot on Glass' chevron, and on Appearance in the sidebar");
+    expect(laid.nav[0].badge, "app glass: laid out, a dot on Appearance in the sidebar");
     updated.stop();
 
     PanelHost bare;
@@ -480,7 +519,7 @@ void unofferedNeverNew()
     h.store[SettingsProvider::kThemeKey] = "Midnight"; // not a fresh install: what's announced is new until seen
     h.store[SettingsProvider::kSeenKey] = "seen1\n";
     for (const SettingItem& item : announcedSettings())
-        if (item.id != "glass" && item.id != "transparency" && item.id != "glasswindows") h.store[SettingsProvider::kSeenKey] += item.id + "\n";
+        if (item.id != "glass" && item.id != "transparency" && item.id != "liquidglass") h.store[SettingsProvider::kSeenKey] += item.id + "\n";
     SettingsProvider windows10({ .applyTheme = [](const std::string&) {} }); // no setGlass: Windows 10
     windows10.start(h);
     expect(!h.published.back().content.badge, "new: Glass unseen but not on this machine: no dot on the gear");

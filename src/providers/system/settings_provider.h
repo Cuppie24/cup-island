@@ -1,7 +1,8 @@
 #pragma once
 // Settings (decisions 022, 030, 104): a button in the page row that opens the
-// Settings window, and what the window's actions do. The app theme, colours
-// from music (decision 052), glass (decision 089), Start with Windows, the keyboard
+// Settings window, and what the window's actions do. The island's theme and the
+// windows' (decision 226), each with its glass (decision 089), colours
+// from music (decision 052), Start with Windows, the keyboard
 // shortcuts (decisions 031, 032), Copy logs and Centre island (decision 026).
 // It also remembers the monitor the island was dragged to (decisions 023, 178): not a setting any more, but kept under its key.
 // Picks are kept in the host's store (decision 028); recolouring, moving the
@@ -63,10 +64,12 @@ struct SettingsHooks {
     std::function<void(GlassStyle)> setGlassStyle;
     // How see-through the glass is (decision 096). Empty: no choice.
     std::function<void(Transparency)> setTransparency;
-    // Providers' windows (Settings' own) as glass too, while the island is (decision 104). Empty: no row.
-    std::function<void(bool on)> setGlassWindows;
-    // Windows' own theme (decision 150): like the island, like Windows' app
-    // mode, or the named theme (Manual). The app resolves it (windowThemeFor). Empty: no row.
+    // Providers' windows (Settings' own) as glass, whatever the island is (decisions 104, 226). Empty: no row.
+    std::function<void(bool on)> setAppGlass;
+    // ...and how see-through theirs is (decision 226). Empty: no choice.
+    std::function<void(Transparency)> setAppTransparency;
+    // The app theme (decisions 150, 226): like Windows' app mode, or the
+    // named theme (Manual). The app resolves it (windowThemeFor). Empty: no row.
     std::function<void(WindowThemeMode, const std::string& manual)> applyWindowTheme;
     // What can be tagged "New" (decision 048): the shipped list, unless a test brings its own.
     std::vector<SettingItem> announced = announcedSettings();
@@ -120,8 +123,10 @@ public:
     static constexpr const char* kCompactColoursKey = "compactcolours"; // "on" or "off" ("": on, decision 192)
     static constexpr const char* kGlassKey = "glass";         // "on", "off" or "liquid" ("": on, decision 089; liquid: on, as liquid glass, decision 165)
     static constexpr const char* kTransparencyKey = "transparency"; // "low", "medium" or "high" ("": medium, decision 096)
-    static constexpr const char* kGlassWindowsKey = "glasswindows"; // "on" or "off" ("": on, decision 104)
-    static constexpr const char* kWindowThemeKey = "windowtheme";        // "island", "system" or "manual" ("": island, decision 150)
+    static constexpr const char* kGlassWindowsKey = "glasswindows"; // before decision 226: "off" turned the windows' glass off under the island's. Only read
+    static constexpr const char* kAppGlassKey = "appglass";         // "on" or "off" ("": as the island's glass and glasswindows were, decision 226)
+    static constexpr const char* kAppTransparencyKey = "apptransparency"; // "low", "medium" or "high" ("": the island's, decision 226)
+    static constexpr const char* kWindowThemeKey = "windowtheme";        // "system" or "manual" ("" or "island": manual, at the island's theme; decision 226)
     static constexpr const char* kWindowThemeNameKey = "windowthemename"; // Manual's theme
     static constexpr const char* kSeenKey = "seen";           // "seen1", then the announced settings seen, one id per line
 
@@ -140,6 +145,7 @@ private:
     void placeTabRow(bool top);
     void pickFade(FadeSpeed speed);
     void pickTransparency(Transparency level);
+    void pickAppTransparency(Transparency level);
     void pickWindowTheme(WindowThemeMode mode, const std::string& manual); // apply it, save it, show it
 
     SettingsHooks hooks_;
@@ -162,8 +168,9 @@ private:
     bool liquid_ = false; // ...as liquid glass (decision 165)
     void pickGlass(bool on, bool liquid);
     Transparency transparency_ = Transparency::Medium;
-    bool glassWindows_ = true;
-    WindowThemeMode windowTheme_ = WindowThemeMode::Island;
+    bool appGlass_ = true;                             // the windows' own (decision 226)
+    Transparency appTransparency_ = Transparency::Medium;
+    WindowThemeMode windowTheme_ = WindowThemeMode::Manual;
     std::string windowThemeName_; // Manual's; kept while another mode is picked
     std::set<std::string> seen_;     // announced settings seen in earlier visits (decision 048)
     std::set<std::string> seeing_;   // ...and shown during this one: seen once the window closes

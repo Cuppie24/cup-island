@@ -16,6 +16,11 @@ std::size_t indexOf(const std::string& theme)
     return it == themes.end() ? 0 : static_cast<std::size_t>(it - themes.begin());
 }
 
+const char* transparencyText(Transparency level)
+{
+    return level == Transparency::Low ? "low" : level == Transparency::High ? "high" : "medium";
+}
+
 std::string trimmed(std::string text)
 {
     text.erase(text.find_last_not_of(" \t\r\n") + 1); // a hand-edited file's newline
@@ -90,13 +95,28 @@ void SettingsProvider::start(Host& host)
     std::string level = trimmed(host_->load(kTransparencyKey));
     transparency_ = level == "low" ? Transparency::Low : level == "high" ? Transparency::High : Transparency::Medium;
     if (hooks_.setTransparency) hooks_.setTransparency(transparency_);
-    glassWindows_ = trimmed(host_->load(kGlassWindowsKey)) != "off"; // on until turned off: windows look like the island (decision 104)
-    if (hooks_.setGlassWindows) hooks_.setGlassWindows(glassWindows_);
+    // The windows' glass is their own (decision 226). Nothing saved yet (a
+    // first run, or the first after that update): as they looked, glass only
+    // while the island's and "Glass for windows" were on, as see-through as
+    // the island. Saved at once, so a later change to the island's leaves them be.
+    std::string appGlass = trimmed(host_->load(kAppGlassKey));
+    appGlass_ = appGlass.empty() ? glass_ && trimmed(host_->load(kGlassWindowsKey)) != "off" : appGlass != "off";
+    std::string appLevel = trimmed(host_->load(kAppTransparencyKey));
+    appTransparency_ = appLevel.empty() ? transparency_ : appLevel == "low" ? Transparency::Low : appLevel == "high" ? Transparency::High : Transparency::Medium;
+    if (appGlass.empty()) host_->save(kAppGlassKey, appGlass_ ? "on" : "off");
+    if (appLevel.empty()) host_->save(kAppTransparencyKey, transparencyText(appTransparency_));
+    if (hooks_.setAppTransparency) hooks_.setAppTransparency(appTransparency_); // first: the glass comes on as see-through as picked
+    if (hooks_.setAppGlass) hooks_.setAppGlass(appGlass_);
     pick(known(trimmed(host_->load(kThemeKey))));
-    // After the island's: Manual's first pick is the island's theme (decision 150).
-    windowTheme_ = parseWindowThemeMode(trimmed(host_->load(kWindowThemeKey)));
-    windowThemeName_ = trimmed(host_->load(kWindowThemeNameKey));
-    if (hooks_.applyWindowTheme) pickWindowTheme(windowTheme_, windowThemeName_);
+    // After the island's: with no theme of their own yet (nothing saved, or
+    // "like the island" from before decision 226) the windows start at the
+    // island's, and keep it from then on: saved, so the island's next pick isn't theirs.
+    std::string savedMode = trimmed(host_->load(kWindowThemeKey));
+    std::string savedName = trimmed(host_->load(kWindowThemeNameKey));
+    windowTheme_ = parseWindowThemeMode(savedMode);
+    pickWindowTheme(windowTheme_, savedName);
+    if (savedMode != windowThemeText(windowTheme_)) host_->save(kWindowThemeKey, windowThemeText(windowTheme_));
+    if (savedName != windowThemeName_) host_->save(kWindowThemeNameKey, windowThemeName_);
 }
 
 void SettingsProvider::loadSeen()
@@ -113,7 +133,7 @@ void SettingsProvider::loadSeen()
     // setting is as new as the rest (none tagged), or an update from before
     // tags existed, which kept other settings (all announced ones are new).
     bool fresh = true;
-    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kWindowThemeKey })
+    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kAppGlassKey, kAppTransparencyKey, kWindowThemeKey })
         if (!trimmed(host_->load(key)).empty()) fresh = false;
     if (!fresh) return;
     for (const SettingItem& s : hooks_.announced) seen_.insert(s.id);
@@ -152,13 +172,21 @@ void SettingsProvider::pickGlass(bool on, bool liquid)
 void SettingsProvider::pickTransparency(Transparency level)
 {
     transparency_ = level;
-    host_->save(kTransparencyKey, level == Transparency::Low ? "low" : level == Transparency::High ? "high" : "medium");
+    host_->save(kTransparencyKey, transparencyText(level));
     if (hooks_.setTransparency) hooks_.setTransparency(level);
     publish();
 }
 
+void SettingsProvider::pickAppTransparency(Transparency level)
+{
+    appTransparency_ = level;
+    host_->save(kAppTransparencyKey, transparencyText(level));
+    if (hooks_.setAppTransparency) hooks_.setAppTransparency(level);
+    publish();
+}
+
 // Manual with no theme picked yet (or one tokens.json no longer has) starts at
-// the island's, so switching to it changes nothing until a theme is clicked.
+// the island's, so the windows first look as they did (decision 226).
 void SettingsProvider::pickWindowTheme(WindowThemeMode mode, const std::string& manual)
 {
     windowTheme_ = mode;
@@ -196,8 +224,8 @@ void SettingsProvider::onAction(const Action& action)
     else if (id == settings_action::kOpenWindowTheme && !themes.empty() && hooks_.applyWindowTheme) open(SettingsPage::WindowTheme);
     else if (auto at = choiceIndex(id, settings_action::kPickWindowThemeMode)) {
         // Picked in place (decision 093); the page stays, Manual's themes showing under it or going.
-        if (*at <= 2 && hooks_.applyWindowTheme) {
-            pickWindowTheme(*at == 0 ? WindowThemeMode::Island : *at == 1 ? WindowThemeMode::System : WindowThemeMode::Manual, windowThemeName_);
+        if (*at <= 1 && hooks_.applyWindowTheme) {
+            pickWindowTheme(*at == 0 ? WindowThemeMode::System : WindowThemeMode::Manual, windowThemeName_);
             host_->save(kWindowThemeKey, windowThemeText(windowTheme_));
             host_->save(kWindowThemeNameKey, windowThemeName_);
         }
@@ -218,6 +246,16 @@ void SettingsProvider::onAction(const Action& action)
     } else if (id == settings_action::kOpenGlass && hooks_.setGlass) {
         page_ = SettingsPage::Glass;
         publish();
+    } else if (id == settings_action::kOpenAppGlass && hooks_.setAppGlass) {
+        page_ = SettingsPage::AppGlass;
+        publish();
+    } else if (id == settings_action::kToggleAppGlass && hooks_.setAppGlass) {
+        appGlass_ = !appGlass_;
+        hooks_.setAppGlass(appGlass_); // this window changes at once: the preview
+        host_->save(kAppGlassKey, appGlass_ ? "on" : "off");
+        publish();
+    } else if (auto at = choiceIndex(id, settings_action::kPickAppTransparency)) {
+        if (*at <= 2 && hooks_.setAppTransparency) pickAppTransparency(*at == 0 ? Transparency::Low : *at == 2 ? Transparency::High : Transparency::Medium);
     } else if (auto at = choiceIndex(id, settings_action::kPickTransparency)) {
         // The page stays: the island, faded to it at once, is the preview.
         if (*at <= 2 && hooks_.setTransparency) pickTransparency(*at == 0 ? Transparency::Low : *at == 2 ? Transparency::High : Transparency::Medium);
@@ -234,7 +272,7 @@ void SettingsProvider::onAction(const Action& action)
         page_ = SettingsPage::List;
         publish();
     } else if (auto at = choiceIndex(id, settings_action::kPickTheme)) {
-        // The page stays: the island and this window, recoloured at once, are the preview, so
+        // The page stays: the island, recoloured at once, is the preview, so
         // trying one theme after another is a click each (decision 030).
         if (*at < themes.size()) {
             pick(themes[*at].name);
@@ -292,11 +330,6 @@ void SettingsProvider::onAction(const Action& action)
         }
     } else if (id == settings_action::kConfirmLiquid && hooks_.setGlass && hooks_.setGlassStyle) {
         pickGlass(true, true);
-    } else if (id == settings_action::kToggleGlassWindows && hooks_.setGlassWindows) {
-        glassWindows_ = !glassWindows_;
-        hooks_.setGlassWindows(glassWindows_); // this window changes at once: the preview
-        host_->save(kGlassWindowsKey, glassWindows_ ? "on" : "off");
-        publish();
     } else if (id == settings_action::kWhatsNew) {
         if (std::string page = whatsNewPage(view()); hooks_.openPage && !page.empty()) hooks_.openPage(page);
     } else if (id == settings_action::kDownloadUpdate) {
@@ -489,7 +522,8 @@ SettingsView SettingsProvider::view() const
     if (hooks_.setGlass) v.glass = glass_;
     if (hooks_.setGlass && hooks_.setGlassStyle) v.liquidGlass = liquid_; // a third pick beside off and on (decision 165)
     if (hooks_.setGlass && hooks_.setTransparency) v.transparency = transparency_; // on Glass' page
-    if (hooks_.setGlass && hooks_.setGlassWindows) v.glassWindows = glassWindows_;  // ...and this
+    if (hooks_.setAppGlass) v.appGlass = appGlass_; // the windows' own (decision 226)
+    if (hooks_.setAppGlass && hooks_.setAppTransparency) v.appTransparency = appTransparency_; // on its page
     if (hooks_.setCoverColours && hooks_.setFadeSpeed) v.fadeSpeed = fadeSpeed_; // on Music colours' page
     if (hooks_.setCoverColours && hooks_.setCompactColours) v.compactColours = compactColours_; // ...and this
     if (hooks_.applyWindowTheme) {

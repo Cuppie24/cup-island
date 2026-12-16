@@ -95,25 +95,28 @@ Row marked(Row r, const std::string& id, const SettingsView& v)
 const char* fadeName(FadeSpeed speed) { return speed == FadeSpeed::Fast ? "Fast" : speed == FadeSpeed::Slow ? "Slow" : "Medium"; }
 const char* transparencyName(Transparency level) { return level == Transparency::Low ? "Low" : level == Transparency::High ? "High" : "Medium"; }
 
-// What the Window theme row says it's set to (decision 150).
+// What the app theme's Theme row says it's set to (decisions 150, 226).
 std::string windowThemeValue(const SettingsView& v)
 {
-    if (v.windowTheme == WindowThemeMode::System) return "Like Windows";
-    if (v.windowTheme == WindowThemeMode::Manual) return v.windowThemeName;
-    return "Like the island";
+    return v.windowTheme == WindowThemeMode::System ? "Like Windows" : v.windowThemeName;
 }
 
 // --- The sidebar's pages ------------------------------------------------------
 
 WindowPage appearancePage(const SettingsView& v)
 {
-    WindowPage page{ .id = kAppearancePage, .title = "Appearance", .subtitle = "How the island looks and where it sits.", .glyph = Glyph::Palette };
+    WindowPage page{ .id = kAppearancePage, .title = "Appearance", .subtitle = "How the island and the windows look.", .glyph = Glyph::Palette };
+    // The island's look and the windows', each under its own heading with its
+    // own theme and glass (decision 226): neither follows the other.
     std::vector<Row> look;
     if (!tokens().themes.empty()) look.push_back(marked(settingRow("Theme", v.theme, P::kOpenThemes), "theme", v));
-    if (!tokens().themes.empty() && v.windowTheme) look.push_back(marked(settingRow("Window theme", windowThemeValue(v), P::kOpenWindowTheme), "windowtheme", v));
     if (v.glass) look.push_back(marked(settingRow("Glass", !*v.glass ? "Off" : v.liquidGlass.value_or(false) ? "Liquid" : "On", P::kOpenGlass), "glass", v)); // decisions 089, 096
     if (v.coverColours) look.push_back(marked(settingRow("Music colours", *v.coverColours ? "On" : "Off", P::kOpenMusicColours), "musiccolours", v));
-    if (!look.empty()) page.sections.push_back({ .rows = std::move(look) });
+    if (!look.empty()) page.sections.push_back({ .title = "Island theme", .rows = std::move(look) });
+    std::vector<Row> app;
+    if (!tokens().themes.empty() && v.windowTheme) app.push_back(marked(settingRow("Theme", windowThemeValue(v), P::kOpenWindowTheme), "windowtheme", v));
+    if (v.appGlass) app.push_back(marked(settingRow("Glass", *v.appGlass ? "On" : "Off", P::kOpenAppGlass), "appglass", v));
+    if (!app.empty()) page.sections.push_back({ .title = "App theme", .rows = std::move(app) });
     // Picked in place (decision 093): two options don't need a page.
     page.sections.push_back({ .rows = { marked(segmentsRow("Tab row", "Pages, Search and Settings", { "Top", "Bottom" }, v.tabsOnTop ? 0u : 1u, P::kPickTabRow), "tabrow", v),
                                         marked(actionRow("Centre island", Glyph::Centre, P::kCentreIsland), "centre", v) } });
@@ -173,15 +176,13 @@ void themeList(WindowPage& page, const std::string& picked, const char* action)
 
 void themesPage(WindowPage& page, const SettingsView& v) { themeList(page, v.theme, P::kPickTheme); }
 
-// Windows' own theme (decision 150): like the island, like Windows, or picked
-// in place (decision 093); the themes to pick from only while it's Manual.
+// The app theme (decisions 150, 226): like Windows, or picked, chosen in
+// place (decision 093); the themes to pick from only while it's Manual.
 void windowThemePage(WindowPage& page, const SettingsView& v)
 {
-    WindowThemeMode mode = v.windowTheme.value_or(WindowThemeMode::Island);
-    const char* says = mode == WindowThemeMode::System ? "Light or dark, as Windows' apps are"
-                     : mode == WindowThemeMode::Manual ? "The theme picked below"
-                                                       : "The island's theme and music colours";
-    page.sections.push_back({ .rows = { segmentsRow("Colours", says, { "Island", "System", "Manual" }, static_cast<std::size_t>(mode), P::kPickWindowThemeMode) } });
+    WindowThemeMode mode = v.windowTheme.value_or(WindowThemeMode::Manual);
+    const char* says = mode == WindowThemeMode::System ? "Light or dark, as Windows' apps are" : "The theme picked below";
+    page.sections.push_back({ .rows = { segmentsRow("Colours", says, { "System", "Manual" }, mode == WindowThemeMode::System ? 0u : 1u, P::kPickWindowThemeMode) } });
     if (mode == WindowThemeMode::Manual) themeList(page, v.windowThemeName, P::kPickWindowTheme);
 }
 
@@ -225,10 +226,22 @@ void glassPage(WindowPage& page, const SettingsView& v)
                                                picked, P::kPickTransparency),
                                    "transparency", v));
     }
-    // Windows too (decision 104): Settings and providers' other windows, see-through like the island.
-    if (v.glassWindows)
-        rows.rows.push_back(marked(toggleRow("Glass for windows", *v.glassWindows, P::kToggleGlassWindows, "Settings and other windows, like the island"),
-                                   "glasswindows", v));
+    page.sections.push_back(std::move(rows));
+}
+
+// The windows as glass (decisions 104, 226): on or off, and how see-through,
+// their own picks beside the island's.
+void appGlassPage(WindowPage& page, const SettingsView& v)
+{
+    WindowSection rows;
+    if (v.appGlass) rows.rows.push_back(toggleRow("Glass effect", *v.appGlass, P::kToggleAppGlass, "Only in dark themes"));
+    if (v.appTransparency) {
+        std::size_t picked = *v.appTransparency == Transparency::Low ? 0 : *v.appTransparency == Transparency::High ? 2 : 1;
+        rows.rows.push_back(marked(segmentsRow("Transparency", "How much shows through",
+                                               { transparencyName(Transparency::Low), transparencyName(Transparency::Medium), transparencyName(Transparency::High) },
+                                               picked, P::kPickAppTransparency),
+                                   "apptransparency", v));
+    }
     page.sections.push_back(std::move(rows));
 }
 
@@ -271,10 +284,10 @@ std::vector<SettingItem> announcedSettings()
         { "fade", "musiccolours" },        // decision 053
         { "glass", "" },                   // decision 089
         { "transparency", "glass" },       // decision 096
-        { "glasswindows", "glass" },       // decision 104
         { "liquidglass", "glass" },        // decision 165
         { "windowtheme", "" },             // decision 150
         { "compactcolours", "musiccolours" }, // decision 192
+        { "appglass", "" },                // decision 226: the windows' own glass, where "glasswindows" (104) was a row on the island's
     };
 }
 
@@ -289,7 +302,7 @@ std::set<std::string> offeredSettings(const SettingsView& view)
 {
     std::set<std::string> offered;
     for (SettingsPage page : { SettingsPage::List, SettingsPage::Themes, SettingsPage::WindowTheme, SettingsPage::Shortcuts,
-                               SettingsPage::MusicColours, SettingsPage::Glass }) {
+                               SettingsPage::MusicColours, SettingsPage::Glass, SettingsPage::AppGlass }) {
         SettingsView v = view;
         v.page = page;
         WindowContent window = settingsWindow(v);
@@ -356,10 +369,11 @@ WindowContent settingsWindow(const SettingsView& v)
     auto& appearance = window.pages[0];
     auto& general = window.pages[1];
     switch (v.page) {
-    case SettingsPage::Themes: appearance = within(appearance, "Theme", "The island's colours. Dark ones, then light ones."), themesPage(appearance, v); break;
-    case SettingsPage::WindowTheme: appearance = within(appearance, "Window theme", "Settings and other windows' colours."), windowThemePage(appearance, v); break;
+    case SettingsPage::Themes: appearance = within(appearance, "Island theme", "The island's colours. Dark ones, then light ones."), themesPage(appearance, v); break;
+    case SettingsPage::WindowTheme: appearance = within(appearance, "App theme", "Settings and other windows' colours."), windowThemePage(appearance, v); break;
+    case SettingsPage::AppGlass: appearance = within(appearance, "App glass", "Settings and other windows as glass."), appGlassPage(appearance, v); break;
     case SettingsPage::MusicColours: appearance = within(appearance, "Music colours", ""), musicColoursPage(appearance, v); break;
-    case SettingsPage::Glass: appearance = within(appearance, "Glass", ""), glassPage(appearance, v); break;
+    case SettingsPage::Glass: appearance = within(appearance, "Island glass", ""), glassPage(appearance, v); break;
     case SettingsPage::Shortcuts: general = within(general, "Keyboard shortcuts", v.shortcutNote), shortcutsPage(general, v); break;
     case SettingsPage::List: break;
     }

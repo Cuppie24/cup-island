@@ -24,8 +24,10 @@ bool g_reducedMotion = false;               // Windows' animation setting (decis
 GlassStyle g_glassStyle = GlassStyle::Frosted; // which glass (decision 165)
 bool g_glass = false;                       // glass picked, and Windows' transparency on (decision 089)
 Transparency g_transparency = Transparency::Medium; // Settings' pick (decision 096)
-std::optional<std::string> g_windowTheme;   // windows' own theme (decision 150); nothing: the island's
-std::optional<Tokens> g_window;             // the tokens it gives them: commit() keeps it in step
+std::optional<std::string> g_windowTheme;   // the app theme (decisions 150, 226); nothing: the island's theme
+bool g_windowGlass = false;                 // the windows' own glass, and Windows' transparency on (decision 226)
+Transparency g_windowTransparency = Transparency::Medium; // ...and how see-through
+std::optional<Tokens> g_window;             // the tokens those give them: commit() keeps it in step
 
 void log(const std::string& message)
 {
@@ -57,21 +59,23 @@ std::filesystem::path findTokensFile()
 
 namespace {
 
-// Everything over a theme's colours that isn't one: the display's scale and Settings' picks.
-Tokens finished(const Tokens& themed)
+// Everything over a theme's colours that isn't one: the display's scale and
+// Settings' picks. Glass and how see-through are the island's or the windows' (decision 226).
+Tokens finished(const Tokens& themed, bool glass, Transparency transparency)
 {
     Tokens next = scaleTokens(themed, g_scale);
     next.fadeSpeed = g_fadeSpeed;
     next.recolorFor = g_recolorFor;
     next.reducedMotion = g_reducedMotion;
-    next.glassTransparency = g_transparency;
+    next.glassTransparency = transparency;
     next.glassStyle = g_glassStyle;
-    return withGlass(next, g_glass); // not on a light theme's island (decision 089)
+    return withGlass(next, glass); // not on a light theme's island (decision 089)
 }
 
 // The file's tokens, the theme's colours over them, the cover's over those,
-// at the display's scale. The windows' too, in their own theme if they have
-// one (decision 150): no cover colours there, they're the island's. True if either changed.
+// at the display's scale. The windows' too, always a set of their own
+// (decision 226): their theme (the island's while they have none), their
+// glass and transparency, and no cover colours, which are the island's. True if either changed.
 bool commit(const std::string& message)
 {
     Tokens themed = withTheme(g_file, g_theme);
@@ -79,13 +83,11 @@ bool commit(const std::string& message)
     // On a dark theme, glass or not, the cover glows along the bottom of a Midnight island: the
     // file's colours as written (decisions 090, 169). A light theme takes the cover's colours whole.
     if (g_tint) themed = withColors(themed, islandCoverColors(*g_tint, themed, g_file));
-    Tokens next = finished(themed);
-    std::optional<Tokens> window;
-    if (g_windowTheme) {
-        Tokens own = withTheme(g_file, *g_windowTheme);
-        own.islandSecondColor = own.islandColor;
-        window = finished(own);
-    }
+    Tokens next = finished(themed, g_glass, g_transparency);
+    Tokens own = withTheme(g_file, g_windowTheme ? *g_windowTheme : g_theme);
+    own.islandSecondColor = own.islandColor;
+    std::optional<Tokens> window = finished(own, g_windowGlass, g_windowTransparency);
+    window->recolorFor.reset(); // the island's morph: a window recolours at once (decision 224), and needn't be redrawn for it
     bool windowChanged = window != g_window;
     g_window = std::move(window);
     if (next == tokens()) {
@@ -151,7 +153,20 @@ bool setTheme(const std::string& name)
 bool setWindowTheme(std::optional<std::string> name)
 {
     g_windowTheme = std::move(name);
-    return commit("window theme: " + (g_windowTheme ? *g_windowTheme : std::string("the island's")));
+    return commit("app theme: " + (g_windowTheme ? *g_windowTheme : std::string("the island's")));
+}
+
+bool setWindowGlass(bool on)
+{
+    g_windowGlass = on;
+    return commit(on ? "app glass: on" : "app glass: off");
+}
+
+bool setWindowTransparency(Transparency level)
+{
+    g_windowTransparency = level;
+    const char* name = level == Transparency::Low ? "low" : level == Transparency::High ? "high" : "medium";
+    return commit(std::string("app glass transparency: ") + name);
 }
 
 const Tokens* windowTokens() { return g_window ? &*g_window : nullptr; }

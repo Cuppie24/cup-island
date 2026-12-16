@@ -73,7 +73,7 @@ void widgetAndThemes()
     auto press = [&](const std::string& actionId) { settings.onAction(fromWindow(actionId)); };
     press(P::kOpenThemes);
     look = pageOf(sh, kAppearancePage);
-    expect(look->title == "Theme" && look->backAction == P::kBack && look->sections.size() == 2 && look->sections[0].title == "Dark" &&
+    expect(look->title == "Island theme" && look->backAction == P::kBack && look->sections.size() == 2 && look->sections[0].title == "Dark" &&
            look->sections[1].title == "Light",
            "themes: a page within Appearance, with a back arrow: dark ones, then light ones, each under its heading");
     expect(nameOf(look->sections[0].rows[0]) == "Midnight" && nameOf(look->sections[0].rows[1]) == "Grape" &&
