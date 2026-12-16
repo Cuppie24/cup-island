@@ -1,6 +1,6 @@
 # 141: A lower "Add task" row
 
-Status: Accepted (amends 132). Core tested; the look on Windows needs a run.
+Status: Superseded by 224 (the row is a task's height again, so it can turn into the row being written without a jump).
 
 **Context.** "+ Add task" (decision 132) is a whole-row button as tall as a
 task's row (`smallButtonSize`, 32), on every group: the user found it took

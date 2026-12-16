@@ -93,13 +93,14 @@ WindowSection groupCard(const TaskGroup& g, bool writing)
     // task's box is (decision 132). Clicked, it turns into a task row being written, in its place, with
     // the keys: an unticked box, its text where a task's is (decision 125). Enter adds one above it and
     // keeps it, empty, for the next; left, what's in it is added and the button is back; left blank or
-    // Esc'd, it's just the button again. Lower than a task's row (decision 141): it's on every group.
+    // Esc'd, it's just the button again. As tall as a task's row, so nothing under it moves as it
+    // turns into the row and back (decision 224, which takes back 141's lower row).
     if (writing)
         card.rows.push_back(Row{ .items = { TextInput{ .actionId = inGroup(g.id, todo::kAdd), .placeholder = "New task", .focusedIcon = Glyph::Unchecked,
                                                        .maxLength = tokens().todoMaxLength, .leaveAction = task::kTaskWritten + gid, .autoFocus = true } },
                                  .id = "writing" });
     else
-        card.rows.push_back(Row{ .items = { Button{ .glyph = Glyph::Plus, .actionId = task::kWriteTask + gid, .compact = true, .low = true, .secondary = true },
+        card.rows.push_back(Row{ .items = { Button{ .glyph = Glyph::Plus, .actionId = task::kWriteTask + gid, .compact = true, .secondary = true },
                                             Text{ "Add task", TextStyle::Caption } },
                                  .clickAnywhere = true,
                                  .id = "add" });
