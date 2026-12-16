@@ -4,6 +4,7 @@
 
 #include "core/dialog.h"
 #include "core/hit_test.h"
+#include "core/keyboard.h"
 #include "core/toast.h"
 #include "core/toast_stack.h"
 #include "core/card_overlays.h"
@@ -387,6 +388,11 @@ void runTodoTests()
         return b && b->glyph == Glyph::Delete && p.list && p.list->row == doneText->list->row;
     });
     expect(bin && std::get<Button>(bin->item).revealOnHover, "each to-do has a delete button, shown on hover");
+    // The keys reach it too (decision 225): a stop of its own, and focus lights as hover does
+    // (decision 031), from the stop's point, which is on the delete's own row.
+    auto binStop = findFocusable(top, "el:" + bin->key);
+    expect(binStop && rowAt(top, binStop->point) == bin->key.substr(0, bin->key.rfind('/')), "the keys on it: its row is the lit one, so it shows");
+    expect(binStop && hitTest(top, binStop->point) && hitTest(top, binStop->point)->key == bin->key, "Enter on it presses it");
     auto onBin = hitTest(top, { bin->frame.x + bin->frame.width / 2, bin->frame.y + bin->frame.height / 2 });
     expect(onBin && onBin->action.actionId.rfind(todo_action::kDelete, 0) == 0, "the delete button gets its clicks, not the row's tick");
     registry.route(onBin->action);

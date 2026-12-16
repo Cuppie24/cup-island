@@ -11,6 +11,7 @@
 #include "core/tokens.h"
 #include "core/window_fields.h"
 #include "core/window_layout.h"
+#include "core/window_keys.h"
 #include "core/window_stage.h"
 #include "core/window_menu.h"
 #include "core/window_page.h"
@@ -405,6 +406,23 @@ void windowTests()
     expect(textIn(page, "1") == nullptr, "no count beside the group's name (decision 121)");
     const Placed* remove = buttonIn(page, inGroup(1, std::string(todo_action::kDelete) + "1"));
     expect(remove && std::get<Button>(remove->item).revealOnHover, "its delete shows on hover");
+    // ...and for the keys (decision 225): a stop of its own right after its task's box, its row
+    // the one the pointer would name, so it shows while the keys are on the box or on it.
+    const Placed* tick = buttonIn(page, inGroup(1, std::string(todo_action::kToggle) + "1"));
+    auto onBox = tick ? findWindowFocus(page, "el:" + tick->key) : std::nullopt;
+    auto afterBox = onBox ? stepWindowFocus(page, onBox->id, false) : std::nullopt;
+    std::string taskRow = remove->key.substr(0, remove->key.rfind('/'));
+    expect(afterBox && afterBox->id == "el:" + remove->key, "Tab from a task's box: its delete");
+    expect(afterBox && stepWindowFocus(page, afterBox->id, true) && stepWindowFocus(page, afterBox->id, true)->id == onBox->id, "Shift+Tab: back on the box");
+    expect(onBox && windowFocusRow(page, onBox->id) == taskRow && windowFocusRow(page, afterBox->id) == taskRow,
+           "the keys on its box or on it: its row is the focused one, so the delete shows");
+    expect(windowRowAt(page, { page.pane.x + remove->frame.x + 2, page.pane.y + remove->frame.y - page.scroll + 2 }) == taskRow,
+           "...the same row the pointer on it names");
+    WindowHit pressed = afterBox ? activateFocus(page, *afterBox) : WindowHit{};
+    expect(pressed.hit && pressed.hit->action.actionId == inGroup(1, std::string(todo_action::kDelete) + "1"), "Enter on it deletes the task");
+    expect(windowFocusRow(page, "").empty() && windowFocusRow(page, "el:gone/row/0").empty() &&
+               (page.nav.empty() || windowFocusRow(page, "nav:" + page.nav.front().page).empty()),
+           "no stop, one that's gone, the sidebar's: no row");
     island.inWindow(inGroup(1, std::string(todo_action::kDelete) + "1"));
     page = island.windowScene();
     // Its Undo is the host's toast over the window (decision 121), not a row of the page.

@@ -177,6 +177,14 @@ std::optional<WindowFocus> pageEndFocus(const WindowScene& w, bool last)
     return last ? stops.back() : stops.front();
 }
 
+std::string windowFocusRow(const WindowScene& w, const std::string& focus)
+{
+    auto f = findWindowFocus(w, focus);
+    if (!f || !f->inPage) return {};
+    std::string key = keyOf(f->id, "el:");
+    return key.substr(0, key.rfind('/'));
+}
+
 WindowHit activateFocus(const WindowScene& w, const WindowFocus& focus)
 {
     auto stamped = [&](std::optional<Hit> hit) -> WindowHit {
