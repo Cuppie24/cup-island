@@ -23,15 +23,15 @@ void Blob::follow(std::optional<Vec2> centre, Vec2 fling)
 void Blob::lift(std::optional<float> centreX, Vec2 fling)
 {
     if (!centreX) return land(fling);
-    centre_ = { *centreX, 0 };
+    centre_ = { *centreX, offset_.y }; // keep the lifted height for the landing
     lifted_ = true;
     drag_.InsertVector2(L"Centre", { *centreX, 0 });
     if (following_) return;
     // Its top stays liftDrop below the edge while its size morphs (an alert
     // arriving), and it sinks there instead of jumping.
-    drag_.InsertScalar(L"Drop", 0.0f);
+    drag_.InsertScalar(L"Drop", centre_.y - tokens().liftDrop);
     auto sink = compositor_.CreateScalarKeyFrameAnimation();
-    sink.InsertKeyFrame(1.0f, tokens().liftDrop, easingFor(compositor_, tokens().morphEase));
+    sink.InsertKeyFrame(1.0f, centre_.y, easingFor(compositor_, tokens().morphEase));
     sink.Duration(tokens().morphDuration);
     drag_.StartAnimation(L"Drop", sink);
     startFollowing(L"Vector3(drag.Centre.X - pill.Size.X / 2, drag.Drop, 0)");
@@ -55,7 +55,7 @@ void Blob::land(Vec2 fling)
     // animation with both ends, because stopping the cursor expression and
     // setting Offset left it stuck at the drop point on a real build (decision 008).
     following_ = false;
-    Vec2 from = lifted_ ? Vec2{ centre_.x - size_.x / 2, tokens().liftDrop } : Vec2{ centre_.x - size_.x / 2, centre_.y - size_.y / 2 };
+    Vec2 from = lifted_ ? Vec2{ centre_.x - size_.x / 2, centre_.y } : Vec2{ centre_.x - size_.x / 2, centre_.y - size_.y / 2 };
     body_.ImplicitAnimations(nullptr); // so setting the resting value below doesn't start a morph of its own
     body_.Offset(toFloat3(offset_));
     body_.ImplicitAnimations(implicit_);

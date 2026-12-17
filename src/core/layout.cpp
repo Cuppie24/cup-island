@@ -185,6 +185,8 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     scene.now = now;
     scene.mode = mode(state);
     if (scene.mode == Mode::Alert && state.alert) scene.alertPosted = state.alert->postedAt;
+    scene.floating = state.floating;
+    float top = islandTop(state);
     float tabSpace = tabStripSpace(state);
     scene.size = modeSize(scene.mode);
     scene.size.x = pillWidth(state, scene.mode); // wider for a line of lyrics (Content::widePill, decision 180)
@@ -195,18 +197,18 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     else if (scene.mode == Mode::Expanded && source.content && source.content->wideCard)
         scene.size.x = std::min(tokens().wideCardWidth, tokens().canvas.x); // a card that asks: wider (decision 085)
     if (scene.mode == Mode::Expanded && source.content && stacked(*source.content)) {
-        scene.size.y = centredCardHeight(source, scene.size, tokens().canvas.y - tabSpace, measureText);
+        scene.size.y = centredCardHeight(source, scene.size, tokens().canvas.y - top - tabSpace, measureText);
     } else if (scene.mode == Mode::Expanded && source.content) {
-        scene.size.y = standardCardHeight(source, scene.size, tokens().canvas.y - tabSpace, measureText);
+        scene.size.y = standardCardHeight(source, scene.size, tokens().canvas.y - top - tabSpace, measureText);
     }
     scene.size.y += tabSpace;
     // Where the island rests along the top edge, or lifted under the pointer (decision 026).
     if (isLifted(state)) {
         scene.lifted = true;
-        scene.offset = { liftedCentre(state) - scene.size.x / 2, tokens().liftDrop };
+        scene.offset = { liftedCentre(state) - scene.size.x / 2, top + tokens().liftDrop };
     } else {
         Placement at = placementOf(state, scene.mode, scene.size.x); // its real width: a wider card grows to both sides
-        scene.offset = { at.pillX, 0 };
+        scene.offset = { at.pillX, top };
         scene.flushLeft = at.flushLeft;
         scene.flushRight = at.flushRight;
     }

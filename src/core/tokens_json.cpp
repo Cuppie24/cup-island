@@ -265,6 +265,7 @@ const Field kFields[] = {
     { "bridgeThickness", &Tokens::bridgeThickness },
     { "bridgeReach", &Tokens::bridgeReach },
     { "liftHoldMs", &Tokens::liftHold, true },
+    { "floatingGap", &Tokens::floatingGap },
     { "liftDrop", &Tokens::liftDrop },
     { "centreSnap", &Tokens::centreSnap },
     { "edgeSnap", &Tokens::edgeSnap },

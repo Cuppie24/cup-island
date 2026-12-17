@@ -118,7 +118,8 @@ WindowPage appearancePage(const SettingsView& v)
     if (v.appGlass) app.push_back(marked(settingRow("Glass", *v.appGlass ? "On" : "Off", P::kOpenAppGlass), "appglass", v));
     if (!app.empty()) page.sections.push_back({ .title = "App theme", .rows = std::move(app) });
     // Picked in place (decision 093): two options don't need a page.
-    page.sections.push_back({ .rows = { marked(segmentsRow("Tab row", "Pages, Search and Settings", { "Top", "Bottom" }, v.tabsOnTop ? 0u : 1u, P::kPickTabRow), "tabrow", v),
+    page.sections.push_back({ .rows = { marked(segmentsRow("Island style", "Position at the top of the screen", { "Notch", "Floating" }, v.floating ? 1u : 0u, P::kPickStyle), "islandstyle", v),
+                                        marked(segmentsRow("Tab row", "Pages, Search and Settings", { "Top", "Bottom" }, v.tabsOnTop ? 0u : 1u, P::kPickTabRow), "tabrow", v),
                                         marked(actionRow("Centre island", Glyph::Centre, P::kCentreIsland), "centre", v) } });
     return page;
 }
@@ -278,6 +279,7 @@ void shortcutsPage(WindowPage& page, const SettingsView& v)
 std::vector<SettingItem> announcedSettings()
 {
     return {
+        { "islandstyle", "" },
         { "tabrow", "" }, // decision 048
         { "covercolours", "musiccolours" }, // decision 052; on Music colours' page since 053
         { "musiccolours", "" },            // decision 053

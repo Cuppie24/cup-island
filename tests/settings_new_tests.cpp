@@ -52,6 +52,31 @@ bool dotted(const Row* r)
     });
 }
 
+void islandStyleTests()
+{
+    PanelHost h;
+    IslandState state;
+    auto apply = [&](bool floating) { state = reduce(state, IslandStyleChanged{ floating }, Ms{ 0 }); };
+    SettingsProvider settings({ .setFloating = apply });
+    settings.start(h);
+    openWindow(settings);
+    const Segments* style = itemOf<Segments>(windowRow(h, "Island style"));
+    expect(style && style->options == std::vector<std::string>{ "Notch", "Floating" } && style->picked == 0 &&
+           style->actionId == P::kPickStyle, "island style: Notch selected by default");
+    settings.onAction(fromWindow(std::string(P::kPickStyle) + "1"));
+    expect(state.floating && h.store[SettingsProvider::kStyleKey] == "floating" &&
+           itemOf<Segments>(windowRow(h, "Island style"))->picked == 1, "island style: Floating applied and saved");
+    settings.stop();
+    state = {};
+    SettingsProvider restored({ .setFloating = apply });
+    restored.start(h);
+    expect(state.floating, "island style: Floating restored on startup");
+    openWindow(restored);
+    restored.onAction(fromWindow(std::string(P::kPickStyle) + "0"));
+    expect(!state.floating && h.store[SettingsProvider::kStyleKey] == "notch", "island style: back to Notch");
+    restored.stop();
+}
+
 void tabRowTests()
 {
     // The setting: on Appearance, Top and Bottom side by side; a pick moves the row at once.
@@ -76,7 +101,7 @@ void tabRowTests()
         WindowScene scene = windowLayout(*findOpen(h), { 900, 700 }, 0, Ms{ 0 });
         const Placed* control = nullptr;
         for (const Placed& e : scene.page)
-            if (std::holds_alternative<Segments>(e.item)) control = &e;
+            if (auto* seg = std::get_if<Segments>(&e.item); seg && seg->actionId == P::kPickTabRow) control = &e;
         Rect bottom = control ? segmentFrame(*itemOf<Segments>(windowRow(h, "Tab row")), control->frame, 1) : Rect{};
         WindowHit hit = windowHitTest(scene, { scene.pane.x + bottom.x + bottom.width / 2, scene.pane.y + bottom.y + bottom.height / 2 - scene.scroll });
         expect(control && control->frame.height == tokens().segmentHeight && hit.hit && hit.hit->action.actionId == std::string(P::kPickTabRow) + "1" &&
@@ -94,7 +119,7 @@ void tabRowTests()
         Scene scene = layout(st, Ms{ 0 });
         const Placed* control = nullptr;
         for (const Placed& e : scene.elements)
-            if (std::holds_alternative<Segments>(e.item)) control = &e;
+            if (auto* seg = std::get_if<Segments>(&e.item); seg && seg->actionId == P::kPickTabRow) control = &e;
         auto f = control ? findFocusable(scene, "el:" + control->key) : std::nullopt;
         auto pressed = f ? hitTest(scene, f->point) : std::nullopt;
         expect(pressed && pressed->action.actionId == std::string(P::kPickTabRow) + "1", "segments: Enter on Top picks the next one, Bottom");
@@ -540,6 +565,7 @@ void runSettingsNewTests()
 {
     unofferedNeverNew();
     groupPiecesMeet();
+    islandStyleTests();
     tabRowTests();
     coverColoursTests();
     compactColoursTests();

@@ -1,0 +1,14 @@
+scenario: the island style follows the pill, the open card and notifications
+screen 1000        -> Idle style=notch inset=0
+style floating     -> Idle style=floating inset=10
+start music        -> Compact style=floating inset=10
+click              -> Expanded style=floating inset=10
+style notch        -> Expanded style=notch inset=0
+style floating     -> Expanded style=floating inset=10
+outside            -> Compact inset=10
+alert copied       -> Alert style=floating inset=10
+wait 3000          -> Compact inset=10
+hold
+wait 200           -> lifted=yes inset=16
+let-go             -> lifted=no style=floating inset=10
+style notch        -> Compact style=notch inset=0

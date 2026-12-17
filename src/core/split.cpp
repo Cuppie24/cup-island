@@ -8,17 +8,22 @@
 
 namespace cup {
 
+float islandTop(const IslandState& s)
+{
+    return s.floating ? tokens().floatingGap : 0;
+}
+
 Rect splitPillFrame(const IslandState& s)
 {
     const Tokens& t = tokens();
-    return { placementOf(s, Mode::Split).pillX, 0, pillWidth(s, Mode::Split), t.compactSize.y };
+    return { placementOf(s, Mode::Split).pillX, islandTop(s), pillWidth(s, Mode::Split), t.compactSize.y };
 }
 
-float splitGap()
+float splitGap(bool floating)
 {
     // Each flare is capped by its shape's height, as drawn (blob_shape.h).
     const Tokens& t = tokens();
-    if (t.flareRadius <= 0) return t.bubbleGap;
+    if (floating || t.flareRadius <= 0) return t.bubbleGap;
     return std::min(t.flareRadius, t.compactSize.y) + std::min(t.flareRadius, t.bubbleSize);
 }
 
@@ -26,7 +31,7 @@ Rect bubbleHomeFrame(const IslandState& s)
 {
     const Tokens& t = tokens();
     Rect pill = splitPillFrame(s);
-    return { pill.x + pill.width + splitGap(), pill.y + (pill.height - t.bubbleSize) / 2, t.bubbleSize, t.bubbleSize };
+    return { pill.x + pill.width + splitGap(s.floating), pill.y + (pill.height - t.bubbleSize) / 2, t.bubbleSize, t.bubbleSize };
 }
 
 bool bubbleOverPill(const IslandState& s, Vec2 drag)

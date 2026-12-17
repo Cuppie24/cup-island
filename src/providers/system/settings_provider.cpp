@@ -80,6 +80,8 @@ void SettingsProvider::start(Host& host)
     displays_ = hooks_.listDisplays ? hooks_.listDisplays() : std::vector<DisplayChoice>{};
     wantedDisplay_ = trimmed(host_->load(kDisplayKey));
     placeIsland();
+    floating_ = trimmed(host_->load(kStyleKey)) == "floating";
+    if (hooks_.setFloating) hooks_.setFloating(floating_);
     tabsOnTop_ = trimmed(host_->load(kTabRowKey)) != "bottom";
     if (hooks_.placeTabRow) hooks_.placeTabRow(tabsOnTop_);
     coverColours_ = trimmed(host_->load(kCoverColoursKey)) == "on";
@@ -136,7 +138,7 @@ void SettingsProvider::loadSeen()
     // setting is as new as the rest (none tagged), or an update from before
     // tags existed, which kept other settings (all announced ones are new).
     bool fresh = true;
-    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kAppGlassKey, kAppTransparencyKey, kWindowThemeKey })
+    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kStyleKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kAppGlassKey, kAppTransparencyKey, kWindowThemeKey })
         if (!trimmed(host_->load(key)).empty()) fresh = false;
     if (!fresh) return;
     for (const SettingItem& s : hooks_.announced) seen_.insert(s.id);
@@ -266,7 +268,13 @@ void SettingsProvider::onAction(const Action& action)
         // The page stays: the next recolour shows the new speed.
         if (*at <= 2 && hooks_.setFadeSpeed) pickFade(*at == 0 ? FadeSpeed::Fast : *at == 2 ? FadeSpeed::Slow : FadeSpeed::Medium);
     }
-    else if (auto at = choiceIndex(id, settings_action::kPickTabRow)) {
+    else if (auto at = choiceIndex(id, settings_action::kPickStyle)) {
+        if (*at > 1) return;
+        floating_ = *at == 1;
+        host_->save(kStyleKey, floating_ ? "floating" : "notch");
+        if (hooks_.setFloating) hooks_.setFloating(floating_);
+        publish();
+    } else if (auto at = choiceIndex(id, settings_action::kPickTabRow)) {
         if (*at <= 1) placeTabRow(*at == 0); // picked in place (decision 093): the island shows where the row went
     }
     else if (id == settings_action::kBack) {
@@ -516,7 +524,7 @@ void SettingsProvider::placeIsland()
 SettingsView SettingsProvider::view() const
 {
     SettingsView v{ .page = page_, .theme = theme_, .shortcuts = shortcuts_, .recording = recording_,
-                    .shortcutNote = shortcutNote_, .version = hooks_.version, .tabsOnTop = tabsOnTop_, .announced = hooks_.announced };
+                    .shortcutNote = shortcutNote_, .version = hooks_.version, .floating = floating_, .tabsOnTop = tabsOnTop_, .announced = hooks_.announced };
     if (hooks_.checkForUpdates) v.update = updateNote_;
     v.offer = offer_;
     v.opensPages = static_cast<bool>(hooks_.openPage);
