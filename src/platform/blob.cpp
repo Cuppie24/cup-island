@@ -85,6 +85,19 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     buildGlow(c, background); // over the fill: the cover's colour from the bottom edge (decision 090)
     buildRim(c);
 
+    // White belongs to the thin handle only. Keep the underlying gradient
+    // and glass intact, even if a recolour interrupts a collapse.
+    auto line = c.CreateShapeVisual();
+    shape_.InsertScalar(L"LineWhite", 0.0f);
+    shape_.InsertVector2(L"LineLimit", toFloat2(tokens().handleHoverSize));
+    bind(c, line, L"Size", L"pill.Size", body_, shape_);
+    // Gate on live size as well as time: a reversal can start on any frame.
+    bind(c, line, L"Opacity",
+         L"shape.LineWhite * Clamp(3 - 2 * Max(pill.Size.X / Max(1, shape.LineLimit.X), "
+         L"pill.Size.Y / Max(1, shape.LineLimit.Y)), 0, 1)", body_, shape_);
+    addBackground(c, line, shape_, c.CreateColorBrush(toUiColor(Color{ 255, 255, 255 })));
+    body_.Children().InsertAtTop(line);
+
     // Content lives in a container clipped to the shape's live size, so new
     // content fading in during a grow morph never shows outside it.
     content_ = c.CreateContainerVisual();
@@ -125,6 +138,7 @@ void Blob::refreshAnimations(bool coloursOnly)
         shadow_.BlurRadius(t.shadowBlur);
         shadow_.Offset(toFloat3(t.shadowOffset));
     }
+    shape_.InsertVector2(L"LineLimit", { std::max(t.handleSize.x, t.handleHoverSize.x), std::max(t.handleSize.y, t.handleHoverSize.y) });
     shape_.InsertScalar(L"MaxRadius", t.maxCornerRadius);
     shape_.InsertScalar(L"FlareRadius", t.flareRadius);
     shape_.InsertScalar(L"GlowHeight", glowNow().height); // going out, the reach it has (decision 173)
@@ -187,11 +201,6 @@ Color Blob::fillColor(Color color) const
 
 void Blob::fadeFill(Ms duration)
 {
-    if (handle_) {
-        constexpr Color line{ 255, 255, 255 };
-        fade(fill_, line, line, duration);
-        return;
-    }
     fade(fill_, fillColor(leftColor(highlighted_)), fillColor(rightColor(highlighted_)), duration);
 }
 

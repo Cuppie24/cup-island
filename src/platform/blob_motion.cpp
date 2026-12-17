@@ -96,10 +96,14 @@ void Blob::setFloating(const Scene& scene, const Motion& motion)
     bool handleChanged = handle_ != scene.handle;
     if (handleChanged) {
         handle_ = scene.handle;
-        Ms duration = tokens().reducedMotion ? tokens().reducedMotionDuration : tokens().handleFillDuration;
         applyShadow();
-        applyGlass(duration);
-        fadeFill(duration);
+        const Tokens& t = tokens();
+        auto fade = handleFade(motion, handle_, t);
+        auto white = compositor_.CreateScalarKeyFrameAnimation();
+        white.DelayTime(fade.delay);
+        white.InsertKeyFrame(1.0f, handle_ ? 1.0f : 0.0f, easingFor(compositor_, t.recolorEase));
+        white.Duration(std::max(fade.duration, Ms{ 1 }));
+        shape_.StartAnimation(L"LineWhite", white);
     }
     if (scene.floating == floating_ && scene.floatingDesktop == floatingDesktop_) {
         if (handleChanged) fadeGlow(motion.duration);

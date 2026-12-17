@@ -23,7 +23,7 @@ struct Motion {
     // higher is snappier and more front-loaded.
     float settle = 6;
     MorphCurve curve = MorphCurve::Spring;
-    Ms heightDuration{ 0 }; // Handle: vertical motion finishes before the width settles
+    Ms heightDuration{ 0 }; // vertical clock before the horizontal return is extended
     bool shrinking = false; // on collapse only the horizontal axis springs past its target
     bool operator==(const Motion&) const = default;
 };
@@ -75,6 +75,10 @@ bool alertPulses(const Scene& was, const Scene& next, const Tokens& t);
 // start arriving: when the growing pill is contentRevealAt of the way there
 // along `morph`. At once when it shrinks, doesn't change, or motion is reduced.
 Ms revealDelay(const Motion& morph, Rect from, Rect to, const Tokens& t);
+
+// The white handle fades in once the collapsing island reaches line height.
+struct HandleFade { Ms delay, duration; };
+HandleFade handleFade(const Motion& motion, bool hiding, const Tokens& t);
 
 // New content arriving, top row first: each row's delay after the first, by
 // each element's top (in the order given). Rows past contentStaggerRows wait

@@ -40,6 +40,15 @@ float bounceFor(float share)
     return 1.0f - -l / std::sqrt(std::numbers::pi_v<float> * std::numbers::pi_v<float> + l * l);
 }
 
+// First reversal of the damped spring, in fractions of its original duration.
+float firstPeak(const Motion& m)
+{
+    float zeta = dampingOf(m.bounce);
+    if (1 - zeta < kCritical) return 1;
+    float omegaD = std::max(m.settle, 1.0f) / zeta * std::sqrt(1 - zeta * zeta);
+    return std::min(1.0f, std::numbers::pi_v<float> / omegaD);
+}
+
 float area(Rect r) { return r.width * r.height; }
 
 } // namespace
@@ -67,10 +76,8 @@ float verticalProgress(const Motion& m, float t)
     if (m.shrinking && m.curve == MorphCurve::Spring) {
         // Follow the same spring up to the first horizontal reversal. Scale
         // that stroke to the target height, then hold it as the sides rebound.
-        float zeta = dampingOf(m.bounce);
-        if (1 - zeta < kCritical) return springProgress(m, t);
-        float omegaD = std::max(m.settle, 1.0f) / zeta * std::sqrt(1 - zeta * zeta);
-        float peak = std::min(1.0f, std::numbers::pi_v<float> / omegaD);
+        float peak = firstPeak(m);
+        if (m.heightDuration > Ms{ 0 }) t *= float(m.duration.count()) / float(m.heightDuration.count());
         if (t >= peak) return 1;
         return springProgress(m, t) / springProgress(m, peak);
     }
@@ -84,7 +91,18 @@ float morphProgress(const Motion& m, float t)
 {
     if (m.curve == MorphCurve::Handle)
         return m.bounce > 0 ? springProgress(m, t) : cubicBezierEase({ { 0.22f, 1.24f }, { 0.35f, 1 } }, t);
-    if (m.curve == MorphCurve::Spring) return springProgress(m, t);
+    if (m.curve == MorphCurve::Spring) {
+        if (!m.shrinking || m.heightDuration <= Ms{ 0 }) return springProgress(m, t);
+        // Keep the inward stroke on its original clock. Only the return
+        // gets extra time, with zero velocity and acceleration at rest.
+        float rate = float(m.duration.count()) / float(m.heightDuration.count());
+        float peak = firstPeak(m);
+        if (t * rate <= peak) return springProgress(m, t * rate);
+        if (t >= 1) return 1;
+        float remaining = (1 - t) / (1 - peak / rate);
+        float ease = remaining * remaining * remaining * (4 - 3 * remaining);
+        return 1 + (springProgress(m, peak) - 1) * ease;
+    }
     float u = std::clamp(t, 0.0f, 1.0f);
     if (m.curve == MorphCurve::Anticipate) {
         // Four samples wind up, then a damped spring starts at rest.
@@ -149,7 +167,7 @@ Motion morphMotion(Rect from, Rect to, const Tokens& t)
         motion.settle = t.morphShrinkSettle;
         // Limit the squeeze of a narrow handle independently of card height.
         if (from.width > to.width) {
-            float limit = bounceFor(0.24f * to.width / (from.width - to.width));
+            float limit = bounceFor(0.22f * to.width / (from.width - to.width));
             if (motion.bounce > limit) {
                 // Keep the same time to the first reversal as damping increases.
                 // Jumping directly to the opening spring's settle made short
@@ -202,6 +220,21 @@ Ms revealDelay(const Motion& morph, Rect from, Rect to, const Tokens& t)
     return morph.duration;
 }
 
+HandleFade handleFade(const Motion& motion, bool hiding, const Tokens& t)
+{
+    if (t.reducedMotion) return { Ms{ 0 }, t.reducedMotionDuration };
+    if (!hiding || !motion.shrinking) return { Ms{ 0 }, t.handleFillDuration };
+    // Match the compositor's first settled height sample. The width can
+    // still rebound while the white fades in.
+    for (int i = 1; i < kSpringKeyframes; ++i) {
+        if (verticalProgress(motion, float(i) / kSpringKeyframes) < 1) continue;
+        Ms delay = std::chrono::ceil<Ms>(std::chrono::duration<float, std::milli>(
+            float(motion.duration.count()) * i / kSpringKeyframes));
+        return { delay, std::min(t.handleFillDuration, motion.duration - delay) };
+    }
+    return { motion.duration, t.handleFillDuration };
+}
+
 std::vector<Ms> staggerDelays(const std::vector<float>& tops, const Tokens& t)
 {
     std::vector<Ms> delays(tops.size(), Ms{ 0 });
@@ -243,6 +276,12 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
             motion.morph = Motion{ t.handleWidthDuration, bounce, t.morphSpringSettle, MorphCurve::Handle, t.handleHeightDuration };
         }
         motion.reveal = next.handle ? Ms{ 0 } : t.handleContentDelay;
+    }
+    if (was.mode == Mode::Expanded && compact(next.mode) && motion.morph.shrinking &&
+        motion.morph.curve == MorphCurve::Spring && motion.morph.duration < t.morphShrinkMax && firstPeak(motion.morph) < 1) {
+        auto& close = motion.morph;
+        close.heightDuration = close.duration;
+        close.duration += std::min(close.duration / 8, t.morphShrinkMax - close.duration);
     }
     auto carried = [](const Scene& s) { return s.bubble && s.bubble->dragCentre; };
     if (was.detached && !next.lifted) {

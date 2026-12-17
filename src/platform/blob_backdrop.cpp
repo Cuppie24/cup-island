@@ -285,7 +285,7 @@ void Blob::applyGlass(Ms duration)
     // Transparency pick fades it too. Solid, it's opaque under the body.
     // Liquid glass keeps its own brightness in hand (glassLiquidDim): the clearer opacities.
     if (!twin_) return;
-    float base = glassShown_ && !handle_ ? glassShare(t, liquidShown_ || glassLook_ != Look::Plain) : 1.0f;
+    float base = glassShown_ ? glassShare(t, liquidShown_ || glassLook_ != Look::Plain) : 1.0f;
     auto tint = compositor_.CreateScalarKeyFrameAnimation();
     tint.InsertKeyFrame(1.0f, base, easingFor(compositor_, t.morphEase));
     tint.Duration(std::max(duration, Ms{ 1 }));

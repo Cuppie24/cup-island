@@ -55,7 +55,7 @@ void morphTests()
     Motion grow = morphMotion(idle, card, t), shrink = morphMotion(card, idle, t);
     expect(grow.bounce == t.morphGrowBounce, "growing overshoots");
     expect(shrink.bounce > grow.bounce && shrink.bounce < t.morphShrinkBounce &&
-           overshootOf(shrink.bounce) * (card.width - idle.width) <= 0.24f * idle.width + 0.01f,
+           overshootOf(shrink.bounce) * (card.width - idle.width) <= 0.22f * idle.width + 0.01f,
            "narrow idle pill keeps a stronger horizontal spring within its squeeze limit");
     Motion nudge = morphMotion(idle, { 186, 0, 168, 28 }, t);
     expect(nudge.duration > t.morphGrowShortest && nudge.duration < grow.duration, "a short way takes less");
@@ -231,17 +231,40 @@ void handleAndDragTests()
         }
         expect(near(lastY, 1) && peakX > 1.03f, "horizontal shrink overshoots by at least three percent");
     }
+    for (auto source : { card, pill }) {
+        Motion hide = sceneMotion(source, line, {}, t).morph;
+        auto fade = handleFade(hide, true, t);
+        expect(fade.delay > Ms{ 0 } && verticalProgress(hide, float(fade.delay.count()) / float(hide.duration.count())) == 1,
+               "white waits for line height on both card and pill collapse");
+        expect(fade.duration > Ms{ 0 } && fade.delay + fade.duration <= hide.duration, "white settles with the rebound");
+        expect(handleFade(hide, false, t).delay == Ms{ 0 }, "a reversal starts clearing white immediately");
+        Tokens reduced = t;
+        reduced.reducedMotion = true;
+        expect(handleFade(hide, true, reduced).delay == Ms{ 0 }, "reduced motion skips the wait");
+    }
     Scene compact;
     compact.mode = Mode::Compact;
     compact.size = t.compactSize;
     Motion toPill = sceneMotion(card, compact, {}, t).morph;
-    float inset = (card.size.x - compact.size.x) * (morphProgress(toPill, 0.5f) - 1) / 2;
-    expect(inset >= 10 && inset <= 13 && near(verticalProgress(toPill, 0.5f), 1),
-           "compact rebound is softer than the 22 px squeeze in 0.18.3");
+    float reversal = 0.5f * float(toPill.heightDuration.count()) / float(toPill.duration.count());
+    float inset = (card.size.x - compact.size.x) * (morphProgress(toPill, reversal) - 1) / 2;
+    expect(inset >= 10 && inset <= 11 && near(verticalProgress(toPill, 0.5f), 1),
+           "compact rebound travels 10–11 px per side at the first reversal");
     for (auto target : { compact, pill, line }) {
         auto close = sceneMotion(card, target, {}, t).morph;
-        expect(verticalProgress(close, 1.0f / 3) < 0.95f && near(verticalProgress(close, 0.5f), 1),
-               "the inward stroke takes half the collapse even when the squeeze is capped");
+        auto original = morphMotion(interactiveBounds(card), interactiveBounds(target), t);
+        float rate = float(original.duration.count()) / float(close.duration.count());
+        expect(close.duration > original.duration && close.duration <= t.morphShrinkMax &&
+               near(verticalProgress(close, 0.33f * rate), verticalProgress(original, 0.33f)) &&
+               near(morphProgress(close, 0.5f * rate), morphProgress(original, 0.5f)),
+               "only the return gets extra time, preserving the squeeze");
+        float previous = morphProgress(close, 0.5f);
+        for (int i = kSpringKeyframes / 2 + 1; i <= kSpringKeyframes; ++i) {
+            float x = morphProgress(close, float(i) / kSpringKeyframes);
+            expect(x <= previous && x >= 1, "the return settles without a second kick");
+            previous = x;
+        }
+        expect(previous == 1 && morphProgress(close, 0.99f) < 1.00001f, "the sides glide to rest");
     }
     for (auto source : { line, pill }) {
         auto open = sceneMotion(source, card, {}, t).morph;

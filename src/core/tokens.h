@@ -483,7 +483,7 @@ struct Tokens {
     Bezier morphEase{ { 0.16f, 1.0f }, { 0.30f, 1.0f } };
     // The pill's morph (decision 080, core/motion.h): a spring, settled by the
     // end of its time. Bounce 0 never goes past; 0.25 goes about 3% past and
-    // back. Growing overshoots a little, shrinking doesn't. Its time grows with
+    // back. Shrinking overshoots horizontally only. Its time grows with
     // the square root of how far it goes: the shortest for none, the reference
     // at morphReferenceDistance, never more than the max (only a guard).
     Ms morphGrowShortest{ 220 };
@@ -493,8 +493,8 @@ struct Tokens {
     Ms morphShrinkShortest{ 240 };
     Ms morphShrinkReference{ 390 };
     Ms morphShrinkMax{ 480 };
-    float morphShrinkBounce = 0.44f;
-    float morphShrinkSettle = 4.3f; // preserve the rebound time as horizontal bounce increases
+    float morphShrinkBounce = 0.42f;
+    float morphShrinkSettle = 4.53f; // first rebound halfway through the collapse
     float morphReferenceDistance = 500;
     float morphSpringSettle = 7; // how front-loaded the spring is: 8.5 felt rushed on big morphs, 6 slow on all
     // Small things settling with a hint of overshoot: the tab marker gliding,
