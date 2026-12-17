@@ -48,10 +48,8 @@ void Blob::buildShadow(Compositor const& c, ContainerVisual const& parent)
     // re-blurred the shadow on every frame of anything animating inside it
     // (the equalizer, a swimming title, the progress bar): all the time music
     // played, which was enough GPU load to make audio stutter. The twin only
-    // changes when the shape does (morph, press, drag). It sits right under
-    // the body with the same colours, always opaque (solid_): solid, it's
-    // never seen; as glass, its layer, see-through, is the tint over the
-    // glass (decision 097).
+    // changes when the shape or fill does. Blob::build adds the fill and
+    // ears to this twin, whose layer doubles as the glass tint (decision 097).
     outline_ = c.CreateShapeVisual();
     // Antialiased in its snapshot too (decision 133). Drawn as the snapshot's
     // root, the twin has no parent to inherit a border mode from, and Inherit
@@ -61,12 +59,6 @@ void Blob::buildShadow(Compositor const& c, ContainerVisual const& parent)
     bind(c, outline_, L"Size", L"pill.Size", body_, shape_);
     bind(c, outline_, L"Offset", L"pill.Offset", body_, shape_);
     // Not its Scale: that's its layer's, below (decision 097).
-    addBackground(c, outline_, shape_, solid_.gradient);
-    // Always overlapping the body, even as glass: the twin is the glass's
-    // mask, and a seam in it let the desktop through between the island and
-    // its corners whenever it sat between pixels, mid-motion (decision 097).
-    addEars(c, outline_, shape_, solid_.leftEar, solid_.rightEar, L"1");
-
     snapshot_ = c.CreateVisualSurface(); // live: re-rendered as the outline changes, on the compositor
     snapshot_.SourceVisual(outline_);
     // As wide as the body plus its ears (decision 025), so the shadow follows their curve.
