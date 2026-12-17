@@ -146,9 +146,17 @@ Motion morphMotion(Rect from, Rect to, const Tokens& t)
                    std::clamp(shrinks ? t.morphShrinkBounce : t.morphGrowBounce, 0.0f, kMaxBounce), t.morphSpringSettle };
     if (shrinks) {
         motion.shrinking = true;
+        motion.settle = t.morphShrinkSettle;
         // Limit the squeeze of a narrow handle independently of card height.
-        if (from.width > to.width)
-            motion.bounce = std::min(motion.bounce, bounceFor(0.30f * to.width / (from.width - to.width)));
+        if (from.width > to.width) {
+            float limit = bounceFor(0.30f * to.width / (from.width - to.width));
+            if (motion.bounce > limit) {
+                // A narrower target requires more damping. Keep enough time
+                // for the rebound instead of pushing the peak to the last frame.
+                motion.bounce = limit;
+                motion.settle = std::max(motion.settle, t.morphSpringSettle);
+            }
+        }
         return towardSize(motion, { to.width, to.height });
     }
     // Going past the end downward must stay on the canvas: the render layer

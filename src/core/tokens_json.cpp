@@ -342,6 +342,7 @@ const Field kFields[] = {
     { "morphShrinkReferenceMs", &Tokens::morphShrinkReference },
     { "morphShrinkMaxMs", &Tokens::morphShrinkMax },
     { "morphShrinkBounce", &Tokens::morphShrinkBounce },
+    { "morphShrinkSettle", &Tokens::morphShrinkSettle },
     { "morphReferenceDistance", &Tokens::morphReferenceDistance },
     { "morphSpringSettle", &Tokens::morphSpringSettle },
     { "settleEase", &Tokens::settleEase },
@@ -688,7 +689,7 @@ Tokens scaleTokens(const Tokens& t, float displayScale)
                n == "glassLiquidDim" || n == "glassLiquidSaturation" || // shares (decision 165)
                n.starts_with("glassDarken") ||                        // a colour scale and lift (decision 100)
                (n.starts_with("glass") && n.ends_with("Luminosity")) || // shares of an opacity (decision 100)
-               n.ends_with("Bounce") || n == "contentArriveScale" || n == "contentRevealAt" || n == "morphSpringSettle" || n == "pickerMoveSnap" || n == "alertPulseScale" || // shares (decision 080)
+               n.ends_with("Bounce") || n == "contentArriveScale" || n == "contentRevealAt" || n == "morphSpringSettle" || n == "morphShrinkSettle" || n == "pickerMoveSnap" || n == "alertPulseScale" || // shares (decision 080)
                n == "lineHoverScale" || n == "noteHoverScale" || // scales, not lengths
                n.starts_with("lyricScrollHold") || // shares of a line's time (decision 180)
                (n.size() > 10 && n.substr(n.size() - 10) == "FontWeight");

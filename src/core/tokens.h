@@ -491,9 +491,10 @@ struct Tokens {
     Ms morphGrowMax{ 600 };
     float morphGrowBounce = 0.27f;
     Ms morphShrinkShortest{ 180 };
-    Ms morphShrinkReference{ 320 };
+    Ms morphShrinkReference{ 390 };
     Ms morphShrinkMax{ 480 };
-    float morphShrinkBounce = 0.30f;
+    float morphShrinkBounce = 0.61f;
+    float morphShrinkSettle = 4.15f; // preserve the rebound time as horizontal bounce increases
     float morphReferenceDistance = 500;
     float morphSpringSettle = 7; // how front-loaded the spring is: 8.5 felt rushed on big morphs, 6 slow on all
     // Small things settling with a hint of overshoot: the tab marker gliding,

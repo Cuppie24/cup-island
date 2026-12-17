@@ -54,7 +54,9 @@ void morphTests()
     Rect idle{ 190, 0, 160, 28 }, card{ 0, 0, 540, 420 };
     Motion grow = morphMotion(idle, card, t), shrink = morphMotion(card, idle, t);
     expect(grow.bounce == t.morphGrowBounce, "growing overshoots");
-    expect(shrink.bounce == t.morphShrinkBounce && shrink.bounce > grow.bounce, "stronger horizontal shrink spring");
+    expect(shrink.bounce > grow.bounce && shrink.bounce < t.morphShrinkBounce &&
+           overshootOf(shrink.bounce) * (card.width - idle.width) <= 0.30f * idle.width + 0.01f,
+           "narrow idle pill keeps a stronger horizontal spring within its squeeze limit");
     Motion nudge = morphMotion(idle, { 186, 0, 168, 28 }, t);
     expect(nudge.duration > t.morphGrowShortest && nudge.duration < grow.duration, "a short way takes less");
     expect(shrink.duration < grow.duration, "shrinking is quicker than growing");
@@ -223,17 +225,25 @@ void handleAndDragTests()
             lastY = y;
             float x = morphProgress(collapse, at);
             if (x < peakX) expect(near(y, 1), "height has settled when the sides rebound");
-            expect(std::abs(x - y) < 0.06f, "width and height travel together");
+            if (x >= peakX && y < 0.99f)
+                expect(x >= y && x <= 1.25f * y, "width and height travel together");
             peakX = std::max(peakX, x);
         }
         expect(near(lastY, 1) && peakX > 1.03f, "horizontal shrink overshoots by at least three percent");
     }
+    Scene compact;
+    compact.mode = Mode::Compact;
+    compact.size = t.compactSize;
+    Motion toPill = sceneMotion(card, compact, {}, t).morph;
+    float inset = (card.size.x - compact.size.x) * (morphProgress(toPill, 8.0f / kSpringKeyframes) - 1) / 2;
+    expect(inset >= 21 && inset <= 23 && morphProgress(toPill, 0.66f) < 0.93f && near(verticalProgress(toPill, 8.0f / kSpringKeyframes), 1),
+           "visible horizontal rebound with the height at rest");
     for (auto source : { line, pill }) {
         auto open = sceneMotion(source, card, {}, t).morph;
         auto close = sceneMotion(card, source, {}, t).morph;
         expect(open.curve == MorphCurve::Spring && near(open.bounce, 0.27f) && morphProgress(open, 0.5f) > 1,
                "opening from either size gently increases the original expansion spring");
-        expect(close.curve == MorphCurve::Spring && close.bounce > 0 && morphProgress(close, 0.75f) > 1,
+        expect(close.curve == MorphCurve::Spring && close.bounce > 0 && close.shrinking,
                "closing to either size keeps the shrinking spring");
     }
 
