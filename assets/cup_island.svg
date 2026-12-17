@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Cup Island</title>
+  <defs>
+    <linearGradient id="island" x2="90%" y2="65%">
+      <stop stop-color="#46bafa"/>
+      <stop offset="1" stop-color="#3864ee"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="30" width="120" height="68" rx="34" fill="url(#island)"/>
+  <circle cx="37" cy="64" r="17" fill="#fff"/>
+  <path d="M72 59v10 M87 48v32 M102 56v16" fill="none" stroke="#fff"
+        stroke-width="9" stroke-linecap="round"/>
+</svg>

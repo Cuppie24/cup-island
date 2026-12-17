@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Productivity</title>
+  <defs>
+    <linearGradient id="timer" gradientUnits="userSpaceOnUse" x1="20" y1="20" x2="108" y2="108">
+      <stop stop-color="#728ff9"/>
+      <stop offset="1" stop-color="#7444e9"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="15">
+    <path d="M29 28.293a50 50 0 1 0 70 0 M42 67l15 15 30-32" stroke="url(#timer)"/>
+    <path d="M49 16.303a50 50 0 0 1 30 0" stroke="#879afa"/>
+  </g>
+</svg>
