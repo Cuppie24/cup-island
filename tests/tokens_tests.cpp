@@ -1,6 +1,7 @@
 // tokens.json parsing: round trip, partial files, and every kind of mistake
 // a person tuning values by hand is likely to make.
 
+#include "core/snap_bar.h"
 #include "core/tokens_json.h"
 #include "expect.h"
 
@@ -172,6 +173,28 @@ void runTokensTests()
     Tokens other = speeds;
     other.fadeSpeed = FadeSpeed::Fast;
     expect(onlyColorsDiffer(speeds, other), "a new speed rebuilds nothing");
+
+    // Snap's master switch, its top-edge option and the Windows version all matter.
+    expect(!snapBarEnabled(19045, true, true) && !snapBarEnabled(22000, true, true) &&
+           !snapBarEnabled(22621, false, true) && !snapBarEnabled(26100, true, false),
+           "Snap tint: no Snap bar, no change");
+    expect(snapBarEnabled(22621, true, std::nullopt) && snapBarEnabled(26100, true, true),
+           "Snap tint: fresh Windows 11 22H2 profile or explicitly enabled");
+    Rect layer{ -1920, 0, 1920, 612 }, window{ -1750, 600, 800, 450 };
+    expect(snapDragOver(window, { -1750, 400, 800, 450 }, layer), "drag into the layer on a second monitor");
+    expect(!snapDragOver(window, window, layer) && !snapDragOver(window, { -1750, 500, 800, 550 }, layer) &&
+           !snapDragOver(window, { -1750, 612, 800, 450 }, layer) && !snapDragOver(window, { 0, 0, 800, 450 }, layer),
+           "Snap tint: skip stationary windows, resizing and drags outside the layer");
+    Tokens snap;
+    snap.glass = false;
+    expect(snapTint(snap, true).opacity == 0, "Snap tint: solid stays solid");
+    snap.glass = true;
+    SnapTint enter = snapTint(snap, true), leave = snapTint(snap, false);
+    expect(enter.opacity > 0 && enter.opacity < 1 && enter.delay == Ms{ 0 } && enter.duration == Ms{ 120 } &&
+           leave.opacity == 0 && leave.delay == Ms{ 100 } && leave.duration == Ms{ 250 }, "Snap tint: ease in, hold and restore");
+    expect(scaleTokens(snap, 2).glassSnapOpacity == snap.glassSnapOpacity, "Snap opacity is independent of DPI");
+    snap.reducedMotion = true;
+    expect(snapTint(snap, false).duration == snap.reducedMotionDuration, "Snap tint respects reduced motion");
 
     // Glass (decision 089): the island's colours see-through by glassOpacity,
     // and only while it's on. Turning it on or off only fades the fill.

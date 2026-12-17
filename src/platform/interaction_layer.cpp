@@ -113,7 +113,7 @@ void tickMorph(Layer& layer)
         return;
     }
     // The renderer's keyframes are samples of this same curve (platform/spring_motion.h).
-    float e = springProgress(m, t), push = springCarry(m, t) * static_cast<float>(m.duration.count());
+    float e = morphProgress(m, t), push = springCarry(m, t) * static_cast<float>(m.duration.count());
     Vec2 offset = lerp(morph.fromOffset, morph.toOffset, e);
     snap(layer, lerp(morph.fromSize, morph.toSize, e), { offset.x + morph.fling.x * push, offset.y + morph.fling.y * push });
 }

@@ -54,7 +54,7 @@ bool liquidRing(const Button& button);
 bool buttonShines(const Button& button, bool filled);
 
 // Where a morph from `from` to `to` has got to, `elapsed` after it started:
-// the same spring the compositor runs (springProgress), overshoot included.
+// the same curve the compositor runs (morphProgress), overshoot included.
 Rect morphRect(Rect from, Rect to, const Motion& motion, Ms elapsed);
 
 // The pixels a frame must draw for `shapes`: around them all, `margin` wider

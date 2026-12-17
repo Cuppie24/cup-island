@@ -276,6 +276,10 @@ const Field kFields[] = {
     { "artShadowOffset", &Tokens::artShadowOffset },
     { "toastShadowBlur", &Tokens::toastShadowBlur },
     { "toastShadowOffset", &Tokens::toastShadowOffset },
+    { "glassSnapOpacity", &Tokens::glassSnapOpacity },
+    { "glassSnapInMs", &Tokens::glassSnapIn },
+    { "glassSnapHoldMs", &Tokens::glassSnapHold },
+    { "glassSnapOutMs", &Tokens::glassSnapOut },
     { "glassDenseOpacity", &Tokens::glassDenseOpacity, true }, // Transparency Low (decision 096)
     { "glassOpacity", &Tokens::glassOpacity },                 // ...Medium
     { "glassClearOpacity", &Tokens::glassClearOpacity },       // ...High

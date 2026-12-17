@@ -54,7 +54,8 @@ public:
     void setStanding(bool on);
     // On no edge at all (Scene::floating, decision 181): round all over and
     // without flares, as when it's lifted, but placed as ever.
-    void setFloating(bool on);
+    void setFloating(const Scene& scene, const Motion& motion);
+    void setSnapTint(bool on);
     void setHighlighted(bool on);            // drop target: the background lightens (decision 007)
     void setCard(bool on);                   // an open card: its glow lighter, a line of it along the bottom edge (decision 166)
     // `reveal`: new content waits this long (the morph's, decision 080).
@@ -102,8 +103,7 @@ public:
 
 private:
     void playScale(float scale, Ms duration, Bezier curve);
-    void outlineFloating(Ms duration); // floating: the rim all the way round, in pickerOutlineColor
-    void setAttached(bool on); // to the screen edge: flared top corners; off it (dragged): round
+    void setAttached(bool on, bool styleChange = false); // to the screen edge: flared top corners; off it (dragged): round
     void startFollowing(std::wstring const& expression); // Offset follows drag_ (the cursor)
     void land(Vec2 fling);                               // ...until let go: springs to offset_
 
@@ -147,6 +147,7 @@ private:
     wuc::CompositionBrush liquidBrush();            // the picture where the desktop is, cut by the outline
     bool glassTried_ = false; // made once, or failed once: not tried again
     bool glassShown_ = false;
+    Shine floatingShine_; // diagonal highlights on the same animated outline as the notch rim
     wuc::CompositionSpriteShape rim_{ nullptr };
     wuc::CompositionColorGradientStop rimTop_{ nullptr }, rimBottom_{ nullptr };
     void buildGlass();
@@ -200,6 +201,7 @@ private:
     bool leftEar_ = true, rightEar_ = true;
     bool standing_ = false;
     bool floating_ = false;
+    bool floatingDesktop_ = false;
     bool highlighted_ = false;
 };
 

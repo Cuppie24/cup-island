@@ -148,7 +148,7 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
     // morph; let go, it glides to where it lands, snapping. Placed first, so
     // the glide knows where that is.
     pill_.setStanding(scene.standing); // before it's placed: the shape it morphs as (decision 181)
-    pill_.setFloating(scene.floating);
+    pill_.setFloating(scene, motion.morph);
     pill_.place(scene.size, scene.offset, motion.morph);
     pill_.lift(scene.lifted ? std::optional<float>(scene.offset.x + scene.size.x / 2) : std::nullopt, motion.fling);
     placeLiquid(scene, motion.morph);
@@ -177,7 +177,7 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
     // While the bubble is dragged it just follows the cursor: no neck, no
     // other motion (decision 007). The neck is for budding and settling.
     const BubbleScene* bubble = scene.bubble ? &*scene.bubble : nullptr;
-    bubble_.setFloating(scene.floating);
+    bubble_.setFloating(scene, motion.morph);
     bridge_.setEnabled(!(bubble && bubble->dragCentre));
     if (bubble) {
         bubble_.place({ bubble->frame.width, bubble->frame.height }, { bubble->frame.x, bubble->frame.y }, motion.morph);

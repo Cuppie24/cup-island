@@ -19,11 +19,11 @@ Color white(float opacity) { return { 255, 255, 255, static_cast<std::uint8_t>(s
 
 } // namespace
 
-Shine makeShine(wuc::Compositor const& c)
+Shine makeShine(wuc::Compositor const& c, wuc::CompositionRoundedRectangleGeometry const& outline)
 {
     Shine shine;
     shine.width = kWidth;
-    shine.outline = c.CreateRoundedRectangleGeometry();
+    shine.outline = outline ? outline : c.CreateRoundedRectangleGeometry();
     auto brush = c.CreateLinearGradientBrush(); // corner to corner of the outline's bounds
     brush.StartPoint({ 0.0f, 0.0f });
     brush.EndPoint({ 1.0f, 1.0f });

@@ -63,17 +63,21 @@ void Blob::land(Vec2 fling)
     setAttached(!floating_);
 }
 
-void Blob::setAttached(bool on)
+void Blob::setAttached(bool on, bool styleChange)
 {
     // One after the other, never together: the ears sit on the top corners,
     // so rounding those while an ear is still there leaves a sliver of it
     // floating off the shape. Leaving the edge, the ears draw back into the
     // body first, then the corners round; landing, the reverse. The second
     // waits out the first (a delay holds the current value meanwhile).
-    Ms whole = tokens().morphDuration, first = whole * 2 / 5;
+    const Tokens& t = tokens();
+    Ms whole = t.reducedMotion ? t.reducedMotionDuration : t.morphDuration;
+    Ms first = styleChange ? whole / kFlareDivisor : whole * 2 / 5;
+    // Cubic smoothstep, matching morphProgress during the moving part.
+    Bezier ease = styleChange ? Bezier{ { 1.0f / 3, 0 }, { 2.0f / 3, 1 } } : t.morphEase;
     auto play = [&](const wchar_t* property, float to, Ms delay, Ms duration) {
         auto anim = compositor_.CreateScalarKeyFrameAnimation();
-        anim.InsertKeyFrame(1.0f, to, easingFor(compositor_, tokens().morphEase));
+        anim.InsertKeyFrame(1.0f, to, easingFor(compositor_, ease));
         anim.DelayTime(delay);
         anim.Duration(std::max(duration, Ms{ 1 }));
         shape_.StartAnimation(property, anim);
@@ -82,18 +86,14 @@ void Blob::setAttached(bool on)
     play(L"Attached", on ? 1.0f : 0.0f, on ? Ms{ 0 } : first, whole - first);
 }
 
-void Blob::setFloating(bool on)
+void Blob::setFloating(const Scene& scene, const Motion& motion)
 {
-    if (on == floating_) return;
-    floating_ = on;
-    if (!following_) setAttached(!on); // lifted or dragged, it's off the edge already, and lands attached or not below
-    // Its outline: all the way round while it floats, the rim it had when it doesn't.
-    if (on) {
-        outlineFloating(tokens().morphDuration);
-    } else {
-        applyGlass(tokens().morphDuration);
-        fadeGlow(tokens().morphDuration);
-    }
+    if (scene.floating == floating_ && scene.floatingDesktop == floatingDesktop_) return;
+    floating_ = scene.floating;
+    floatingDesktop_ = scene.floatingDesktop;
+    // Dragged shapes are already round. Landing picks up the new style.
+    if (!following_) setAttached(!floating_, motion.curve != MorphCurve::Spring);
+    fadeGlow(motion.duration);
 }
 
 void Blob::setStanding(bool on)

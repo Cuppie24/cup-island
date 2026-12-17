@@ -58,6 +58,7 @@
 #include "platform/render_layer.h"
 #include "platform/save_dialog.h"
 #include "platform/single_instance.h"
+#include "platform/snap_bar.h"
 #include "platform/stay_on_top.h"
 #include "platform/text_format.h"
 #include "platform/text_input.h"
@@ -1802,6 +1803,7 @@ int main()
 
     ShowWindow(render.hwnd, SW_SHOWNOACTIVATE);
     ShowWindow(g_inputHwnd, SW_SHOW);
+    if (render.backdrop) watchSnapBar(render.hwnd, windowsBuild(), [](bool on) { g_renderer.setSnapTint(on); });
     stayOnTop({ render.hwnd, g_inputHwnd }); // re-raised whenever another app comes to the front
     if (launched) openOwnApp(*launched, "launched"); // from Productivity's shortcut or pin (decision 198)
 
@@ -1822,6 +1824,7 @@ int main()
         TerminateProcess(GetCurrentProcess(), 0);
     }).detach();
 
+    watchSnapBar(nullptr, 0, nullptr);
     removeTrayIcon();
     app::closeAllWindows(); // providers' windows, places saved, before the Compositor goes
     // Stops Double Ctrl's keyboard-hook thread (tap_hook): left running, its

@@ -388,6 +388,11 @@ struct Tokens {
     // (acrylic's tint opacity), at each Transparency pick (decision 096):
     // Low is dense, Medium as written, High clear. Over the plain blur, where
     // Windows won't even out its brightness, it needs more (Plain).
+    // Cover part of the live backdrop while the Windows 11 Snap bar can appear.
+    float glassSnapOpacity = 0.32f; // share of the remaining transparency
+    Ms glassSnapIn{ 120 };
+    Ms glassSnapHold{ 100 };
+    Ms glassSnapOut{ 250 };
     float glassDenseOpacity = 0.3f;
     float glassOpacity = 0.1f;
     float glassClearOpacity = 0.04f;

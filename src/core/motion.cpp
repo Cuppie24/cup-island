@@ -43,6 +43,17 @@ float area(Rect r) { return r.width * r.height; }
 
 } // namespace
 
+float morphProgress(const Motion& m, float t)
+{
+    if (m.curve == MorphCurve::Spring) return springProgress(m, t);
+    // Keep the flares on the screen edge. During the rest of the move,
+    // ease both ends to a stop without overshooting above the monitor.
+    constexpr float flare = 1.0f / kFlareDivisor;
+    float start = m.curve == MorphCurve::Detach ? flare : 0.0f;
+    float u = std::clamp((t - start) / (1 - flare), 0.0f, 1.0f);
+    return u * u * (3 - 2 * u);
+}
+
 float springProgress(const Motion& m, float t)
 {
     if (t <= 0) return 0;
@@ -117,7 +128,7 @@ Ms revealDelay(const Motion& morph, Rect from, Rect to, const Tokens& t)
     constexpr int kSteps = 200;
     for (int i = 0; i <= kSteps; ++i) {
         float at = static_cast<float>(i) / kSteps;
-        if (springProgress(morph, at) >= t.contentRevealAt)
+        if (morphProgress(morph, at) >= t.contentRevealAt)
             return Ms{ std::lround(at * static_cast<float>(morph.duration.count())) };
     }
     return morph.duration;
@@ -146,7 +157,14 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
 {
     Rect from = interactiveBounds(was), to = interactiveBounds(next);
     SceneMotion motion{ morphMotion(from, to, t), {}, alertPulses(was, next, t) };
-    motion.reveal = revealDelay(motion.morph, from, to, t);
+    // A floating file-dialog card follows its window's own motion.
+    bool styleChange = was.floatingDesktop != next.floatingDesktop;
+    if (styleChange && !was.lifted && !next.lifted && !t.reducedMotion) {
+        motion.morph.duration = t.morphDuration;
+        motion.morph.bounce = 0;
+        motion.morph.curve = next.floating ? MorphCurve::Detach : MorphCurve::Dock;
+    }
+    if (!styleChange || was.mode != next.mode) motion.reveal = revealDelay(motion.morph, from, to, t);
     auto carried = [](const Scene& s) { return s.bubble && s.bubble->dragCentre; };
     if (was.lifted && !next.lifted) motion.fling = { pointer.x, 0 };
     else if (carried(was) && !carried(next)) motion.fling = pointer;

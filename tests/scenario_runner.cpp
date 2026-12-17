@@ -404,7 +404,7 @@ struct Runner {
                 std::string got = layout(state, now).floating ? "floating" : "notch";
                 if (got != *v) fail("style=" + *v + ", got " + got);
             } else if (auto v = option(word, "inset")) {
-                std::string got = std::to_string(static_cast<int>(interactiveBounds(layout(state, now)).y));
+                std::string got = std::to_string(static_cast<int>(layout(state, now).offset.y));
                 if (got != *v) fail("inset=" + *v + ", got " + got);
             } else if (auto v = option(word, "zone")) {
                 std::string got = layout(state, now, [](const Text&) { return 0.0f; }).collapseZone ? "yes" : "no";

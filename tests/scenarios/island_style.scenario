@@ -12,3 +12,10 @@ hold
 wait 200           -> lifted=yes inset=16
 let-go             -> lifted=no style=floating inset=10
 style notch        -> Compact style=notch inset=0
+
+scenario: the top edge closes a pinned floating card
+style floating
+start media        -> Compact inset=10
+click              -> Expanded zone=yes
+pin                -> stay=yes
+top-click          -> Compact stay=no inset=10

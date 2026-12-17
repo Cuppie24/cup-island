@@ -34,7 +34,7 @@ Rect morphRect(Rect from, Rect to, const Motion& motion, Ms elapsed)
 {
     if (motion.duration <= Ms{ 0 } || elapsed >= motion.duration) return to;
     float t = std::max(0.0f, static_cast<float>(elapsed.count()) / static_cast<float>(motion.duration.count()));
-    float p = springProgress(motion, t);
+    float p = morphProgress(motion, t);
     auto mix = [p](float a, float b) { return a + (b - a) * p; };
     return { mix(from.x, to.x), mix(from.y, to.y), std::max(0.0f, mix(from.width, to.width)), std::max(0.0f, mix(from.height, to.height)) };
 }
