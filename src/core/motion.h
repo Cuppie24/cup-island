@@ -12,10 +12,8 @@
 
 namespace cup {
 
-// During a style change, reserve a quarter of the time for the flares
-// while the top is flush. Four divides kSpringKeyframes exactly.
-enum class MorphCurve { Spring, Detach, Dock };
-inline constexpr int kFlareDivisor = 4;
+// The outline and position share a single ease when changing style.
+enum class MorphCurve { Spring, Smooth };
 
 // One morph: how long it runs and how far it overshoots (0 = not at all).
 struct Motion {

@@ -76,6 +76,16 @@ void runPlacementTests()
 
     s = reduce(IslandState{}, ScreenResized{ W, 1080 }, Ms{ 0 });
     s = reduce(s, IslandPressed{ 8 }, Ms{ 0 });
+    float previous = 0, step = 1;
+    for (float y = t.liftStartDistance + 1; y <= t.liftDetach; ++y) {
+        s = reduce(s, IslandDragged{ { 20, y } }, Ms{ 1 });
+        Scene pull = layout(s, Ms{ 1 });
+        float delta = pull.resistedTop - previous;
+        expect(delta > 0 && delta < step && pull.freeTop == y, "progressive resistance with a live cursor target");
+        expect(pull.offset.y == (y < t.liftDetach ? pull.resistedTop : pull.freeTop), "switch targets exactly at detachment");
+        previous = pull.resistedTop;
+        step = delta;
+    }
     s = reduce(s, IslandDragged{ { 20, 900 } }, Ms{ 1 });
     Scene low = layout(s, Ms{ 1 });
     expect(low.offset == Vec2{ 440, 900 }, "follows both axes beyond the normal canvas");

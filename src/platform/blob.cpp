@@ -60,7 +60,6 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     body_.Offset(toFloat3(offset));
     drag_ = c.CreatePropertySet();
     drag_.InsertVector2(L"Centre", { offset.x + size.x / 2, offset.y + size.y / 2 });
-    drag_.InsertScalar(L"Drop", 0.0f); // temporary correction while crossing the sticky threshold
 
     // Press-scale pivots on the middle of the top edge, so the shape stays
     // glued to the screen edge while its sides and bottom squash in.
@@ -68,7 +67,6 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     shape_.InsertScalar(L"MaxRadius", tokens().maxCornerRadius);
     shape_.InsertScalar(L"FlareRadius", tokens().flareRadius);
     shape_.InsertScalar(L"Attached", 1.0f); // hanging from the screen edge: a straight top
-    shape_.InsertScalar(L"Flare", 1.0f);    // ...and flared into it (decision 025)
     shape_.InsertScalar(L"Up", 0.0f);       // 1: standing on a window's top edge, its flat side and flares its bottom (decision 181)
     shape_.InsertScalar(L"LeftEar", 1.0f);  // per side: 0 when flush with the screen's edge (decision 026)
     shape_.InsertScalar(L"RightEar", 1.0f);

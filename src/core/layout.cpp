@@ -207,8 +207,16 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
         scene.lifted = true;
         scene.detached = state.detached;
         float height = state.screenHeight > 0 ? state.screenHeight : tokens().canvas.y;
-        float pull = scene.detached ? state.pullBase + state.pressDrag.y : 0;
-        scene.offset = { liftedCentre(state) - scene.size.x / 2, std::clamp(top + pull, top, std::max(top, height - scene.size.y)) };
+        float bottom = std::max(top, height - scene.size.y);
+        float pull = std::max(0.0f, state.pullBase + state.pressDrag.y);
+        // Small sideways wobbles stay flush. Give progressively less as
+        // the pull increases, limiting stretch even far below the edge.
+        float range = std::max(0.0f, tokens().liftDetach - tokens().liftStartDistance);
+        float stretch = std::clamp(pull - tokens().liftStartDistance, 0.0f, range);
+        float give = range > 0 ? stretch / (3 + 2 * stretch / range) : 0;
+        scene.resistedTop = std::min(top + give, bottom);
+        scene.freeTop = std::min(top + pull, bottom);
+        scene.offset = { liftedCentre(state) - scene.size.x / 2, scene.detached ? scene.freeTop : scene.resistedTop };
     } else {
         Placement at = placementOf(state, scene.mode, scene.size.x); // its real width: a wider card grows to both sides
         scene.offset = { at.pillX, top };

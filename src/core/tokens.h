@@ -358,8 +358,10 @@ struct Tokens {
     float bridgeReach = 6;        // edge gap at which the neck has thinned to nothing (< bubbleGap: none at rest)
 
     // Pull down to detach. A narrower return zone prevents chatter.
-    float liftDetach = 28;
-    float liftAttach = 16;
+    float liftStartDistance = 8;  // allow more click jitter on the pill than on the bubble
+    float liftDetach = 56;
+    float liftAttach = 32;
+    Ms liftCatchDuration{ 180 };
     float floatingGap = 10;       // Floating: space above the island at rest
     float centreSnap = 48;        // let go this close to the screen's centre: back to dead centre
     float edgeSnap = 24;          // ...this close to a side edge: flush with it (never less than flareRadius)

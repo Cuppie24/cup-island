@@ -3,7 +3,8 @@ scenario: movement starts dragging immediately, a stationary press stays a click
 screen 1000
 hold
 wait 1000                           -> Idle lifted=no
-move 3                              -> lifted=no
+move 7                              -> lifted=no
+move 5 5                            -> lifted=no
 let-go                              -> lifted=no spot=centre
 hold
 move -200                           -> lifted=yes inset=0
@@ -13,11 +14,15 @@ scenario: pull off the edge, stick again and pull away a second time
 screen 1000
 start a
 hold
-move 5 27                           -> Compact lifted=yes inset=0
-move 10 28                          -> inset=28
-move 20 21                          -> inset=21
-move 20 16                          -> inset=0 lifted=yes
-move 20 22                          -> inset=0
+move 8 0                            -> Compact lifted=yes inset=0
+move 10 20                          -> inset=3
+move 20 32                          -> inset=6
+move 20 55                          -> inset=9
+move 20 56                          -> inset=56
+move 20 33                          -> inset=33
+move 20 32                          -> inset=6 lifted=yes
+move 20 40                          -> inset=7
+move 20 0                           -> inset=0
 move 20 75                          -> inset=75
 let-go                              -> lifted=no inset=0 spot=free
 
@@ -26,7 +31,7 @@ screen 1000
 start a
 alert ping
 hold
-move 5 0                            -> Alert lifted=yes
+move 8 0                            -> Alert lifted=yes
 let-go
 click                               -> Expanded
 hold
@@ -58,7 +63,7 @@ screen 1000
 start a
 start b
 hold
-move 5 0                            -> Split lifted=yes
+move 8 0                            -> Split lifted=yes
 move 180                            # pill's right at 810, bubble's right at 850: 150 from the edge
 let-go                              -> spot=free
 hold
@@ -70,14 +75,14 @@ screen 1000
 start a
 start b
 hold
-move 5 0
+move 8 0
 drag -60 0                          -> Split dragging=no lifted=yes
 
 scenario: an alert arriving while lifted morphs it but keeps it lifted
 screen 1000
 start a
 hold
-move 5 0
+move 8 0
 alert ping                          -> Alert lifted=yes
 let-go                              -> Alert lifted=no
 
@@ -113,12 +118,12 @@ let-go                              -> lifted=no spot=left      # let go by the 
 scenario: on the new monitor it snaps as on any: by that monitor's width
 screen 1000
 hold
-move 5 0
+move 8 0
 cross 2000 400
 move 590                            # the pointer at 990: 10 from the new centre
 let-go                              -> spot=centre
 hold
-move 5 0
+move 8 0
 cross 1000 700                      # back again
 let-go                              -> spot=free
 

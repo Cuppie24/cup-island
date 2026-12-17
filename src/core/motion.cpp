@@ -46,11 +46,7 @@ float area(Rect r) { return r.width * r.height; }
 float morphProgress(const Motion& m, float t)
 {
     if (m.curve == MorphCurve::Spring) return springProgress(m, t);
-    // Keep the flares on the screen edge. During the rest of the move,
-    // ease both ends to a stop without overshooting above the monitor.
-    constexpr float flare = 1.0f / kFlareDivisor;
-    float start = m.curve == MorphCurve::Detach ? flare : 0.0f;
-    float u = std::clamp((t - start) / (1 - flare), 0.0f, 1.0f);
+    float u = std::clamp(t, 0.0f, 1.0f);
     return u * u * (3 - 2 * u);
 }
 
@@ -162,13 +158,13 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
     if (styleChange && !was.lifted && !next.lifted && !t.reducedMotion) {
         motion.morph.duration = t.morphDuration;
         motion.morph.bounce = 0;
-        motion.morph.curve = next.floating ? MorphCurve::Detach : MorphCurve::Dock;
+        motion.morph.curve = MorphCurve::Smooth;
     }
     if (!styleChange || was.mode != next.mode) motion.reveal = revealDelay(motion.morph, from, to, t);
     auto carried = [](const Scene& s) { return s.bubble && s.bubble->dragCentre; };
     if (was.detached && !next.lifted) {
         motion.morph.bounce = 0;
-        if (!t.reducedMotion && !next.floating) motion.morph.curve = MorphCurve::Dock;
+        if (!t.reducedMotion && !next.floating) motion.morph.curve = MorphCurve::Smooth;
     } else if (was.lifted && !next.lifted) motion.fling = { pointer.x, 0 };
     else if (carried(was) && !carried(next)) motion.fling = pointer;
     return motion;

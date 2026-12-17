@@ -41,16 +41,30 @@ ImplicitAnimationCollection springMorph(Compositor const& c, const Motion& motio
     return collection;
 }
 
-Vector3KeyFrameAnimation springOffset(Compositor const& c, Vec2 from, Vec2 to, const Motion& motion, Vec2 fling)
+Vector3KeyFrameAnimation springOffset(Compositor const& c, Vec2 from, Vec2 to, const Motion& motion, Vec2 fling,
+                                    CompositionPropertySet const& drag)
 {
     // The two parts of a spring add up: the way home from `from`, plus the
     // push of a throw from nothing (core springCarry, in durations: px/ms * ms).
     float reach = static_cast<float>(motion.duration.count());
     auto anim = c.CreateVector3KeyFrameAnimation();
-    anim.InsertKeyFrame(0.0f, toFloat3(from));
+    // Expression keyframes sample the blend once at animation start. A
+    // release mid-catch starts at the visible height, even on a reversal.
+    if (drag) {
+        anim.SetReferenceParameter(L"drag", drag);
+        anim.SetVector3Parameter(L"origin", toFloat3(from));
+        anim.SetVector3Parameter(L"destination", toFloat3(to));
+        anim.SetVector3Parameter(L"velocity", toFloat3(fling));
+    }
     auto linear = c.CreateLinearEasingFunction();
-    for (int i = 1; i <= kSpringKeyframes; ++i) {
+    for (int i = 0; i <= kSpringKeyframes; ++i) {
         float t = stepAt(i), home = morphProgress(motion, t), push = springCarry(motion, t) * reach;
+        if (drag && i < kSpringKeyframes) {
+            anim.InsertExpressionKeyFrame(t,
+                L"Vector3(origin.X, drag.Centre.Y + (drag.FreeY - drag.Centre.Y) * drag.Blend, 0) * " + std::to_wstring(1 - home) +
+                L" + destination * " + std::to_wstring(home) + L" + velocity * " + std::to_wstring(push), linear);
+            continue;
+        }
         anim.InsertKeyFrame(t, toFloat3({ from.x + (to.x - from.x) * home + fling.x * push, from.y + (to.y - from.y) * home + fling.y * push }), linear);
     }
     anim.Duration(atLeast1(motion.duration));

@@ -4,6 +4,7 @@
 #include "core/tokens.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace cup {
 
@@ -20,7 +21,7 @@ void dragIsland(IslandState& s, Vec2 drag)
 {
     if (!s.islandPressed) return;
     s.pressDrag = drag;
-    if (!s.lift && isDrag(drag)) {
+    if (!s.lift && std::hypot(drag.x, drag.y) >= tokens().liftStartDistance) {
         Mode m = mode(s);
         s.lift = placementOf(s, m).pillX + pillWidth(s, m) / 2;
     }

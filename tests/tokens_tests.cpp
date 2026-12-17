@@ -139,6 +139,9 @@ void runTokensTests()
     Tokens d{};
     float k = 1.5f * d.islandScale;
     Tokens x = scaleTokens(d, 1.5f);
+    expect(x.liftStartDistance == d.liftStartDistance * 1.5f && x.liftDetach == d.liftDetach * 1.5f &&
+           x.liftAttach == d.liftAttach * 1.5f && x.liftCatchDuration == d.liftCatchDuration,
+           "pill gesture distances follow display DPI independently of the island size");
     expect(x.expandedSize == Vec2{ d.expandedSize.x * k, d.expandedSize.y * k } && x.canvas.y == d.canvas.y * k, "sizes scale");
     expect(x.bodyFontSize == d.bodyFontSize * k && x.expandedPadding == d.expandedPadding * k &&
            x.dragStartDistance == d.dragStartDistance * k && x.marqueeSpeed == d.marqueeSpeed * k,

@@ -15,16 +15,16 @@ wuc::CubicBezierEasingFunction easingFor(wuc::Compositor const& c, Bezier curve)
 
 // Binds target.property to an expression that can read the body visual as
 // `pill` and the Blob's property set as `shape` (MaxRadius, FlareRadius,
-// Attached, Flare, LeftEar, RightEar, Overlap, RimInset, Up).
+// Attached, LeftEar, RightEar, Overlap, RimInset, Up).
 void bindToBlob(wuc::Compositor const& c, wuc::CompositionObject const& target, std::wstring const& property,
                 std::wstring const& expression, wuc::ShapeVisual const& body, wuc::CompositionPropertySet const& shape);
 
 // The flared top corners' size E, as an expression (decision 025): the
 // flareRadius token, no taller than the shape (none when Hidden), times
-// `Flare` (0 off the screen edge: a dragged bubble, a lifted island). Each
-// side also has its own factor, 0 where that side is flush with the screen's
-// edge (decision 026); this one, without it, is the larger of the two.
-inline const std::wstring kEarSize = L"(shape.Flare * Min(shape.FlareRadius, pill.Size.Y))";
+// a taper driven by the same value that rounds the top. Retract quickly
+// while the rounded corner's horizontal inset is still subpixel, so the
+// ears stay connected. Side factors hide the ear at a flush edge.
+inline const std::wstring kEarSize = L"(Max(0, 5 * shape.Attached - 4) * Min(shape.FlareRadius, pill.Size.Y))";
 inline std::wstring earSize(bool left) { return L"(" + kEarSize + (left ? L" * shape.LeftEar)" : L" * shape.RightEar)"); }
 
 // The body's background (straight top, rounded bottom; round all over off

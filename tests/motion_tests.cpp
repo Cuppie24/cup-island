@@ -184,15 +184,15 @@ void islandStyleMotionTests()
     Motion out = sceneMotion(notch, floating, {}, t).morph;
     Motion back = sceneMotion(floating, notch, {}, t).morph;
     expect(out.duration == t.morphDuration && back.duration == out.duration, "style: one duration for position and shape");
-    expect(morphProgress(out, 0.25f) == 0 && morphProgress(back, 0.75f) == 1, "style: flares change only at the edge");
+    expect(morphProgress(out, 0.25f) > 0 && morphProgress(back, 0.75f) < 1, "style: no delay at either end");
     float previous = 0;
     for (int i = 0; i <= kSpringKeyframes; ++i) {
         float at = float(i) / kSpringKeyframes;
         float y = morphProgress(out, at);
-        expect(y >= previous && y <= 1 && near(y, 1 - morphProgress(back, 1 - at)), "style: reversible, no overshoot");
+        expect((i == 0 || y > previous) && y <= 1 && near(y, 1 - morphProgress(back, 1 - at)), "style: reversible, no overshoot");
         previous = y;
     }
-    expect(near(morphProgress(out, 0.625f), 0.5f), "style: smooth midpoint");
+    expect(near(morphProgress(out, 0.5f), 0.5f), "style: smooth midpoint");
     t.reducedMotion = true;
     expect(sceneMotion(notch, floating, {}, t).morph.duration == t.reducedMotionDuration, "style: respect reduced motion");
 }

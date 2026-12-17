@@ -24,24 +24,27 @@ void Blob::lift(const Scene& scene, Vec2 fling)
 {
     if (!scene.lifted) return land(fling);
     const Tokens& t = tokens();
-    float previous = following_ ? centre_.y : (floating_ ? t.floatingGap : 0);
     centre_ = { scene.offset.x + scene.size.x / 2, offset_.y };
     lifted_ = true;
-    drag_.InsertVector2(L"Centre", toFloat2(centre_));
+    // Keep both targets live. Moving back across the threshold during the
+    // catch-up reverses the blend from its current value, without a jump.
+    drag_.InsertVector2(L"Centre", { centre_.x, scene.resistedTop });
+    drag_.InsertScalar(L"FreeY", scene.freeTop);
+    float stretch = std::max(t.liftDetach - t.liftStartDistance, 1.0f);
+    drag_.InsertScalar(L"Contact", floating_ ? 0.0f : std::max(0.0f, 1 - 4 * scene.resistedTop / stretch));
     if (!following_) {
-        drag_.InsertScalar(L"Drop", 0);
-        startFollowing(L"Vector3(drag.Centre.X - pill.Size.X / 2, drag.Centre.Y + drag.Drop, 0)");
+        drag_.InsertScalar(L"Blend", 0);
+        startFollowing(L"Vector3(drag.Centre.X - pill.Size.X / 2, drag.Centre.Y + (drag.FreeY - drag.Centre.Y) * drag.Blend, 0)");
+        auto contact = compositor_.CreateExpressionAnimation(L"drag.Contact * (1 - drag.Blend)");
+        contact.SetReferenceParameter(L"drag", drag_);
+        shape_.StartAnimation(L"Attached", contact);
     }
     if (scene.detached == detached_) return;
     detached_ = scene.detached;
-    // Ease out only the discontinuity at the threshold. Further cursor
-    // movement goes directly to Centre without restarting the animation.
     auto settle = compositor_.CreateScalarKeyFrameAnimation();
-    settle.InsertKeyFrame(0, previous - centre_.y);
-    settle.InsertKeyFrame(1, 0, easingFor(compositor_, t.morphEase));
-    settle.Duration(std::max(Ms{ 1 }, t.reducedMotion ? t.reducedMotionDuration : t.morphDuration * 2 / 5));
-    drag_.StartAnimation(L"Drop", settle);
-    if (!floating_) setAttached(!detached_);
+    settle.InsertKeyFrame(1.0f, detached_ ? 1.0f : 0.0f, easingFor(compositor_, t.morphEase));
+    settle.Duration(std::max(Ms{ 1 }, t.reducedMotion ? t.reducedMotionDuration : t.liftCatchDuration));
+    drag_.StartAnimation(L"Blend", settle);
 }
 
 void Blob::startFollowing(std::wstring const& expression)
@@ -66,33 +69,24 @@ void Blob::land(Vec2 fling)
     body_.ImplicitAnimations(nullptr); // so setting the resting value below doesn't start a morph of its own
     body_.Offset(toFloat3(offset_));
     body_.ImplicitAnimations(implicit_);
-    body_.StartAnimation(L"Offset", springOffset(compositor_, from, offset_, motion_, fling)); // replaces the cursor expression
-    if (!lifted_ || detached_) setAttached(!floating_, detached_ && !floating_);
+    body_.StartAnimation(L"Offset", springOffset(compositor_, from, offset_, motion_, fling, lifted_ ? drag_ : nullptr)); // replaces the cursor expression
+    setAttached(!floating_, motion_.curve == MorphCurve::Smooth);
     detached_ = false;
+    lifted_ = false;
 }
 
 void Blob::setAttached(bool on, bool styleChange)
 {
-    // One after the other, never together: the ears sit on the top corners,
-    // so rounding those while an ear is still there leaves a sliver of it
-    // floating off the shape. Leaving the edge, the ears draw back into the
-    // body first, then the corners round; landing, the reverse. The second
-    // waits out the first (a delay holds the current value meanwhile).
+    // Position and corner rounding move together for the whole transition.
+    // The flares derive from this same animated value (blob_shape.h).
     const Tokens& t = tokens();
-    Ms whole = t.reducedMotion ? t.reducedMotionDuration : t.morphDuration;
-    if (on && detached_ && styleChange) whole = motion_.duration;
-    Ms first = styleChange ? whole / kFlareDivisor : whole * 2 / 5;
-    // Cubic smoothstep, matching morphProgress during the moving part.
+    Ms duration = t.reducedMotion ? t.reducedMotionDuration : t.morphDuration;
+    if (lifted_ && !following_) duration = motion_.duration;
     Bezier ease = styleChange ? Bezier{ { 1.0f / 3, 0 }, { 2.0f / 3, 1 } } : t.morphEase;
-    auto play = [&](const wchar_t* property, float to, Ms delay, Ms duration) {
-        auto anim = compositor_.CreateScalarKeyFrameAnimation();
-        anim.InsertKeyFrame(1.0f, to, easingFor(compositor_, ease));
-        anim.DelayTime(delay);
-        anim.Duration(std::max(duration, Ms{ 1 }));
-        shape_.StartAnimation(property, anim);
-    };
-    play(L"Flare", on ? 1.0f : 0.0f, on ? whole - first : Ms{ 0 }, first);
-    play(L"Attached", on ? 1.0f : 0.0f, on ? Ms{ 0 } : first, whole - first);
+    auto anim = compositor_.CreateScalarKeyFrameAnimation();
+    anim.InsertKeyFrame(1.0f, on ? 1.0f : 0.0f, easingFor(compositor_, ease));
+    anim.Duration(std::max(duration, Ms{ 1 }));
+    shape_.StartAnimation(L"Attached", anim);
 }
 
 void Blob::setFloating(const Scene& scene, const Motion& motion)
@@ -101,7 +95,7 @@ void Blob::setFloating(const Scene& scene, const Motion& motion)
     floating_ = scene.floating;
     floatingDesktop_ = scene.floatingDesktop;
     // A detached pill stays round until landing.
-    if (!following_ || (lifted_ && !detached_)) setAttached(!floating_, motion.curve != MorphCurve::Spring);
+    if (!following_) setAttached(!floating_, motion.curve != MorphCurve::Spring);
     fadeGlow(motion.duration);
 }
 

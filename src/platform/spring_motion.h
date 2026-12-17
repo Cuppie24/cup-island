@@ -16,7 +16,8 @@ wuc::ImplicitAnimationCollection springMorph(wuc::Compositor const& c, const Mot
 // An Offset from `from` to `to` along `motion`, leaving `from` at `fling`
 // pixels per ms: a dragged shape let go carries on a little the way it was
 // thrown, then settles home. Both ends explicit (decision 008).
-wuc::Vector3KeyFrameAnimation springOffset(wuc::Compositor const& c, Vec2 from, Vec2 to, const Motion& motion, Vec2 fling);
+wuc::Vector3KeyFrameAnimation springOffset(wuc::Compositor const& c, Vec2 from, Vec2 to, const Motion& motion, Vec2 fling,
+                                          wuc::CompositionPropertySet const& drag);
 
 // Scale swelling to `peak` (about the visual's CenterPoint) and springing
 // back to 1 along `motion`: a new alert landing in a pill that keeps its size.

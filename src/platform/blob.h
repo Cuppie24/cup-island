@@ -163,7 +163,7 @@ private:
     void buildRim(wuc::Compositor const& compositor);
     void applyGlass(Ms duration); // tokens().glass: on or off, and the rim's colour and width
     wuc::CompositionPropertySet shape_{ nullptr }; // MaxRadius, FlareRadius, Attached, Flare, Left/RightEar: read by the shape expressions
-    wuc::CompositionPropertySet drag_{ nullptr };  // Centre: the cursor, while following; Drop: lifted, below the edge
+    wuc::CompositionPropertySet drag_{ nullptr };  // cursor and live drag targets
     ShapeFill fill_; // opaque on the twin, or painted directly on the body before Windows 10 1903
     Color fillColor(Color color) const;
     void fadeFill(Ms duration); // to the current colours (highlighted: the highlight's, both ends)

@@ -265,6 +265,8 @@ const Field kFields[] = {
     { "bridgeThickness", &Tokens::bridgeThickness },
     { "bridgeReach", &Tokens::bridgeReach },
     { "floatingGap", &Tokens::floatingGap },
+    { "liftStartDistance", &Tokens::liftStartDistance },
+    { "liftCatchDurationMs", &Tokens::liftCatchDuration, true },
     { "liftDetach", &Tokens::liftDetach },
     { "liftAttach", &Tokens::liftAttach },
     { "centreSnap", &Tokens::centreSnap },
@@ -684,6 +686,10 @@ Tokens scaleTokens(const Tokens& t, float displayScale)
         if (auto* f = std::get_if<float Tokens::*>(&field.member)) out.**f *= scale;
         else if (auto* v = std::get_if<Vec2 Tokens::*>(&field.member)) out.**v = { (out.**v).x * scale, (out.**v).y * scale };
     }
+    // Pointer travel should stay predictable when the user resizes the island.
+    out.liftStartDistance = t.liftStartDistance * displayScale;
+    out.liftAttach = t.liftAttach * displayScale;
+    out.liftDetach = t.liftDetach * displayScale;
     return out;
 }
 
