@@ -82,17 +82,18 @@ void PillRenderer::placeLiquid(const Scene& scene, const Motion& morph)
     const Motion atOnce{ Ms{ 0 }, 0, 0 }; // dragged: it's where the pointer is
     Vec2 size = scene.size;
     // Each shape's flared corners as apply() gives them to its Blob (setEars).
-    bool pillLeft = !scene.flushLeft, pillRight = !(scene.flushRight && !scene.bubble);
-    if (scene.lifted) liquid_.place(0, { scene.offset.x, tokens().liftDrop, size.x, size.y }, false, false, false, atOnce);
-    else liquid_.place(0, { scene.offset.x, scene.offset.y, size.x, size.y }, true, pillLeft, pillRight, towardSize(morph, size));
+    bool attached = !scene.floating;
+    bool pillLeft = attached && !scene.flushLeft, pillRight = attached && !(scene.flushRight && !scene.bubble);
+    if (scene.lifted) liquid_.place(0, { scene.offset.x, scene.offset.y, size.x, size.y }, false, false, false, atOnce);
+    else liquid_.place(0, { scene.offset.x, scene.offset.y, size.x, size.y }, attached, pillLeft, pillRight, towardSize(morph, size));
     const BubbleScene* bubble = scene.bubble ? &*scene.bubble : nullptr;
     if (bubble && bubble->dragCentre) {
         const Rect& f = bubble->frame;
         liquid_.place(1, { bubble->dragCentre->x - f.width / 2, bubble->dragCentre->y - f.height / 2, f.width, f.height }, false, false, false, atOnce);
     } else if (bubble) {
-        liquid_.place(1, bubble->frame, true, true, !scene.flushRight, morph);
+        liquid_.place(1, bubble->frame, attached, attached, attached && !scene.flushRight, morph);
     } else {
-        liquid_.place(1, { scene.bubbleTuck.x, scene.bubbleTuck.y, 0, 0 }, true, false, false, towardSize(morph, {}));
+        liquid_.place(1, { scene.bubbleTuck.x, scene.bubbleTuck.y, 0, 0 }, attached, false, false, towardSize(morph, {}));
     }
 }
 
@@ -176,6 +177,7 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
     // While the bubble is dragged it just follows the cursor: no neck, no
     // other motion (decision 007). The neck is for budding and settling.
     const BubbleScene* bubble = scene.bubble ? &*scene.bubble : nullptr;
+    bubble_.setFloating(scene.floating);
     bridge_.setEnabled(!(bubble && bubble->dragCentre));
     if (bubble) {
         bubble_.place({ bubble->frame.width, bubble->frame.height }, { bubble->frame.x, bubble->frame.y }, motion.morph);

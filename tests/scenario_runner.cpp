@@ -28,6 +28,7 @@
 //                                                                     a, b, c; update-window's are pages=, default a)
 //            publish-commands <provider> <id,id...>  run-command <caller> <provider> <id>
 //                                                                    (providers' commands, decision 160; stop-provider removes them)
+//            style notch|floating
 //            tabrow top|bottom                                                       (Settings' Tab row, decision 048)
 //            ask <card>  close-dialog                                               (a provider's dialog, decision 020)
 //            toast <card>  toast-note <card>  toast-acted  toast-hover  toast-leave (a provider's toast, decisions 071, 199, 204:
@@ -44,6 +45,7 @@
 //                     draft=<text>|empty|none  (_ for a space)  dialog=<card>|none
 //                     caret=<byte offset>  selected=<text>|none  (_ for a space)
 //                     lifted=yes|no  spot=centre|left|right|free  stay=yes|no  tabs=top|bottom
+//                     style=notch|floating  inset=<distance below screen edge>
 //                     zone=yes|no (the top band that closes, decision 108)  pill=<the shape's left edge's x, at the mode's width>
 //                     scroll=<card>/<list>:<offset>[+reveal]  carried=<row>|none  squash=yes|no (a press on empty space, decision 071)
 //                     toast=<card>|none  toasts=<n> (how many are stacked, decision 208)
@@ -292,6 +294,7 @@ struct Runner {
             static const char* names[] = { "ran", "notnow", "unknown", "own", "notallowed" };
             ran = names[static_cast<int>(runCommand(commands, windows, arg(1), arg(2), arg(3), now))];
         }
+        else if (cmd == "style") apply(IslandStyleChanged{ arg(1) == "floating" });
         else if (cmd == "tabrow") apply(TabRowPlaced{ arg(1) != "bottom" });
         else if (cmd == "edit") apply(InputFocused{ "p", arg(1), arg(2), arg(3), /* editing */ true, at(4) });
         else if (cmd == "wheel") apply(ListScrolled{ arg(1), arg(2), std::stof(arg(3)), std::stof(arg(4)), std::stof(arg(5)) });
@@ -397,6 +400,12 @@ struct Runner {
                 const char* names[] = { "centre", "left", "right", "free" };
                 std::string got = names[static_cast<int>(state.spot.dock)];
                 if (got != *v) fail("spot=" + *v + ", got " + got);
+            } else if (auto v = option(word, "style")) {
+                std::string got = layout(state, now).floating ? "floating" : "notch";
+                if (got != *v) fail("style=" + *v + ", got " + got);
+            } else if (auto v = option(word, "inset")) {
+                std::string got = std::to_string(static_cast<int>(interactiveBounds(layout(state, now)).y));
+                if (got != *v) fail("inset=" + *v + ", got " + got);
             } else if (auto v = option(word, "zone")) {
                 std::string got = layout(state, now, [](const Text&) { return 0.0f; }).collapseZone ? "yes" : "no";
                 if (got != *v) fail("zone=" + *v + ", got " + got);

@@ -57,6 +57,27 @@ void runUnitTests()
     float widest = std::max({ tokens().expandedSize.x, tokens().receptiveSize.x, tokens().alertSize.x, tokens().compactSize.x });
     expect(widest + 2 * tokens().flareRadius <= tokens().canvas.x, "the widest pill's flared corners fit the canvas");
 
+    {
+        IslandState floating = reduce(idle, IslandStyleChanged{ true }, Ms{ 0 });
+        for (const char* id : { "a", "b" })
+            floating = reduce(floating, ActivityStarted{ { .id = id } }, Ms{ 0 });
+        Scene split = layout(floating, Ms{ 0 });
+        expect(split.floating && split.bubble && split.bubble->frame.y == tokens().floatingGap &&
+               split.bubble->frame.x == split.offset.x + split.size.x + tokens().bubbleGap,
+               "floating: the bubble lines up beside the pill without flares");
+        expect(interactiveBounds(split).y == tokens().floatingGap, "floating: the gap stays outside the input window");
+    }
+
+    {
+        IslandState floating = reduce(idle, IslandStyleChanged{ true }, Ms{ 0 });
+        Content tall{ .card = CardLayout::Centred };
+        tall.expandedCenter.assign(100, row({ Text{ "row" } }));
+        floating = reduce(floating, PanelPublished{ { .id = "tall", .content = tall } }, Ms{ 0 });
+        floating = reduce(floating, CardOpened{ "tall" }, Ms{ 0 });
+        Scene card = layout(floating, Ms{ 0 });
+        expect(card.offset.y + card.size.y == tokens().canvas.y, "floating: tall cards reserve the gap above them");
+    }
+
     // Split: the gap is the two flares, so they meet in one arch (decision 025).
     expect(splitGap() == 2 * tokens().flareRadius, "the bubble sits two flares from the pill");
     {
