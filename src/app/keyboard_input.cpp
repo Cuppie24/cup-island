@@ -65,6 +65,9 @@ void switchTab(bool back)
 void run(Command command)
 {
     switch (command) {
+    case Command::ToggleHide:
+        if (g_hooks.settings) g_hooks.settings->toggleHide();
+        return;
     case Command::OpenIsland: // the default page's card (decision 170); pressed again while open, it closes, like Esc
         if (isExpanded(state())) {
             dispatch(EscapePressed{}, "shortcut");

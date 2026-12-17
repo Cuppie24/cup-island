@@ -3,6 +3,7 @@
 #include "core/tokens.h"
 
 #include <algorithm>
+#include <cmath>
 #include <sstream>
 
 namespace cup {
@@ -80,6 +81,12 @@ void SettingsProvider::start(Host& host)
     displays_ = hooks_.listDisplays ? hooks_.listDisplays() : std::vector<DisplayChoice>{};
     wantedDisplay_ = trimmed(host_->load(kDisplayKey));
     placeIsland();
+    visibility_ = { trimmed(host_->load(kHideKey)) == "on", trimmed(host_->load(kIdleKey)) != "off" };
+    if (hooks_.setVisibility) hooks_.setVisibility(visibility_);
+    int savedOffset = 0;
+    std::istringstream input(trimmed(host_->load(kOffsetKey)));
+    offset_ = input >> savedOffset && input.eof() && savedOffset >= kMinOffset && savedOffset <= kMaxOffset ? savedOffset : kDefaultOffset;
+    if (hooks_.setOffset) hooks_.setOffset(float(offset_) / kDefaultOffset);
     musicWave_ = trimmed(host_->load(kMusicWaveKey)) != "off";
     if (hooks_.setMusicWave) hooks_.setMusicWave(musicWave_);
     floating_ = trimmed(host_->load(kStyleKey)) == "floating";
@@ -140,7 +147,7 @@ void SettingsProvider::loadSeen()
     // setting is as new as the rest (none tagged), or an update from before
     // tags existed, which kept other settings (all announced ones are new).
     bool fresh = true;
-    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kStyleKey, kMusicWaveKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kAppGlassKey, kAppTransparencyKey, kWindowThemeKey })
+    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kStyleKey, kHideKey, kIdleKey, kOffsetKey, kMusicWaveKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kAppGlassKey, kAppTransparencyKey, kWindowThemeKey })
         if (!trimmed(host_->load(key)).empty()) fresh = false;
     if (!fresh) return;
     for (const SettingItem& s : hooks_.announced) seen_.insert(s.id);
@@ -214,6 +221,14 @@ void SettingsProvider::stop()
     host_ = nullptr;
 }
 
+void SettingsProvider::toggleHide()
+{
+    if (!host_) return;
+    visibility_.manual = !visibility_.manual;
+    host_->save(kHideKey, visibility_.manual ? "on" : "off");
+    if (hooks_.setVisibility) hooks_.setVisibility(visibility_);
+}
+
 void SettingsProvider::onAction(const Action& action)
 {
     if (!host_) return;
@@ -275,6 +290,18 @@ void SettingsProvider::onAction(const Action& action)
         floating_ = *at == 1;
         host_->save(kStyleKey, floating_ ? "floating" : "notch");
         if (hooks_.setFloating) hooks_.setFloating(floating_);
+        publish();
+    } else if (id == settings_action::kToggleIdleHide) {
+        visibility_.idle = !visibility_.idle;
+        host_->save(kIdleKey, visibility_.idle ? "on" : "off");
+        if (hooks_.setVisibility) hooks_.setVisibility(visibility_);
+        publish();
+    } else if (id == settings_action::kSetOffset && floating_ && std::isfinite(action.value)) {
+        int next = kMinOffset + static_cast<int>(std::lround(std::clamp(action.value, 0.0f, 1.0f) * (kMaxOffset - kMinOffset)));
+        if (next == offset_) return;
+        offset_ = next;
+        host_->save(kOffsetKey, std::to_string(next));
+        if (hooks_.setOffset) hooks_.setOffset(float(next) / kDefaultOffset);
         publish();
     } else if (id == settings_action::kToggleMusicWave) {
         musicWave_ = !musicWave_;
@@ -531,7 +558,8 @@ void SettingsProvider::placeIsland()
 SettingsView SettingsProvider::view() const
 {
     SettingsView v{ .page = page_, .theme = theme_, .shortcuts = shortcuts_, .recording = recording_,
-                    .shortcutNote = shortcutNote_, .version = hooks_.version, .floating = floating_, .musicWave = musicWave_, .tabsOnTop = tabsOnTop_, .announced = hooks_.announced };
+                    .shortcutNote = shortcutNote_, .version = hooks_.version, .floating = floating_,
+                    .hideIdle = visibility_.idle, .offset = offset_, .musicWave = musicWave_, .tabsOnTop = tabsOnTop_, .announced = hooks_.announced };
     if (hooks_.checkForUpdates) v.update = updateNote_;
     v.offer = offer_;
     v.opensPages = static_cast<bool>(hooks_.openPage);

@@ -77,6 +77,47 @@ void islandStyleTests()
     restored.stop();
 }
 
+void visibilityTests()
+{
+    PanelHost h;
+    IslandState state;
+    SettingsHooks hooks{
+        .setFloating = [&](bool on) { state = reduce(state, IslandStyleChanged{ on }, Ms{ 0 }); },
+        .setVisibility = [&](IslandVisibility v) { state = reduce(state, v, Ms{ 0 }); },
+        .setOffset = [&](float factor) { state = reduce(state, FloatingOffsetChanged{ factor }, Ms{ 0 }); }
+    };
+    SettingsProvider settings(hooks);
+    settings.start(h);
+    openWindow(settings);
+    auto* idle = itemOf<Switch>(windowRow(h, "Hide island if no activities"));
+    expect(idle && idle->on && !state.visibility.manual && layout(state, Ms{ 0 }).handle, "idle hiding defaults on, manual hiding off");
+    expect(!windowRow(h, "Floating offset"), "no floating offset in Notch");
+    settings.onAction(fromWindow(P::kToggleIdleHide));
+    expect(!layout(state, Ms{ 0 }).handle, "idle hiding can be disabled");
+    settings.onAction(fromWindow(std::string(P::kPickStyle) + "1"));
+    WindowScene scene = windowLayout(*findOpen(h), { 1000, 1000 }, 0, Ms{ 0 });
+    bool adjusted = false;
+    for (const Placed& e : scene.page) {
+        auto* bar = std::get_if<Progress>(&e.item);
+        if (!bar || bar->actionId != P::kSetOffset) continue;
+        WindowHit hit = windowHitTest(scene, { scene.pane.x + e.frame.x + e.frame.width / 2, scene.pane.y + e.frame.y + e.frame.height / 2 - scene.scroll });
+        if (hit.hit && hit.hit->action.actionId == P::kSetOffset && !hit.hit->action.providerId.empty()) {
+            settings.onAction(hit.hit->action);
+            adjusted = true;
+        }
+    }
+    expect(adjusted && h.store[SettingsProvider::kOffsetKey] == "21", "slider midpoint changes the offset");
+    settings.toggleHide();
+    settings.stop();
+    state = {};
+    SettingsProvider restored(hooks);
+    restored.start(h);
+    expect(state.visibility.manual && !state.visibility.idle, "independent visibility preferences restored");
+    restored.toggleHide();
+    expect(std::abs(layout(state, Ms{ 0 }).offset.y - 21) < 0.01f, "offset restored");
+    restored.stop();
+}
+
 void musicWaveTests()
 {
     PanelHost h;
@@ -590,6 +631,7 @@ void runSettingsNewTests()
     unofferedNeverNew();
     groupPiecesMeet();
     islandStyleTests();
+    visibilityTests();
     musicWaveTests();
     tabRowTests();
     coverColoursTests();

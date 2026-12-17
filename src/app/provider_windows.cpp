@@ -4,6 +4,7 @@
 #include "app/window_typing.h"
 
 #include "core/dialog.h"
+#include "core/hit_test.h"
 #include "core/menu.h"
 #include "core/toast.h"
 #include "core/toast_stack.h"
@@ -47,6 +48,8 @@ struct Shown {
     float scroll = 0;
     WindowScene scene;
     std::optional<Vec2> pointer;
+    struct Slider { Placed bar; Action action; };
+    std::optional<Slider> slider;
     std::optional<WindowHit> pressed; // what the button went down on
     std::string focus;                // the keyboard's stop (window_keys.h): "" until a key is pressed, and after a click
     bool keys = false;                // the keyboard is in use: a stop that goes (a page opened by Enter) hands focus to the page's first
@@ -504,6 +507,15 @@ void pressAt(Shown& s, Vec2 p)
     if (hadKeys) relayout(s); // a field let go of the keys
     WindowHit hit = windowHitTest(s.scene, p);
     if (hit.part == WindowPart::None || hit.part == WindowPart::Caption) return;
+    if (hit.hit && !s.scene.dialog) {
+        for (const Placed& item : s.scene.page) {
+            auto* bar = std::get_if<Progress>(&item.item);
+            if (item.key != hit.hit->key || !bar || !bar->level || !bar->seekable) continue;
+            s.slider = Shown::Slider{ item, hit.hit->action };
+            g_hooks.registry->route(hit.hit->action);
+            return;
+        }
+    }
     s.pressed = hit;
     if (hit.hit) {
         WindowColours colours;
@@ -591,6 +603,12 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
         if (Shown* s = find(id)) {
             s->pointer = p;
             holdToastUnder(*s);
+            if (s->slider) {
+                auto action = s->slider->action;
+                action.value = seekFraction(s->slider->bar, toPage(s->scene, p).x);
+                g_hooks.registry->route(action);
+                return;
+            }
             if (carry(*s, p)) return; // a drag (decision 129)
             pressMoved(*s, p);
             if (s->wheel) return; // a wheel open (decision 213): nothing under it lights
@@ -649,6 +667,13 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
     c.onPressRelease = [id](Vec2 p, bool inside) {
         Shown* s = find(id);
         if (!s) return;
+        if (auto slider = std::exchange(s->slider, std::nullopt)) {
+            if (inside) {
+                slider->action.value = seekFraction(slider->bar, toPage(s->scene, p).x);
+                g_hooks.registry->route(slider->action);
+            }
+            return;
+        }
         if (s->drag) { // let go: its provider moves it, unless it lands where it was or outside the window
             WindowDrag carried = *std::exchange(s->drag, std::nullopt);
             s->pick.reset();

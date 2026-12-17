@@ -645,11 +645,14 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
     s.pointer.held = true;
     s.pointer.left = false;
     g_drag = trackPointer({}, canvasPoint, now(), tokens());
-    if (!onBubble(s, canvasPoint)) {
-        // Moving the pressed pill lifts it (decision 026). Core ignores it where
-        // it can't (Expanded), and then the press is only what it always was.
-        // The dialog's island stays with its dialog (decision 181).
-        if (g_seat == Seat::Island) dispatch(IslandPressed{ canvasPoint.y }, "press");
+    // Expanded cards drag from their background or top band. Controls,
+    // tabs, text selection, lists and the file picker retain their gestures.
+    Vec2 local = toLocal(s, canvasPoint);
+    bool background = inCollapseZone(s.scene, local) ||
+        (!tabUnder(s, local) && !hitTest(s.scene, local) && !onDisabledControl(s.scene, local) && !listAt(s.scene, local));
+    if (g_seat == Seat::Island && !onBubble(s, canvasPoint) && !s.scene.handle &&
+        (s.scene.mode != Mode::Expanded || (background && !g_state.card.dialog))) {
+        dispatch(IslandPressed{ canvasPoint.y }, "press");
         if (g_state.islandPressed) s.pointer.islandPress = canvasPoint;
     }
     if (onBubble(s, canvasPoint)) {
@@ -750,6 +753,8 @@ void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
     bool moved = s.pointer.lastMove != onScreen;
     s.pointer.lastMove = onScreen;
     if (moved) s.pointer.still = false;
+    if (g_seat == Seat::Island && inside && !g_state.handleHovered && hideAtRest(g_state) &&
+        (moved || g_state.peek)) dispatch(HandleHovered{ true }, "handle entered");
     if (moved) app::menuPointerMoved(toLocal(s, canvasPoint)); // lights the menu's item under it (decision 086)
     app::menuPressMoved(toLocal(s, canvasPoint));
     if (s.pointer.islandPress || s.pointer.bubblePress) g_drag = trackPointer(g_drag, canvasPoint, now(), tokens());
@@ -799,6 +804,10 @@ void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
 // What a click does, by what it's on. The pointer's release and the keyboard's Enter share them.
 void clickTab(const std::string& id)
 {
+    if (id == kHideTab) {
+        if (g_settings) g_settings->toggleHide();
+        return;
+    }
     if (id.rfind(kPanelButtonTab, 0) == 0) { // a panel's button (decision 113): its tap action, or its card
         const Panel* panel = findPanel(g_state, id.substr(std::string(kPanelButtonTab).size()));
         if (panel && !panel->tapAction.empty()) {
@@ -1101,6 +1110,7 @@ void positionLayers(std::optional<Vec2> carriedAt = std::nullopt)
 // button isn't clicked, a scrub doesn't seek) and the pill un-squashes.
 void onLifted()
 {
+    g_island.pointer.topPress = false;
     if (!g_island.pointer.pressedKey.empty()) renderer().releaseElement(std::exchange(g_island.pointer.pressedKey, std::string{}));
     if (g_island.pointer.scrub) renderer().endScrub(std::exchange(g_island.pointer.scrub, std::nullopt)->key, std::nullopt, now());
     renderer().pressRelease(false);
@@ -1361,6 +1371,7 @@ InteractionCallbacks pointerAndKeys(Seat seat)
     callbacks.onPointerLeft = [seat] {
         At at(seat);
         g_island.pointer.at.reset();
+        if (seat == Seat::Island && g_state.handleHovered) dispatch(HandleHovered{ false }, "handle left");
         holdToastUnder(g_island);
         updateHover(g_island);
     };
@@ -1660,6 +1671,8 @@ int main()
         .installUpdate = [] { if (g_update) g_update->install(); }, // decisions 037, 152
         .openPage = openInBrowser, // What's new, and a failed update's installer (decision 152)
         .setFloating = [](bool floating) { dispatch(IslandStyleChanged{ floating }, "island style"); },
+        .setVisibility = [](IslandVisibility value) { dispatch(value, "island visibility"); },
+        .setOffset = [](float factor) { dispatch(FloatingOffsetChanged{ factor }, "floating offset"); },
         .setMusicWave = [](bool on) { dispatch(MusicWaveChanged{ on }, "music wave"); },
         .placeTabRow = [](bool top) { dispatch(TabRowPlaced{ top }, top ? "tab row on top" : "tab row at the bottom"); }, // decision 048
         .setCoverColours = setCoverColours, // decision 052

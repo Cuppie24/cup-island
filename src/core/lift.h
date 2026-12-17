@@ -17,7 +17,7 @@ void carryIsland(IslandState& s, const IslandCarried& event);
 void settleLift(IslandState& s);
 
 // --- Where things are: layout() and the bubble's drag rule ------------------
-bool canLift(Mode mode); // the pill and alerts; never Expanded (or Receptive, Hidden)
+bool canLift(Mode mode); // the pill, alerts and expanded cards
 bool isLifted(const IslandState& s);
 float screenWidthOf(const IslandState& s); // the canvas width until the platform says
 Vec2 modeSize(Mode mode);                  // the pill's size per mode, before content (a tall card) grows it

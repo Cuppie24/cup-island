@@ -28,10 +28,32 @@ void Blob::lift(const Scene& scene, Vec2 fling)
     lifted_ = true;
     // Keep both targets live. Moving back across the threshold during the
     // catch-up reverses the blend from its current value, without a jump.
-    drag_.InsertVector2(L"Centre", { centre_.x, scene.resistedTop });
-    drag_.InsertScalar(L"FreeY", scene.freeTop);
+    Vec2 target{ centre_.x, scene.resistedTop };
+    if (!following_ || t.reducedMotion || t.liftFollowDuration <= Ms{ 0 }) {
+        drag_.InsertVector2(L"Centre", toFloat2(target));
+        drag_.InsertScalar(L"FreeY", scene.freeTop);
+    } else {
+        // Retarget from the live compositor value, including between mouse
+        // messages. Stationary axes finish without a timer or another event.
+        auto ease = compositor_.CreateCubicBezierEasingFunction({ 0, 0 }, { 0.35f, 1 });
+        if (target != followTarget_) {
+            auto follow = compositor_.CreateVector2KeyFrameAnimation();
+            follow.InsertKeyFrame(1, toFloat2(target), ease);
+            follow.Duration(t.liftFollowDuration);
+            drag_.StartAnimation(L"Centre", follow);
+        }
+        if (scene.freeTop != freeTarget_) {
+            auto follow = compositor_.CreateScalarKeyFrameAnimation();
+            follow.InsertKeyFrame(1, scene.freeTop, ease);
+            follow.Duration(t.liftFollowDuration);
+            drag_.StartAnimation(L"FreeY", follow);
+        }
+    }
+    followTarget_ = target;
+    freeTarget_ = scene.freeTop;
     // Fold the notch corners as the pill yields, before the cursor catches it.
     float stretch = std::max(t.liftDetach / 3, 1.0f);
+    drag_.InsertScalar(L"HalfWidth", scene.size.x / 2);
     drag_.InsertScalar(L"Contact", floating_ ? 0.0f : std::max(0.0f, 1 - 4 * scene.resistedTop / stretch));
     if (!following_) {
         drag_.InsertScalar(L"Blend", 0);
@@ -92,6 +114,11 @@ void Blob::setAttached(bool on, bool styleChange)
 
 void Blob::setFloating(const Scene& scene, const Motion& motion)
 {
+    if (handle_ != scene.handle || handleHovered_ != scene.handleHovered) {
+        handle_ = scene.handle;
+        handleHovered_ = scene.handleHovered;
+        fadeFill(motion.duration);
+    }
     if (scene.floating == floating_ && scene.floatingDesktop == floatingDesktop_) return;
     floating_ = scene.floating;
     floatingDesktop_ = scene.floatingDesktop;

@@ -21,10 +21,13 @@
 namespace cup {
 
 // What the window's buttons send. A choice's action is its prefix and its index in the page's list.
+inline constexpr int kMinOffset = 2, kMaxOffset = 40, kDefaultOffset = 10;
 namespace settings_action {
 inline constexpr const char* kOpenWindow = "settings.window"; // its button's tap: opens the window (decision 104)
 inline constexpr const char* kOpenThemes = "theme.open";
 inline constexpr const char* kOpenShortcuts = "shortcuts.open";
+inline constexpr const char* kToggleIdleHide = "hideidle.toggle";
+inline constexpr const char* kSetOffset = "floating.offset";
 inline constexpr const char* kToggleMusicWave = "musicwave.toggle";
 inline constexpr const char* kPickStyle = "islandstyle.pick:";
 inline constexpr const char* kPickTabRow = "tabrow.pick:";     // + 0 (top) or 1 (bottom): its row's Segments (decision 093)
@@ -105,6 +108,8 @@ struct SettingsView {
     std::optional<UpdateStatus> offer;      // an update offered (by any check): the updates row says "Update and restart" (decision 091)
     bool opensPages = false;                // the app can open a page in the browser: What's new, Download installer (decision 152)
     bool floating = false;
+    bool hideIdle = true;
+    int offset = 10;
     bool musicWave = true;
     bool tabsOnTop = true;                  // the tab row's place (decision 048)
     std::optional<bool> coverColours;       // the island in the playing cover's colours (decision 052); nothing: no row

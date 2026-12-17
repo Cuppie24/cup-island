@@ -87,6 +87,8 @@ const wchar_t* codepoint(Glyph glyph)
     case Glyph::Timer: return L"";
     case Glyph::Stop: return L"\uE71A";
     case Glyph::Home: return L"\uE80F";
+    case Glyph::Eye:
+    case Glyph::EyeOff: return L"\uE890"; // View
     case Glyph::Sun: return L"\uE706";  // Brightness
     case Glyph::Moon: return L"\uE708"; // QuietHours (crescent)
     case Glyph::Copy: return L"\uE8C8";
@@ -744,6 +746,10 @@ void setIconWeight(IconWeight weight) { iconWeight = weight; }
 
 void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color, bool precise, bool designSize)
 {
+    if (glyph == Glyph::EyeOff) {
+        float d = std::min(size.x, size.y) * 0.36f;
+        dc->DrawLine({ size.x / 2 - d, size.y / 2 - d }, { size.x / 2 + d, size.y / 2 + d }, brushOf(dc, color).get(), d * 0.22f);
+    }
     if (paintSolid(dc, glyph, fontSize, size, color)) return;
     if (paintCheckbox(dc, glyph, fontSize, size, color)) return;
     if (glyph == Glyph::Grip) { // a card's drag handle: one rounded line (decision 134), not the icon font's two bars

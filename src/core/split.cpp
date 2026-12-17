@@ -10,7 +10,7 @@ namespace cup {
 
 float islandTop(const IslandState& s)
 {
-    return s.floating ? tokens().floatingGap : 0;
+    return s.floating ? tokens().floatingGap * s.floatingOffsetFactor : 0;
 }
 
 Rect splitPillFrame(const IslandState& s)

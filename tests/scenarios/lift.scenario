@@ -27,7 +27,7 @@ move 20 40                          -> inset=0
 move 20 160                         -> inset=160
 let-go                              -> lifted=no inset=0 spot=free
 
-scenario: alerts lift too; Expanded never does
+scenario: alerts and expanded cards both lift
 screen 1000
 start a
 alert ping
@@ -36,7 +36,10 @@ move 8 0                            -> Alert lifted=yes
 let-go
 click                               -> Expanded
 hold
-move 120 70                         -> Expanded lifted=no
+move 120 70                         -> Expanded lifted=yes
+move 120 200                        -> Expanded inset=200
+wait 60000                          -> Expanded lifted=yes
+let-go                              -> Expanded lifted=no inset=0 spot=free
 
 scenario: let go near the centre, it snaps back to the centre
 screen 1000

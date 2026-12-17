@@ -88,6 +88,7 @@ struct Tab {
 };
 
 // A panel's button (Panel::rowButton, decision 113): this, then the panel's id.
+inline constexpr const char* kHideTab = "#hide";
 inline constexpr const char* kPanelButtonTab = "#panel/";
 
 // Expanded's page row (decision 165): in the middle, an icon per page, always
@@ -160,6 +161,8 @@ struct Scene {
     bool standing = false;
     bool floating = false;         // on no edge at all (inside a window, decision 181): all corners round, no flares
     bool floatingDesktop = false;  // Floating style on the desktop, distinct from a file picker inside a dialog
+    bool handle = false;
+    bool handleHovered = false;
     bool lifted = false;           // being dragged
     bool detached = false;         // pulled away from the top
     float resistedTop = 0;         // both live targets for the animated handoff

@@ -105,6 +105,7 @@ const std::vector<CommandInfo>& commands()
         { Command::OpenIsland, "home", "Open the island", Chord{ .key = 'Q', .ctrl = true } }, // takes Ctrl+Q (Quit in some apps) from other apps: the user's pick (decision 032)
         { Command::OpenActivity, "activity", "Open the activity", Chord{ .key = 'Q', .ctrl = true, .alt = true } }, // decision 050
         { Command::OpenSearch, "search", "Search apps and files", Chord{ .key = kCtrl, .twice = true } }, // decision 079
+        { Command::ToggleHide, "hide", "Toggle island hiding", Chord{ .key = 'H', .ctrl = true, .alt = true } },
     };
     return all;
 }
@@ -155,6 +156,9 @@ std::string saveBindings(const Bindings& bindings)
 Bindings loadBindings(std::string_view text)
 {
     Bindings bindings = defaultBindings();
+    // Existing custom keys take precedence over the new default.
+    std::erase_if(bindings, [](const Binding& b) { return b.command == Command::ToggleHide; });
+    std::optional<Chord> hide;
     while (!text.empty()) {
         std::size_t end = text.find('\n');
         std::string_view line = text.substr(0, end);
@@ -164,8 +168,18 @@ Bindings loadBindings(std::string_view text)
         std::string id = trimmed(line.substr(0, eq));
         auto chord = parseChord(line.substr(eq + 1));
         if (!chord) continue; // unreadable: the default stays
+        if (id == infoOf(Command::ToggleHide).id) hide = chord;
         for (Binding& b : bindings)
             if (infoOf(b.command).id == id && bindingProblem(bindings, b.command, *chord).empty()) b.chord = *chord;
+    }
+    for (Chord candidate : { hide.value_or(infoOf(Command::ToggleHide).standard), infoOf(Command::ToggleHide).standard,
+                             Chord{ .key = 'H', .ctrl = true, .alt = true, .shift = true },
+                             Chord{ .key = 'I', .ctrl = true, .alt = true, .shift = true },
+                             Chord{ .key = 'U', .ctrl = true, .alt = true, .shift = true } }) {
+        if (bindingProblem(bindings, Command::ToggleHide, candidate).empty()) {
+            bindings.push_back({ Command::ToggleHide, candidate });
+            break;
+        }
     }
     return bindings;
 }

@@ -199,16 +199,20 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     scene.mode = mode(state);
     if (scene.mode == Mode::Alert && state.alert) scene.alertPosted = state.alert->postedAt;
     scene.floating = scene.floatingDesktop = state.floating;
+    if (hideAtRest(state) && !state.peek) {
+        scene.handle = scene.floating = true;
+        scene.handleHovered = state.handleHovered;
+        scene.size = state.handleHovered ? tokens().handleHoverSize : tokens().handleSize;
+        float centre = placementOf(state, scene.mode).pillX + pillWidth(state, scene.mode) / 2;
+        scene.offset = { centre - scene.size.x / 2, tokens().handleInset };
+        return scene;
+    }
     float top = islandTop(state);
     float tabSpace = tabStripSpace(state);
     scene.size = modeSize(scene.mode);
     scene.size.x = pillWidth(state, scene.mode); // wider for a line of lyrics (Content::widePill, decision 180)
     Source source = sourceFor(state, scene.mode);
     MeasureText measureText = measure ? measure : MeasureText{ estimateTextWidth };
-    if (scene.mode == Mode::Expanded && source.content && source.content->card == CardLayout::Search)
-        scene.size.x = std::min(tokens().searchCardWidth, tokens().canvas.x); // search: wider (decision 079)
-    else if (scene.mode == Mode::Expanded && source.content && source.content->wideCard)
-        scene.size.x = std::min(tokens().wideCardWidth, tokens().canvas.x); // a card that asks: wider (decision 085)
     if (scene.mode == Mode::Expanded && source.content && stacked(*source.content)) {
         scene.size.y = centredCardHeight(source, scene.size, tokens().canvas.y - top - tabSpace, measureText);
     } else if (scene.mode == Mode::Expanded && source.content) {
@@ -354,6 +358,7 @@ Scene standingOn(Scene scene, float floor)
 
 Rect pillHitBounds(const Scene& scene)
 {
+    if (scene.handle) return { scene.offset.x, 0, scene.size.x, 2 * scene.offset.y + scene.size.y };
     float top = scene.floatingDesktop && !scene.lifted && scene.mode != Mode::Hidden ? 0 : scene.offset.y;
     return { scene.offset.x, top, scene.size.x, scene.size.y + (scene.offset.y - top) };
 }

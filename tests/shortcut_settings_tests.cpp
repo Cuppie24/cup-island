@@ -86,10 +86,10 @@ void runShortcutSettingsTests()
     expect(capturing && keysOf() == "Press keys…" && noteOf() == "Press the new keys, or Esc to cancel", "keys: a click waits for new keys");
     editor.keysPressed(Chord{ .key = 'J', .ctrl = true, .alt = true });
     expect(!capturing && keysOf() == "Ctrl+Alt+J" && chordText(registered[Command::OpenIsland]) == "Ctrl+Alt+J" &&
-           savedKeys == "home=Ctrl+Alt+J\nactivity=Ctrl+Alt+Q\nsearch=Double Ctrl\n", "keys: new keys registered, shown and saved");
+           savedKeys == "home=Ctrl+Alt+J\nactivity=Ctrl+Alt+Q\nsearch=Double Ctrl\nhide=Ctrl+Alt+H\n", "keys: new keys registered, shown and saved");
     pressKeys(std::string(settings_action::kEditShortcut) + "0");
     editor.keysPressed(Chord{ .key = 'J' });
-    expect(!capturing && keysOf() == "Ctrl+Alt+J" && noteOf() == "A shortcut needs Ctrl, Alt or Win" && savedKeys == "home=Ctrl+Alt+J\nactivity=Ctrl+Alt+Q\nsearch=Double Ctrl\n",
+    expect(!capturing && keysOf() == "Ctrl+Alt+J" && noteOf() == "A shortcut needs Ctrl, Alt or Win" && savedKeys == "home=Ctrl+Alt+J\nactivity=Ctrl+Alt+Q\nsearch=Double Ctrl\nhide=Ctrl+Alt+H\n",
            "keys: a bare key aborts, saying why");
     othersHave = true;
     pressKeys(std::string(settings_action::kEditShortcut) + "0");
@@ -117,7 +117,7 @@ void runShortcutSettingsTests()
                itemOf<Button>(windowRow(sh, "Reset all to defaults"))->enabled,
            "reset: lit on the changed row and for all, dimmed on the default one");
     pressKeys(std::string(settings_action::kResetShortcut) + "0");
-    expect(keysOf() == "Ctrl+Q" && chordText(registered[Command::OpenIsland]) == "Ctrl+Q" && savedKeys == "home=Ctrl+Q\nactivity=Ctrl+Alt+Q\nsearch=Double Ctrl\n" &&
+    expect(keysOf() == "Ctrl+Q" && chordText(registered[Command::OpenIsland]) == "Ctrl+Q" && savedKeys == "home=Ctrl+Q\nactivity=Ctrl+Alt+Q\nsearch=Double Ctrl\nhide=Ctrl+Alt+H\n" &&
                !resetOf("Open the island").enabled, "reset: one row back to its default, registered and saved");
     // Swapped keys: reset one at a time, each clashes with the other's; reset all puts both back.
     pressKeys(std::string(settings_action::kEditShortcut) + "0");
@@ -133,7 +133,7 @@ void runShortcutSettingsTests()
     pressKeys(settings_action::kResetShortcuts);
     expect(!capturing && keysOf() == "Ctrl+Q" && keysIn(windowRow(sh, "Open the activity")) == "Ctrl+Alt+Q" &&
                chordText(registered[Command::OpenIsland]) == "Ctrl+Q" && chordText(registered[Command::OpenActivity]) == "Ctrl+Alt+Q" &&
-               savedKeys == "home=Ctrl+Q\nactivity=Ctrl+Alt+Q\nsearch=Double Ctrl\n" && noteOf().empty(),
+               savedKeys == "home=Ctrl+Q\nactivity=Ctrl+Alt+Q\nsearch=Double Ctrl\nhide=Ctrl+Alt+H\n" && noteOf().empty(),
            "reset all: every command back to its default, registered and saved, recording stopped");
     pressKeys(std::string(settings_action::kEditShortcut) + "0");
     editor.keysPressed(Chord{ .key = 'J', .ctrl = true, .alt = true });

@@ -178,6 +178,11 @@ Color Blob::fillColor(Color color) const
 
 void Blob::fadeFill(Ms duration)
 {
+    if (handle_) {
+        Color line = handleHovered_ ? Color{ 255, 255, 255 } : Color{ 201, 208, 228 };
+        fade(fill_, line, line, duration);
+        return;
+    }
     fade(fill_, fillColor(leftColor(highlighted_)), fillColor(rightColor(highlighted_)), duration);
 }
 

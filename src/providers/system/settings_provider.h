@@ -51,6 +51,8 @@ struct SettingsHooks {
     std::function<void()> installUpdate; // installs the offer (decisions 037, 152)
     std::function<void(const std::string&)> openPage; // a page in the browser: What's new (decision 152). Empty: no row
     std::function<void(bool floating)> setFloating;
+    std::function<void(IslandVisibility)> setVisibility;
+    std::function<void(float)> setOffset;
     std::function<void(bool)> setMusicWave;
     std::function<void(bool top)> placeTabRow; // the tab row along the card's top or bottom (decision 048)
     // The island in the playing cover's colours, or always the theme's (decision 052). Empty: no row.
@@ -93,6 +95,7 @@ public:
 
     // tokens.json was reloaded: its themes may have changed (one renamed, removed).
     void refresh();
+    void toggleHide();
     // A key pressed while captureKeys is on: the new keys for the shortcut
     // being changed, or nothing (Esc) to leave it. A chord that can't be bound
     // (no Ctrl/Alt/Win, another command's, taken by another app) changes nothing.
@@ -119,6 +122,9 @@ public:
     static constexpr const char* kDisplayKey = "display";
     static constexpr const char* kAutostartKey = "autostart";
     static constexpr const char* kShortcutsKey = "shortcuts"; // saveBindings' text
+    static constexpr const char* kHideKey = "hideisland";
+    static constexpr const char* kIdleKey = "hideidle";
+    static constexpr const char* kOffsetKey = "floatingoffset";
     static constexpr const char* kMusicWaveKey = "musicwave";
     static constexpr const char* kStyleKey = "islandstyle"; // "notch" (default) or "floating"
     static constexpr const char* kTabRowKey = "tabrow";       // "top" or "bottom" ("": top)
@@ -165,6 +171,8 @@ private:
     std::string shortcutNote_;
     UpdateNote updateNote_;
     bool floating_ = false;
+    IslandVisibility visibility_{ false, true };
+    int offset_ = kDefaultOffset;
     bool musicWave_ = true;
     bool tabsOnTop_ = true;
     bool coverColours_ = true;

@@ -54,7 +54,7 @@ void expand(IslandState& s, const std::string& id, Ms now)
 bool typing(const IslandState& s) { return s.draft && !s.draft->text.empty(); }
 
 // Busy on the island's card: typing, or a row's menu open (decision 086). It doesn't time out under them.
-bool busy(const IslandState& s) { return typing(s) || s.card.menu.has_value(); }
+bool busy(const IslandState& s) { return s.islandPressed || typing(s) || s.card.menu.has_value(); }
 
 // Is what Expanded shows still there? A card stays while its activity or its
 // panel exists: a panel's activity ending shows the dormant card (decision 009).
@@ -99,6 +99,13 @@ void settle(IslandState& s, Ms now)
     // The bubble left the screen mid-drag (an alert, an activity ended): drop the drag.
     if (s.bubbleDrag && mode(s) != Mode::Split) s.bubbleDrag.reset();
     settleLift(s);
+    if (!hideAtRest(s)) {
+        s.handleHovered = s.peek = false;
+        s.handleDue.reset();
+    } else if (s.handleDue && now >= *s.handleDue) {
+        s.peek = s.handleHovered;
+        s.handleDue.reset();
+    }
 }
 
 void onClick(IslandState& s, Ms now)
@@ -175,6 +182,16 @@ void handle(IslandState& s, const ClickedOutside&, Ms)
 {
     if (!s.stayOpen) collapse(s); // pinned: it stays over whatever was clicked (decision 046)
 }
+void handle(IslandState& s, const IslandVisibility& e, Ms) { s.visibility = e; }
+void handle(IslandState& s, const FloatingOffsetChanged& e, Ms) { s.floatingOffsetFactor = e.factor; }
+void handle(IslandState& s, const HandleHovered& e, Ms now)
+{
+    if (!hideAtRest(s) || s.handleHovered == e.over) return;
+    s.handleHovered = e.over;
+    if (e.over == s.peek) s.handleDue.reset();
+    else s.handleDue = now + (e.over ? tokens().handleRevealDelay : tokens().handleHideDelay);
+}
+
 void handle(IslandState& s, const MusicWaveChanged& e, Ms) { s.musicWave = e.on; }
 void handle(IslandState& s, const IslandStyleChanged& e, Ms) { s.floating = e.floating; }
 void handle(IslandState& s, const TabRowPlaced& e, Ms) { s.tabsOnTop = e.top; }
@@ -241,7 +258,7 @@ void handle(IslandState& s, const BubbleDragCancelled&, Ms) { s.bubbleDrag.reset
 // Moving the island along the top edge (lift.h, decision 026).
 void handle(IslandState& s, const IslandPressed& e, Ms) { pressIsland(s, e.pointerY); }
 void handle(IslandState& s, const IslandDragged& e, Ms) { dragIsland(s, e.drag); }
-void handle(IslandState& s, const IslandReleased&, Ms) { releaseIsland(s); }
+void handle(IslandState& s, const IslandReleased&, Ms now) { releaseIsland(s); s.lastPointerAt = now; }
 void handle(IslandState& s, const ScreenResized& e, Ms) { s.screenWidth = e.width; s.screenHeight = e.height; }
 void handle(IslandState& s, const IslandCarried& e, Ms) { carryIsland(s, e); }
 void handle(IslandState& s, const SpotRestored& e, Ms) { s.spot = e.spot; }
@@ -400,11 +417,18 @@ Mode mode(const IslandState& s)
     return restingMode(s);
 }
 
+bool hideAtRest(const IslandState& s)
+{
+    return (s.visibility.manual || (s.visibility.idle && s.activities.empty())) &&
+           mode(s) == restingMode(s) && !s.lift && !s.bubbleDrag;
+}
+
 std::optional<Ms> nextDeadline(const IslandState& s)
 {
     std::optional<Ms> next;
     auto consider = [&](Ms t) { if (!next || t < *next) next = t; };
 
+    if (s.handleDue) consider(*s.handleDue);
     if (s.alert) consider(s.alertUntil);
     for (const auto& a : s.activities)
         if (a.expiresAt) consider(*a.expiresAt);

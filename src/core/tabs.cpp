@@ -86,10 +86,8 @@ std::optional<TabStrip> tabStripFor(const IslandState& s, Vec2 cardSize, float n
     float w = t.rowButtonWidth, between = t.tabIconGap;
     float left = p, right = cardSize.x - p; // what the edges' buttons leave for the list
 
-    // Panels' buttons (decisions 113, 165), grey until hovered: the corner's
-    // from the right edge (Settings), then those beside them (the theme
-    // switch); the left corner's from the left edge (Search). A corner's
-    // click area takes in the card's corner.
+    // Search and theme on the left, Settings and visibility on the right.
+    // Each outer button reaches the corner of the card.
     auto panelButton = [&](const Panel& panel, Rect frame, float reachLeft, float reachRight) {
         const Activity* live = findActivity(s, panel.id);
         std::string id = kPanelButtonTab + panel.id;
@@ -99,19 +97,25 @@ std::optional<TabStrip> tabStripFor(const IslandState& s, Vec2 cardSize, float n
         strip.buttons.back().accent = shows.badgeAccent; // an update waiting, behind Settings' gear (decision 152)
         placeGlyph("button/" + panel.id, id, *panel.rowButton, frame, true, elements);
     };
-    for (Panel::RowSpot spot : { Panel::RowSpot::Corner, Panel::RowSpot::BesideCorner })
+    if (std::any_of(s.panels.begin(), s.panels.end(), [](const Panel& panel) { return panel.rowButton == Glyph::Settings; })) {
+        Rect frame{ right - w, y, w, h };
+        strip.buttons.push_back(button(kHideTab, frame, between / 2, p));
+        placeGlyph("hide", kHideTab, s.visibility.manual ? Glyph::EyeOff : Glyph::Eye, frame, !s.visibility.manual, elements);
+        right -= w + between;
+    }
+    for (const Panel& panel : s.panels) {
+        if (!panel.rowButton || panel.rowSpot != Panel::RowSpot::Corner) continue;
+        bool corner = right == cardSize.x - p;
+        panelButton(panel, { right - w, y, w, h }, between / 2, corner ? p : between / 2);
+        right -= w + between;
+    }
+    for (Panel::RowSpot spot : { Panel::RowSpot::LeftCorner, Panel::RowSpot::BesideCorner })
         for (const Panel& panel : s.panels) {
             if (!panel.rowButton || panel.rowSpot != spot) continue;
-            bool corner = right == cardSize.x - p;
-            panelButton(panel, { right - w, y, w, h }, between / 2, corner ? p : between / 2);
-            right -= w + between;
+            bool corner = left == p;
+            panelButton(panel, { left, y, w, h }, corner ? p : between / 2, between / 2);
+            left += w + between;
         }
-    for (const Panel& panel : s.panels) {
-        if (!panel.rowButton || panel.rowSpot != Panel::RowSpot::LeftCorner) continue;
-        bool corner = left == p;
-        panelButton(panel, { left, y, w, h }, corner ? p : between / 2, between / 2);
-        left += w + between;
-    }
 
     // The pages' icons, centred on the card as one group; squeezed between
     // the edges' buttons if there are too many to fit at their own size.

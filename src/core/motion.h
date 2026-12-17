@@ -13,7 +13,7 @@
 namespace cup {
 
 // The outline and position share a single ease when changing style.
-enum class MorphCurve { Spring, Smooth };
+enum class MorphCurve { Spring, Smooth, Anticipate };
 
 // One morph: how long it runs and how far it overshoots (0 = not at all).
 struct Motion {

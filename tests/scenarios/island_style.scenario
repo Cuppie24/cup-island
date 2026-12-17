@@ -29,3 +29,33 @@ wave off           -> Compact wave=off
 style floating     -> Compact wave=off
 start timer        -> Split wave=off
 wave on            -> Split wave=on
+
+scenario: automatic hiding only applies to idle, manual hiding also hides activities
+visibility off on  -> Idle handle=line
+start media        -> Compact handle=off
+visibility on on   -> Compact handle=line
+start timer        -> Split handle=line
+click              -> Expanded handle=off
+outside            -> Split handle=line
+visibility off on  -> Split handle=off
+end timer
+end media          -> Idle handle=line
+alert ping         -> Alert handle=off
+wait 3000          -> Idle handle=line
+hide               -> Hidden handle=off
+show               -> Idle handle=line
+
+scenario: dwell reveals the pill, a brief exit is forgiven
+visibility off on  -> handle=line
+hover-handle on    -> handle=wide
+wait 349           -> handle=wide
+hover-handle off   -> handle=line
+wait 350           -> handle=line
+hover-handle on
+wait 350           -> handle=off
+hover-handle off
+wait 219           -> handle=off
+hover-handle on
+wait 300           -> handle=off
+hover-handle off
+wait 220           -> handle=line

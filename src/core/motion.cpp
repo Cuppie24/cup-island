@@ -47,6 +47,15 @@ float morphProgress(const Motion& m, float t)
 {
     if (m.curve == MorphCurve::Spring) return springProgress(m, t);
     float u = std::clamp(t, 0.0f, 1.0f);
+    if (m.curve == MorphCurve::Anticipate) {
+        // Four samples wind up, then a damped spring starts at rest.
+        constexpr float windup = 4.0f / kSpringKeyframes, pull = 0.12f;
+        if (u < windup) {
+            float q = u / windup;
+            return -pull * q * q * (3 - 2 * q);
+        }
+        return (1 + pull) * springProgress(m, (u - windup) / (1 - windup)) - pull;
+    }
     return u * u * (3 - 2 * u);
 }
 
@@ -96,6 +105,9 @@ Motion morphMotion(Rect from, Rect to, const Tokens& t)
     float ms = static_cast<float>(shortest.count()) + static_cast<float>((reference - shortest).count()) * share;
     Motion motion{ std::clamp(Ms{ std::lround(ms) }, shortest, ceiling),
                    std::clamp(shrinks ? t.morphShrinkBounce : t.morphGrowBounce, 0.0f, kMaxBounce), t.morphSpringSettle };
+    // Shrinking a tall card to a pill must leave enough height for its contents.
+    if (shrinks && from.height > to.height)
+        motion.bounce = std::min(motion.bounce, bounceFor(0.12f * to.height / (from.height - to.height)));
     // Going past the end downward must stay on the canvas: the render layer
     // clips anything below it (decision 016).
     float grownDown = (to.y + to.height) - (from.y + from.height), room = t.canvas.y - (to.y + to.height);
@@ -154,11 +166,16 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
     Rect from = interactiveBounds(was), to = interactiveBounds(next);
     SceneMotion motion{ morphMotion(from, to, t), {}, alertPulses(was, next, t) };
     // A floating file-dialog card follows its window's own motion.
-    bool styleChange = was.floatingDesktop != next.floatingDesktop;
+    bool styleChange = was.floatingDesktop != next.floatingDesktop && !was.handle && !next.handle;
     if (styleChange && !was.lifted && !next.lifted && !t.reducedMotion) {
         motion.morph.duration = t.morphDuration;
+        motion.morph.bounce = 0.4f;
+        motion.morph.curve = MorphCurve::Anticipate;
+    }
+    if (was.handle || next.handle) {
         motion.morph.bounce = 0;
         motion.morph.curve = MorphCurve::Smooth;
+        if (!t.reducedMotion) motion.morph.duration = was.handle && next.handle ? t.hoverFadeDuration : t.morphDuration;
     }
     if (!styleChange || was.mode != next.mode) motion.reveal = revealDelay(motion.morph, from, to, t);
     auto carried = [](const Scene& s) { return s.bubble && s.bubble->dragCentre; };

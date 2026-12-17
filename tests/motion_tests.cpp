@@ -54,7 +54,7 @@ void morphTests()
     Rect idle{ 190, 0, 160, 28 }, card{ 0, 0, 540, 420 };
     Motion grow = morphMotion(idle, card, t), shrink = morphMotion(card, idle, t);
     expect(grow.bounce == t.morphGrowBounce, "growing overshoots");
-    expect(shrink.bounce == 0, "shrinking doesn't");
+    expect(shrink.bounce > 0 && shrink.bounce < grow.bounce, "shrinking overshoots gently");
     Motion nudge = morphMotion(idle, { 186, 0, 168, 28 }, t);
     expect(nudge.duration > t.morphGrowShortest && nudge.duration < grow.duration, "a short way takes less");
     expect(shrink.duration < grow.duration, "shrinking is quicker than growing");
@@ -184,15 +184,14 @@ void islandStyleMotionTests()
     Motion out = sceneMotion(notch, floating, {}, t).morph;
     Motion back = sceneMotion(floating, notch, {}, t).morph;
     expect(out.duration == t.morphDuration && back.duration == out.duration, "style: one duration for position and shape");
-    expect(morphProgress(out, 0.25f) > 0 && morphProgress(back, 0.75f) < 1, "style: no delay at either end");
-    float previous = 0;
-    for (int i = 0; i <= kSpringKeyframes; ++i) {
-        float at = float(i) / kSpringKeyframes;
-        float y = morphProgress(out, at);
-        expect((i == 0 || y > previous) && y <= 1 && near(y, 1 - morphProgress(back, 1 - at)), "style: reversible, no overshoot");
-        previous = y;
+    for (Motion motion : { out, back }) {
+        expect(near(morphProgress(motion, 0), 0) && near(morphProgress(motion, 1), 1), "style: settles exactly");
+        expect(morphProgress(motion, 0.15f) < 0, "style: pulls back before moving");
+        float peak = 0;
+        for (int i = 1; i <= kSpringKeyframes; ++i)
+            peak = std::max(peak, morphProgress(motion, float(i) / kSpringKeyframes));
+        expect(peak > 1 && peak < 1.2f, "style: gentle overshoot");
     }
-    expect(near(morphProgress(out, 0.5f), 0.5f), "style: smooth midpoint");
     t.reducedMotion = true;
     expect(sceneMotion(notch, floating, {}, t).morph.duration == t.reducedMotionDuration, "style: respect reduced motion");
 }

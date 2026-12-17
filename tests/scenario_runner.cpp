@@ -294,6 +294,8 @@ struct Runner {
             static const char* names[] = { "ran", "notnow", "unknown", "own", "notallowed" };
             ran = names[static_cast<int>(runCommand(commands, windows, arg(1), arg(2), arg(3), now))];
         }
+        else if (cmd == "visibility") apply(IslandVisibility{ arg(1) == "on", arg(2) == "on" });
+        else if (cmd == "hover-handle") apply(HandleHovered{ arg(1) == "on" });
         else if (cmd == "wave") apply(MusicWaveChanged{ arg(1) == "on" });
         else if (cmd == "style") apply(IslandStyleChanged{ arg(1) == "floating" });
         else if (cmd == "tabrow") apply(TabRowPlaced{ arg(1) != "bottom" });
@@ -401,6 +403,10 @@ struct Runner {
                 const char* names[] = { "centre", "left", "right", "free" };
                 std::string got = names[static_cast<int>(state.spot.dock)];
                 if (got != *v) fail("spot=" + *v + ", got " + got);
+            } else if (auto v = option(word, "handle")) {
+                Scene view = layout(state, now);
+                std::string got = view.handle ? (view.handleHovered ? "wide" : "line") : "off";
+                if (got != *v) fail("handle=" + *v + ", got " + got);
             } else if (auto v = option(word, "wave")) {
                 std::string got = state.musicWave ? "on" : "off";
                 if (got != *v) fail("wave=" + *v + ", got " + got);

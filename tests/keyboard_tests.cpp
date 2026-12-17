@@ -116,7 +116,9 @@ void runKeyboardTests()
         edit = moveFocus(keys, edit->id, Arrow::Down);
         expect(clicks(keys, edit) == std::string(P::kEditShortcut) + "1", "keys page: down again, Open the activity's row");
         edit = moveFocus(keys, edit->id, Arrow::Down);
-        expect(clicks(keys, edit) == std::string(P::kEditShortcut) + "2", "keys page: down again, search's row, the list's last stop");
+        expect(clicks(keys, edit) == std::string(P::kEditShortcut) + "2", "keys page: down again, search row");
+        edit = moveFocus(keys, edit->id, Arrow::Down);
+        expect(clicks(keys, edit) == std::string(P::kEditShortcut) + "3", "keys page: Hide island is the last shortcut");
         int scrolls = 0;
         while (auto scroll = scrollInstead(keys, edit->id, Arrow::Down)) {
             expect(scroll->delta > 0 && scroll->list == P::kShortcutList, "keys page: down at the list's last stop scrolls it");
@@ -170,7 +172,7 @@ void runKeyboardTests()
     f = moveFocus(grid, f->id, Arrow::Right);
     expect(f && f->id == "tab:c", "page row: right, the next icon");
     auto last = lastFocus(grid);
-    expect(last && last->id == std::string("tab:") + kPanelButtonTab + "gear" && nextFocus(grid, last->id)->id == "tab:b",
+    expect(last && last->id == std::string("tab:") + kHideTab && nextFocus(grid, last->id)->id == "tab:b",
            "tab: the corner's button last, then round to the first");
     expect(previousFocus(grid, "tab:c")->id == "tab:b" && previousFocus(grid, "tab:b")->id == last->id, "shift+tab: the one before, round to the last");
     expect(tabAt(*grid.tabs, f->point) && tabAt(*grid.tabs, f->point)->id == "c", "page row: an icon's point is on its button");

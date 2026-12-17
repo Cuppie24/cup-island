@@ -272,6 +272,9 @@ struct ListDragMoved { float y = 0; };
 struct ListDragEnded {};                 // dropped (the app sends the move first) or cancelled
 struct StayOpenToggled {};               // Expanded's pin, at the tab row's right end (decision 046)
 struct IslandStyleChanged { bool floating; };
+struct IslandVisibility { bool manual = false; bool idle = false; };
+struct HandleHovered { bool over; };
+struct FloatingOffsetChanged { float factor; };
 struct MusicWaveChanged { bool on; };
 struct TabRowPlaced { bool top = true; }; // Settings' Tab row: along the card's top or bottom (decision 048)
 // Local wall time at `now`, from the platform (the idle clock).
@@ -290,7 +293,7 @@ using Event = std::variant<ActivityStarted, ActivityUpdated, ActivityEnded, Aler
                            InputFocused, TextTyped, TextErased, CaretMoved, CaretPlaced, WordSelected, AllSelected,
                            InputSubmitted, InputCancelled,
                            DialogShown, DialogClosed, ToastShown, ToastClosed, ToastHeld, MenuOpened, MenuLit, MenuClosed, ListScrolled, ListRevealed, ListDragStarted, ListDragMoved,
-                           ListDragEnded, StayOpenToggled, TabRowPlaced, IslandStyleChanged, MusicWaveChanged>;
+                           ListDragEnded, StayOpenToggled, TabRowPlaced, IslandStyleChanged, MusicWaveChanged, IslandVisibility, HandleHovered, FloatingOffsetChanged>;
 
 // --- State --------------------------------------------------------------
 struct WallClock {
@@ -335,6 +338,12 @@ struct IslandState {
     bool stayOpen = false;
     bool floating = false; // Settings → Appearance: round and inset from the screen edge
     bool musicWave = true;
+    float floatingOffsetFactor = 1;
+    IslandVisibility visibility;
+    bool handleHovered = false;
+    bool peek = false;
+    std::optional<Ms> handleDue;
+    bool pressedExpanded = false;
     bool tabsOnTop = true; // the tab row along the card's top (decision 047), or its bottom: the user's pick (decision 048)
     std::uint64_t nextStartOrder = 1;
 };
@@ -350,6 +359,7 @@ bool swapPreview(const IslandState& state);
 
 // A card is open (a drag or Hidden may still cover it).
 bool isExpanded(const IslandState& state);
+bool hideAtRest(const IslandState& state);
 
 // Lookups by id: nullptr if there's none.
 const Activity* findActivity(const IslandState& state, const std::string& id);

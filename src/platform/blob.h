@@ -201,6 +201,9 @@ private:
     bool standing_ = false;
     bool floating_ = false;
     bool floatingDesktop_ = false;
+    bool handle_ = false, handleHovered_ = false;
+    Vec2 followTarget_;
+    float freeTarget_ = 0;
     bool highlighted_ = false;
 };
 

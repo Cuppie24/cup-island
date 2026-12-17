@@ -11,6 +11,8 @@ namespace cup {
 void pressIsland(IslandState& s, float pointerY)
 {
     if (!canLift(mode(s)) || s.bubbleDrag || s.lift) return;
+    if (hideAtRest(s) && !s.peek) return;
+    s.pressedExpanded = isExpanded(s);
     s.islandPressed = true;
     s.grabY = pointerY - islandTop(s);
     s.pullBase = 0;
@@ -62,12 +64,12 @@ void carryIsland(IslandState& s, const IslandCarried& event)
 
 void settleLift(IslandState& s)
 {
-    if (s.islandPressed && !canLift(mode(s))) releaseIsland(s);
+    if (s.islandPressed && (!canLift(mode(s)) || isExpanded(s) != s.pressedExpanded)) releaseIsland(s);
 }
 
 bool canLift(Mode mode)
 {
-    return mode == Mode::Idle || mode == Mode::Compact || mode == Mode::Split || mode == Mode::Alert;
+    return mode == Mode::Expanded || mode == Mode::Idle || mode == Mode::Compact || mode == Mode::Split || mode == Mode::Alert;
 }
 
 bool isLifted(const IslandState& s) { return s.lift.has_value(); }
@@ -92,6 +94,12 @@ Vec2 modeSize(Mode mode)
 float pillWidth(const IslandState& s, Mode mode)
 {
     const Tokens& t = tokens();
+    if (mode == Mode::Expanded) {
+        if (const Content* c = cardContent(s, s.expandedId)) {
+            if (c->card == CardLayout::Search) return std::min(t.searchCardWidth, t.canvas.x);
+            if (c->wideCard) return std::min(t.wideCardWidth, t.canvas.x);
+        }
+    }
     bool pill = mode == Mode::Compact || mode == Mode::Split;
     if (pill && !s.activities.empty() && s.activities[0].content.widePill)
         return std::min(std::max(t.widePillWidth, t.compactSize.x), t.canvas.x); // never narrower than the pill, nor wider than the canvas
