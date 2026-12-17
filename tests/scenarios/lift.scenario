@@ -15,15 +15,16 @@ screen 1000
 start a
 hold
 move 8 0                            -> Compact lifted=yes inset=0
-move 10 20                          -> inset=3
-move 20 32                          -> inset=6
-move 20 55                          -> inset=9
-move 20 56                          -> inset=56
-move 20 33                          -> inset=33
-move 20 32                          -> inset=6 lifted=yes
-move 20 40                          -> inset=7
-move 20 0                           -> inset=0
-move 20 75                          -> inset=75
+move 10 48                          -> inset=0
+move 20 56                          -> inset=0
+move 20 96                          -> inset=4
+move 20 143                         -> inset=7
+move 20 144                         -> inset=144
+move 20 97                          -> inset=97
+move 20 96                          -> inset=4 lifted=yes
+move 20 120                         -> inset=6
+move 20 40                          -> inset=0
+move 20 160                         -> inset=160
 let-go                              -> lifted=no inset=0 spot=free
 
 scenario: alerts lift too; Expanded never does

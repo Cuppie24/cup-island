@@ -359,8 +359,8 @@ struct Tokens {
 
     // Pull down to detach. A narrower return zone prevents chatter.
     float liftStartDistance = 8;  // allow more click jitter on the pill than on the bubble
-    float liftDetach = 56;
-    float liftAttach = 32;
+    float liftDetach = 144;       // the first third of this pull stays anchored
+    float liftAttach = 96;
     Ms liftCatchDuration{ 180 };
     float floatingGap = 10;       // Floating: space above the island at rest
     float centreSnap = 48;        // let go this close to the screen's centre: back to dead centre

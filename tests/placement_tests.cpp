@@ -68,9 +68,9 @@ void runPlacementTests()
     expect(splitRight.bubble && splitRight.bubble->frame.x + splitRight.bubble->frame.width == W && splitRight.flushRight,
            "docked right in Split: the bubble at the edge");
     s = reduce(s, IslandPressed{}, Ms{ 0 });
-    s = reduce(s, IslandDragged{ { 0, 90 } }, Ms{ 1 });
+    s = reduce(s, IslandDragged{ { 0, t.liftDetach } }, Ms{ 1 });
     Scene lifted = layout(s, Ms{ 1 });
-    expect(lifted.lifted && lifted.offset.y == 90 && !lifted.bubble && !lifted.flushRight,
+    expect(lifted.lifted && lifted.offset.y == t.liftDetach && !lifted.bubble && !lifted.flushRight,
            "lifted: below the edge, the bubble tucked into the pill");
     expect(lifted.offset.x == splitRight.offset.x, "lifting doesn't move it sideways");
 
@@ -81,7 +81,12 @@ void runPlacementTests()
         s = reduce(s, IslandDragged{ { 20, y } }, Ms{ 1 });
         Scene pull = layout(s, Ms{ 1 });
         float delta = pull.resistedTop - previous;
-        expect(delta > 0 && delta < step && pull.freeTop == y, "progressive resistance with a live cursor target");
+        expect(pull.freeTop == y && pull.offset.x == 440, "horizontal drag stays responsive throughout the pull");
+        if (y <= t.liftDetach / 3) {
+            expect(pull.offset.y == 0 && !pull.detached, "the initial pull stays anchored");
+            continue;
+        }
+        expect(delta > 0 && delta < step && pull.resistedTop <= 8, "progressive resistance limits travel before detachment");
         expect(pull.offset.y == (y < t.liftDetach ? pull.resistedTop : pull.freeTop), "switch targets exactly at detachment");
         previous = pull.resistedTop;
         step = delta;

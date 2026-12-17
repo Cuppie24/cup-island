@@ -30,7 +30,8 @@ void Blob::lift(const Scene& scene, Vec2 fling)
     // catch-up reverses the blend from its current value, without a jump.
     drag_.InsertVector2(L"Centre", { centre_.x, scene.resistedTop });
     drag_.InsertScalar(L"FreeY", scene.freeTop);
-    float stretch = std::max(t.liftDetach - t.liftStartDistance, 1.0f);
+    // Fold the notch corners as the pill yields, before the cursor catches it.
+    float stretch = std::max(t.liftDetach / 3, 1.0f);
     drag_.InsertScalar(L"Contact", floating_ ? 0.0f : std::max(0.0f, 1 - 4 * scene.resistedTop / stretch));
     if (!following_) {
         drag_.InsertScalar(L"Blend", 0);

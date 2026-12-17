@@ -10,8 +10,9 @@ alert copied       -> Alert style=floating inset=10
 wait 3000          -> Compact inset=10
 hold
 move 15 5          -> lifted=yes inset=10
-move 20 32         -> lifted=yes inset=16
-move 20 60         -> lifted=yes inset=70
+move 20 48         -> lifted=yes inset=10
+move 20 96         -> lifted=yes inset=14
+move 20 144        -> lifted=yes inset=154
 let-go             -> lifted=no style=floating inset=10
 style notch        -> Compact style=notch inset=0
 
