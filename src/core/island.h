@@ -272,6 +272,7 @@ struct ListDragMoved { float y = 0; };
 struct ListDragEnded {};                 // dropped (the app sends the move first) or cancelled
 struct StayOpenToggled {};               // Expanded's pin, at the tab row's right end (decision 046)
 struct IslandStyleChanged { bool floating; };
+struct MusicWaveChanged { bool on; };
 struct TabRowPlaced { bool top = true; }; // Settings' Tab row: along the card's top or bottom (decision 048)
 // Local wall time at `now`, from the platform (the idle clock).
 struct ClockSynced {
@@ -289,7 +290,7 @@ using Event = std::variant<ActivityStarted, ActivityUpdated, ActivityEnded, Aler
                            InputFocused, TextTyped, TextErased, CaretMoved, CaretPlaced, WordSelected, AllSelected,
                            InputSubmitted, InputCancelled,
                            DialogShown, DialogClosed, ToastShown, ToastClosed, ToastHeld, MenuOpened, MenuLit, MenuClosed, ListScrolled, ListRevealed, ListDragStarted, ListDragMoved,
-                           ListDragEnded, StayOpenToggled, TabRowPlaced, IslandStyleChanged>;
+                           ListDragEnded, StayOpenToggled, TabRowPlaced, IslandStyleChanged, MusicWaveChanged>;
 
 // --- State --------------------------------------------------------------
 struct WallClock {
@@ -333,6 +334,7 @@ struct IslandState {
     // and the card going away still do; closing unpins it.
     bool stayOpen = false;
     bool floating = false; // Settings → Appearance: round and inset from the screen edge
+    bool musicWave = true;
     bool tabsOnTop = true; // the tab row along the card's top (decision 047), or its bottom: the user's pick (decision 048)
     std::uint64_t nextStartOrder = 1;
 };

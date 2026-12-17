@@ -1660,6 +1660,7 @@ int main()
         .installUpdate = [] { if (g_update) g_update->install(); }, // decisions 037, 152
         .openPage = openInBrowser, // What's new, and a failed update's installer (decision 152)
         .setFloating = [](bool floating) { dispatch(IslandStyleChanged{ floating }, "island style"); },
+        .setMusicWave = [](bool on) { dispatch(MusicWaveChanged{ on }, "music wave"); },
         .placeTabRow = [](bool top) { dispatch(TabRowPlaced{ top }, top ? "tab row on top" : "tab row at the bottom"); }, // decision 048
         .setCoverColours = setCoverColours, // decision 052
         .setFadeSpeed = [](FadeSpeed speed) { app::setFadeSpeed(speed); }, // decision 053: read when a fade starts

@@ -51,6 +51,7 @@ struct SettingsHooks {
     std::function<void()> installUpdate; // installs the offer (decisions 037, 152)
     std::function<void(const std::string&)> openPage; // a page in the browser: What's new (decision 152). Empty: no row
     std::function<void(bool floating)> setFloating;
+    std::function<void(bool)> setMusicWave;
     std::function<void(bool top)> placeTabRow; // the tab row along the card's top or bottom (decision 048)
     // The island in the playing cover's colours, or always the theme's (decision 052). Empty: no row.
     std::function<void(bool on)> setCoverColours;
@@ -118,6 +119,7 @@ public:
     static constexpr const char* kDisplayKey = "display";
     static constexpr const char* kAutostartKey = "autostart";
     static constexpr const char* kShortcutsKey = "shortcuts"; // saveBindings' text
+    static constexpr const char* kMusicWaveKey = "musicwave";
     static constexpr const char* kStyleKey = "islandstyle"; // "notch" (default) or "floating"
     static constexpr const char* kTabRowKey = "tabrow";       // "top" or "bottom" ("": top)
     static constexpr const char* kCoverColoursKey = "covercolours"; // "on" or "off" ("": on, decision 052)
@@ -163,6 +165,7 @@ private:
     std::string shortcutNote_;
     UpdateNote updateNote_;
     bool floating_ = false;
+    bool musicWave_ = true;
     bool tabsOnTop_ = true;
     bool coverColours_ = true;
     FadeSpeed fadeSpeed_ = FadeSpeed::Medium;

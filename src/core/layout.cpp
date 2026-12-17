@@ -94,10 +94,16 @@ float paddingFor(Mode mode)
     }
 }
 
+bool waveOnly(const Slot& slot)
+{
+    return slot.size() == 1 && slot.front().items.size() == 1 &&
+           std::holds_alternative<Waveform>(slot.front().items.front());
+}
+
 // Where each slot sits inside the pill (PS §5.1). Every slot keeps the mode's
 // padding from the pill's edges: with the nested corner radius that keeps
 // rounded content concentric with the pill's corners.
-std::vector<SlotFrame> slotFrames(Mode mode, Vec2 size, const Content& c)
+std::vector<SlotFrame> slotFrames(Mode mode, Vec2 size, const Content& c, bool musicWave = true)
 {
     const Tokens& t = tokens();
     float p = paddingFor(mode);
@@ -105,6 +111,11 @@ std::vector<SlotFrame> slotFrames(Mode mode, Vec2 size, const Content& c)
     case Mode::Compact:
     case Mode::Split: {
         float side = size.y - 2 * p, centerX = p + side + t.itemSpacing;
+        if (!musicWave && waveOnly(c.compactTrailing)) {
+            // Leave clearance for the curved end while giving the title or lyric the freed space.
+            return { { "compactLeading", &c.compactLeading, { p, p, side, side }, true },
+                     { "compactCenter", &c.compactCenter, { centerX, p, std::max(0.0f, size.x - centerX - size.y / 2), side } } };
+        }
         return { { "compactLeading", &c.compactLeading, { p, p, side, side }, true },
                  { "compactCenter", &c.compactCenter, { centerX, p, std::max(0.0f, size.x - 2 * centerX), side } },
                  { "compactTrailing", &c.compactTrailing, { size.x - p - side, p, side, side }, true } };
@@ -157,7 +168,9 @@ BubbleScene bubbleFor(const IslandState& s, Ms now)
 
     float inset = tokens().compactInset, side = bubble.frame.width - 2 * inset;
     float nestedRadius = std::max(0.0f, pillCornerRadius({ bubble.frame.width, bubble.frame.height }) - inset);
-    const Slot& slot = a.content.minimal.empty() ? a.content.compactLeading : a.content.minimal;
+    const Slot& minimal = a.content.minimal.empty() ? a.content.compactLeading : a.content.minimal;
+    static const Slot note{ row({ Icon{ Glyph::Music } }) };
+    const Slot& slot = !s.musicWave && waveOnly(minimal) ? note : minimal;
     placeSlot({ "minimal", &slot, { inset, inset, side, side }, true }, { &a.content, a.providerId, a.id }, nestedRadius, now,
               bubble.elements);
     return bubble;
@@ -253,7 +266,7 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
             source.content = &asked;
             scene.label = d->title;
         }
-        for (const SlotFrame& slot : slotFrames(scene.mode, contentSize, *source.content)) {
+        for (const SlotFrame& slot : slotFrames(scene.mode, contentSize, *source.content, state.musicWave)) {
             std::size_t from = scene.elements.size();
             placeSlot(slot, source, nestedRadius, now, scene.elements, measureText);
             // Over the card's rows (Content::overTop), each takes clicks on itself and half a gap round

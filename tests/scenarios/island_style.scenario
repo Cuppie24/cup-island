@@ -22,3 +22,10 @@ start media        -> Compact inset=10
 click              -> Expanded zone=yes
 pin                -> stay=yes
 top-click          -> Compact stay=no inset=10
+
+scenario: the music wave setting survives style and activity changes
+start music        -> Compact wave=on
+wave off           -> Compact wave=off
+style floating     -> Compact wave=off
+start timer        -> Split wave=off
+wave on            -> Split wave=on

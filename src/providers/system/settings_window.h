@@ -25,6 +25,7 @@ namespace settings_action {
 inline constexpr const char* kOpenWindow = "settings.window"; // its button's tap: opens the window (decision 104)
 inline constexpr const char* kOpenThemes = "theme.open";
 inline constexpr const char* kOpenShortcuts = "shortcuts.open";
+inline constexpr const char* kToggleMusicWave = "musicwave.toggle";
 inline constexpr const char* kPickStyle = "islandstyle.pick:";
 inline constexpr const char* kPickTabRow = "tabrow.pick:";     // + 0 (top) or 1 (bottom): its row's Segments (decision 093)
 inline constexpr const char* kBack = "settings.back";
@@ -88,7 +89,7 @@ struct SettingItem {
 // Every announced setting, oldest first: add a line when adding a setting.
 // Rows' ids: "theme", "glass" (and "liquidglass", "transparency" on its page), "musiccolours" (and "covercolours", "compactcolours", "fade" on its page),
 // "windowtheme" (the app theme's), "appglass" (and "apptransparency" on its page),
-// "islandstyle", "tabrow", "centre", "autostart", "shortcuts", "logs", "updates".
+// "islandstyle", "musicwave", "tabrow", "centre", "autostart", "shortcuts", "logs", "updates".
 std::vector<SettingItem> announcedSettings();
 
 // Everything the window shows, so building it is one pure function.
@@ -104,6 +105,7 @@ struct SettingsView {
     std::optional<UpdateStatus> offer;      // an update offered (by any check): the updates row says "Update and restart" (decision 091)
     bool opensPages = false;                // the app can open a page in the browser: What's new, Download installer (decision 152)
     bool floating = false;
+    bool musicWave = true;
     bool tabsOnTop = true;                  // the tab row's place (decision 048)
     std::optional<bool> coverColours;       // the island in the playing cover's colours (decision 052); nothing: no row
     std::optional<FadeSpeed> fadeSpeed;     // how fast colours fade (decision 053); nothing: no choice

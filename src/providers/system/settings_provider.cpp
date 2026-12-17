@@ -80,6 +80,8 @@ void SettingsProvider::start(Host& host)
     displays_ = hooks_.listDisplays ? hooks_.listDisplays() : std::vector<DisplayChoice>{};
     wantedDisplay_ = trimmed(host_->load(kDisplayKey));
     placeIsland();
+    musicWave_ = trimmed(host_->load(kMusicWaveKey)) != "off";
+    if (hooks_.setMusicWave) hooks_.setMusicWave(musicWave_);
     floating_ = trimmed(host_->load(kStyleKey)) == "floating";
     if (hooks_.setFloating) hooks_.setFloating(floating_);
     tabsOnTop_ = trimmed(host_->load(kTabRowKey)) != "bottom";
@@ -138,7 +140,7 @@ void SettingsProvider::loadSeen()
     // setting is as new as the rest (none tagged), or an update from before
     // tags existed, which kept other settings (all announced ones are new).
     bool fresh = true;
-    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kStyleKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kAppGlassKey, kAppTransparencyKey, kWindowThemeKey })
+    for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kStyleKey, kMusicWaveKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kAppGlassKey, kAppTransparencyKey, kWindowThemeKey })
         if (!trimmed(host_->load(key)).empty()) fresh = false;
     if (!fresh) return;
     for (const SettingItem& s : hooks_.announced) seen_.insert(s.id);
@@ -273,6 +275,11 @@ void SettingsProvider::onAction(const Action& action)
         floating_ = *at == 1;
         host_->save(kStyleKey, floating_ ? "floating" : "notch");
         if (hooks_.setFloating) hooks_.setFloating(floating_);
+        publish();
+    } else if (id == settings_action::kToggleMusicWave) {
+        musicWave_ = !musicWave_;
+        host_->save(kMusicWaveKey, musicWave_ ? "on" : "off");
+        if (hooks_.setMusicWave) hooks_.setMusicWave(musicWave_);
         publish();
     } else if (auto at = choiceIndex(id, settings_action::kPickTabRow)) {
         if (*at <= 1) placeTabRow(*at == 0); // picked in place (decision 093): the island shows where the row went
@@ -524,7 +531,7 @@ void SettingsProvider::placeIsland()
 SettingsView SettingsProvider::view() const
 {
     SettingsView v{ .page = page_, .theme = theme_, .shortcuts = shortcuts_, .recording = recording_,
-                    .shortcutNote = shortcutNote_, .version = hooks_.version, .floating = floating_, .tabsOnTop = tabsOnTop_, .announced = hooks_.announced };
+                    .shortcutNote = shortcutNote_, .version = hooks_.version, .floating = floating_, .musicWave = musicWave_, .tabsOnTop = tabsOnTop_, .announced = hooks_.announced };
     if (hooks_.checkForUpdates) v.update = updateNote_;
     v.offer = offer_;
     v.opensPages = static_cast<bool>(hooks_.openPage);

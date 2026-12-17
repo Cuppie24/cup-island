@@ -77,6 +77,30 @@ void islandStyleTests()
     restored.stop();
 }
 
+void musicWaveTests()
+{
+    PanelHost h;
+    IslandState state;
+    auto apply = [&](bool on) { state = reduce(state, MusicWaveChanged{ on }, Ms{ 0 }); };
+    SettingsProvider settings({ .setMusicWave = apply });
+    settings.start(h);
+    openWindow(settings);
+    auto* toggle = itemOf<Switch>(windowRow(h, "Music wave"));
+    expect(toggle && toggle->on && toggle->actionId == P::kToggleMusicWave, "music wave defaults on in Appearance");
+    settings.onAction(fromWindow(P::kToggleMusicWave));
+    expect(!state.musicWave && h.store[SettingsProvider::kMusicWaveKey] == "off" &&
+           !itemOf<Switch>(windowRow(h, "Music wave"))->on, "wave changes immediately and is saved");
+    settings.stop();
+    state = {};
+    SettingsProvider restored({ .setMusicWave = apply });
+    restored.start(h);
+    expect(!state.musicWave, "wave stays off across restarts");
+    openWindow(restored);
+    restored.onAction(fromWindow(P::kToggleMusicWave));
+    expect(state.musicWave && h.store[SettingsProvider::kMusicWaveKey] == "on", "wave can be restored");
+    restored.stop();
+}
+
 void tabRowTests()
 {
     // The setting: on Appearance, Top and Bottom side by side; a pick moves the row at once.
@@ -566,6 +590,7 @@ void runSettingsNewTests()
     unofferedNeverNew();
     groupPiecesMeet();
     islandStyleTests();
+    musicWaveTests();
     tabRowTests();
     coverColoursTests();
     compactColoursTests();

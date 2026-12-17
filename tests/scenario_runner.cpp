@@ -28,7 +28,7 @@
 //                                                                     a, b, c; update-window's are pages=, default a)
 //            publish-commands <provider> <id,id...>  run-command <caller> <provider> <id>
 //                                                                    (providers' commands, decision 160; stop-provider removes them)
-//            style notch|floating
+//            style notch|floating  wave on|off
 //            tabrow top|bottom                                                       (Settings' Tab row, decision 048)
 //            ask <card>  close-dialog                                               (a provider's dialog, decision 020)
 //            toast <card>  toast-note <card>  toast-acted  toast-hover  toast-leave (a provider's toast, decisions 071, 199, 204:
@@ -294,6 +294,7 @@ struct Runner {
             static const char* names[] = { "ran", "notnow", "unknown", "own", "notallowed" };
             ran = names[static_cast<int>(runCommand(commands, windows, arg(1), arg(2), arg(3), now))];
         }
+        else if (cmd == "wave") apply(MusicWaveChanged{ arg(1) == "on" });
         else if (cmd == "style") apply(IslandStyleChanged{ arg(1) == "floating" });
         else if (cmd == "tabrow") apply(TabRowPlaced{ arg(1) != "bottom" });
         else if (cmd == "edit") apply(InputFocused{ "p", arg(1), arg(2), arg(3), /* editing */ true, at(4) });
@@ -400,6 +401,9 @@ struct Runner {
                 const char* names[] = { "centre", "left", "right", "free" };
                 std::string got = names[static_cast<int>(state.spot.dock)];
                 if (got != *v) fail("spot=" + *v + ", got " + got);
+            } else if (auto v = option(word, "wave")) {
+                std::string got = state.musicWave ? "on" : "off";
+                if (got != *v) fail("wave=" + *v + ", got " + got);
             } else if (auto v = option(word, "style")) {
                 std::string got = layout(state, now).floating ? "floating" : "notch";
                 if (got != *v) fail("style=" + *v + ", got " + got);

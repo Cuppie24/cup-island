@@ -219,6 +219,20 @@ void runContentTests()
     expect(cText && cText->frame.x > cArt->frame.x + side && cText->frame.x + cText->frame.width < compact.size.x - inset - side,
            "compact title sits between the squares");
 
+    IslandState quiet = reduce(compactState, MusicWaveChanged{ false }, Ms{ 1 });
+    Scene quietPill = layout(quiet, Ms{ 1 });
+    const Placed* title = find(quietPill, "compactCenter/0/0");
+    expect(!find(quietPill, "compactTrailing/0/0") && title && cText && title->frame.width > cText->frame.width,
+           "hiding the wave gives its space to the track");
+    quiet.activities.front().content.minimal = { row({ Waveform{ false } }) };
+    quiet = reduce(quiet, ActivityStarted{ { .id = "other" } }, Ms{ 2 });
+    Scene quietSplit = layout(quiet, Ms{ 2 });
+    expect(quietSplit.bubble && quietSplit.bubble->elements.size() == 1 &&
+           quietSplit.bubble->elements.front().item == Item{ Icon{ Glyph::Music } }, "a note replaces paused dots in Split");
+    Scene playingSplit = layout(reduce(quiet, MusicWaveChanged{ true }, Ms{ 3 }), Ms{ 3 });
+    expect(playingSplit.bubble && playingSplit.bubble->elements.size() == 1 &&
+           playingSplit.bubble->elements.front().item == Item{ Waveform{ false } }, "the original bubble returns without a media update");
+
     expect(!scene.tabs, "no tabs with a single activity");
 
     // Split bubble: the 2nd activity's minimal slot (else compact leading), right of the pill.
