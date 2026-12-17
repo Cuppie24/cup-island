@@ -11,7 +11,9 @@ publish to.
 Runs on Windows 10 (version 1809 or later) and Windows 11. Both are supported
 platforms; see [decision 015](docs/decisions/015-windows-10-support.md).
 Only one island runs at a time: launching it again opens the running one.
-With several monitors, press and hold the island and drag it onto the one it should sit on.
+Drag the pill sideways to move it along the top edge or onto another monitor.
+Pull down to detach it. Bring it near the top to stick it back, or release it
+anywhere to glide straight up at its new horizontal position.
 
 ## Build
 
@@ -48,7 +50,7 @@ log, plus a `.dmp` file if the island froze or crashed, is in
 (sizes, durations, easing curves, colours) and save. Changes apply instantly. See
 ARCHITECTURE.md → Tuning.
 
-**Island style:** In Settings → Appearance, choose **Notch** (default) to keep the island attached to the top edge, or **Floating** to leave a gap above the pill, expanded cards and notifications.
+**Island style:** In Settings → Appearance, choose **Notch** (default) to keep the island attached to the top edge, or **Floating** to leave a gap above the pill, expanded cards and notifications. In Floating mode, click the gap at the top of the screen to open the pill or collapse the expanded island.
 
 **Themes:** **Settings** → the arrows beside the theme name. Dark:
 Midnight (plain black), Grape, Lagoon, Ember, Lime, Bubblegum, Sapphire.

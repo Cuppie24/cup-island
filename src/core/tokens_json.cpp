@@ -264,9 +264,9 @@ const Field kFields[] = {
     { "dragStartDistance", &Tokens::dragStartDistance },
     { "bridgeThickness", &Tokens::bridgeThickness },
     { "bridgeReach", &Tokens::bridgeReach },
-    { "liftHoldMs", &Tokens::liftHold, true },
     { "floatingGap", &Tokens::floatingGap },
-    { "liftDrop", &Tokens::liftDrop },
+    { "liftDetach", &Tokens::liftDetach },
+    { "liftAttach", &Tokens::liftAttach },
     { "centreSnap", &Tokens::centreSnap },
     { "edgeSnap", &Tokens::edgeSnap },
     { "shadowBlur", &Tokens::shadowBlur, true },
@@ -276,6 +276,10 @@ const Field kFields[] = {
     { "artShadowOffset", &Tokens::artShadowOffset },
     { "toastShadowBlur", &Tokens::toastShadowBlur },
     { "toastShadowOffset", &Tokens::toastShadowOffset },
+    { "glassSnapOpacity", &Tokens::glassSnapOpacity },
+    { "glassSnapInMs", &Tokens::glassSnapIn },
+    { "glassSnapHoldMs", &Tokens::glassSnapHold },
+    { "glassSnapOutMs", &Tokens::glassSnapOut },
     { "glassDenseOpacity", &Tokens::glassDenseOpacity, true }, // Transparency Low (decision 096)
     { "glassOpacity", &Tokens::glassOpacity },                 // ...Medium
     { "glassClearOpacity", &Tokens::glassClearOpacity },       // ...High

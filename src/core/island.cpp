@@ -98,7 +98,7 @@ void settle(IslandState& s, Ms now)
 
     // The bubble left the screen mid-drag (an alert, an activity ended): drop the drag.
     if (s.bubbleDrag && mode(s) != Mode::Split) s.bubbleDrag.reset();
-    settleLift(s, now); // a held press lifts; a lift that can't stay lifted lands (decision 026)
+    settleLift(s);
 }
 
 void onClick(IslandState& s, Ms now)
@@ -238,11 +238,11 @@ void handle(IslandState& s, const BubbleReleased&, Ms now)
 void handle(IslandState& s, const BubbleDragCancelled&, Ms) { s.bubbleDrag.reset(); }
 
 // Moving the island along the top edge (lift.h, decision 026).
-void handle(IslandState& s, const IslandPressed&, Ms now) { pressIsland(s, now); }
+void handle(IslandState& s, const IslandPressed& e, Ms) { pressIsland(s, e.pointerY); }
 void handle(IslandState& s, const IslandDragged& e, Ms) { dragIsland(s, e.drag); }
 void handle(IslandState& s, const IslandReleased&, Ms) { releaseIsland(s); }
-void handle(IslandState& s, const ScreenResized& e, Ms) { s.screenWidth = e.width; }
-void handle(IslandState& s, const IslandCarried& e, Ms) { carryIsland(s, e.screenWidth, e.pointerX); }
+void handle(IslandState& s, const ScreenResized& e, Ms) { s.screenWidth = e.width; s.screenHeight = e.height; }
+void handle(IslandState& s, const IslandCarried& e, Ms) { carryIsland(s, e); }
 void handle(IslandState& s, const SpotRestored& e, Ms) { s.spot = e.spot; }
 
 void handle(IslandState& s, const ActivitySwitched& e, Ms now)
@@ -410,7 +410,6 @@ std::optional<Ms> nextDeadline(const IslandState& s)
     if (isExpanded(s) && !busy(s) && !s.stayOpen && !shownCardIgnoresIdle(s)) consider(s.lastPointerAt + tokens().expandedIdleTimeout);
     for (const auto& a : s.alertQueue) consider(a.postedAt + tokens().heldAlertMaxAge + Ms{ 1 });
     if (auto end = toastsEnd(s.card.toasts)) consider(*end);
-    if (auto lift = liftDeadline(s)) consider(*lift);
     return next;
 }
 

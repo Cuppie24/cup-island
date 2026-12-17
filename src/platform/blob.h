@@ -45,16 +45,16 @@ public:
     // Stay centred on the cursor (dragged); nullopt springs back to place(),
     // carrying `fling` (pixels per ms: how fast it was let go) into the landing.
     void follow(std::optional<Vec2> centre, Vec2 fling = {});
-    // Lifted (decision 026): its centre at this x, its top liftDrop below the
-    // edge, round and without ears; nullopt lands it at place(), like follow().
-    void lift(std::optional<float> centreX, Vec2 fling = {});
+    // Follow the pill's centre X and top Y during a drag, then land at place().
+    void lift(const Scene& scene, Vec2 fling);
     void setEars(bool left, bool right);     // false: that side is flush with the screen edge, no ear (decision 026)
     // Standing on a window's top edge (Scene::standing, decision 181): the
     // same shape the other way up, flat and flared along its bottom. At once.
     void setStanding(bool on);
     // On no edge at all (Scene::floating, decision 181): round all over and
     // without flares, as when it's lifted, but placed as ever.
-    void setFloating(bool on);
+    void setFloating(const Scene& scene, const Motion& motion);
+    void setSnapTint(bool on);
     void setHighlighted(bool on);            // drop target: the background lightens (decision 007)
     void setCard(bool on);                   // an open card: its glow lighter, a line of it along the bottom edge (decision 166)
     // `reveal`: new content waits this long (the morph's, decision 080).
@@ -102,8 +102,7 @@ public:
 
 private:
     void playScale(float scale, Ms duration, Bezier curve);
-    void outlineFloating(Ms duration); // floating: the rim all the way round, in pickerOutlineColor
-    void setAttached(bool on); // to the screen edge: flared top corners; off it (dragged): round
+    void setAttached(bool on, bool styleChange = false); // to the screen edge: flared top corners; off it (dragged): round
     void startFollowing(std::wstring const& expression); // Offset follows drag_ (the cursor)
     void land(Vec2 fling);                               // ...until let go: springs to offset_
 
@@ -147,6 +146,7 @@ private:
     wuc::CompositionBrush liquidBrush();            // the picture where the desktop is, cut by the outline
     bool glassTried_ = false; // made once, or failed once: not tried again
     bool glassShown_ = false;
+    Shine floatingShine_; // diagonal highlights on the same animated outline as the notch rim
     wuc::CompositionSpriteShape rim_{ nullptr };
     wuc::CompositionColorGradientStop rimTop_{ nullptr }, rimBottom_{ nullptr };
     void buildGlass();
@@ -196,10 +196,12 @@ private:
     Vec2 size_, offset_;
     Vec2 centre_;            // last cursor position while following
     bool following_ = false; // Offset is driven by the cursor expression, not set directly
-    bool lifted_ = false;    // ...the lift's (top at liftDrop), not follow()'s (centred on the cursor)
+    bool lifted_ = false;    // centre_.y is the top of a lifted pill
+    bool detached_ = false;
     bool leftEar_ = true, rightEar_ = true;
     bool standing_ = false;
     bool floating_ = false;
+    bool floatingDesktop_ = false;
     bool highlighted_ = false;
 };
 

@@ -4,6 +4,7 @@
 
 #include "platform/blob.h"
 
+#include "core/snap_bar.h"
 #include "core/liquid_glass.h"
 
 #include "platform/blob_shape.h"
@@ -84,6 +85,11 @@ void Blob::buildShadow(Compositor const& c, ContainerVisual const& parent)
     // (its right ear included), where the twin can be.
     twin_ = c.CreateLayerVisual();
     bind(c, twin_, L"Size", L"Vector2(pill.Offset.X + pill.Size.X + " + kEarSize + L" + 2, pill.Offset.Y + pill.Size.Y + 2)", body_, shape_);
+    // Independent channels: a cover recolour or a transparency change
+    // during the drag must not restart or cancel the temporary tint.
+    shape_.InsertScalar(L"BaseTint", 1.0f);
+    shape_.InsertScalar(L"SnapTint", 0.0f);
+    bind(c, twin_, L"Opacity", L"shape.BaseTint + (1.0 - shape.BaseTint) * shape.SnapTint", body_, shape_);
     twin_.Children().InsertAtTop(outline_);
     // The press's shrink (and any scale) is the layer's, about the body's
     // centre point in the parent's space: the twin on screen shrinks with the
@@ -126,6 +132,8 @@ void Blob::buildRim(Compositor const& c)
     rim_ = c.CreateSpriteShape(outline);
     rim_.StrokeBrush(brush);
     body_.Shapes().Append(rim_);
+    floatingShine_ = makeShine(c, outline);
+    body_.Shapes().Append(floatingShine_.shape);
 }
 
 void Blob::buildGlow(Compositor const& c, CompositionGeometry const& outline)
@@ -174,23 +182,14 @@ void Blob::fadeGlow(Ms duration)
         c.a = static_cast<std::uint8_t>(std::lround(look.color.a * glowFade(look.curve, i / float(kGlowStops - 1))));
         fadeColor(glow_[i], c, duration);
     }
-    // The line along a card's bottom edge: the rim there, in the glow's colour. None: the rim's own.
-    // The pane's bright edge (glassRimAt): on either glass (decision 175).
-    Color rim = t.glass ? glassRimAt(t, true) : clear(t.glassRimColor);
-    // Glass only: a solid island has no rim, and a bright line on its edge looked stuck on (decision 169).
-    fadeColor(rimBottom_, t.glass && look.edge.a > 0 ? look.edge : rim, duration);
-    outlineFloating(duration);
-}
-
-// Floating inside a window (decision 181) it has no edge of the screen to be
-// seen against: as glass, its rim goes all the way round, top included, in
-// pickerOutlineColor. Solid it has no rim, as anywhere (decision 169): a file
-// dialog is never as dark as the island, and a line round it looked stuck on.
-void Blob::outlineFloating(Ms duration)
-{
-    if (!floating_ || !rimTop_ || !tokens().glass) return;
-    fadeColor(rimTop_, tokens().pickerOutlineColor, duration);
-    fadeColor(rimBottom_, tokens().pickerOutlineColor, duration);
+    // The desktop pill catches light on opposite corners. Only a file
+    // picker needs a continuous outline against the dialog (decision 181).
+    Color top = clear(t.glassRimColor), bottom = top;
+    if (t.glass && !floating_) bottom = look.edge.a > 0 ? look.edge : glassRimAt(t, true);
+    if (t.glass && floating_ && !floatingDesktop_) top = bottom = t.pickerOutlineColor;
+    fadeColor(rimTop_, top, duration);
+    fadeColor(rimBottom_, bottom, duration);
+    fadeShine(floatingShine_, t.glass && floatingDesktop_ ? t.glassLiquidHighlightOpacity : 0.0f, duration);
 }
 
 void Blob::setCard(bool on)
@@ -259,9 +258,8 @@ void Blob::applyGlass(Ms duration)
     shape_.InsertScalar(L"Overlap", t.glass ? 0.0f : 1.0f);
     shape_.InsertScalar(L"RimInset", t.glassRimWidth / 2);
     rim_.StrokeThickness(t.glassRimWidth);
-    fadeColor(rimTop_, clear(t.glassRimColor), duration);
-    // rimBottom_: fadeGlow's, right after: a card's edge line may tint it (decision 166).
-    // Floating, both are outlineFloating's, which fadeGlow ends in.
+    floatingShine_.shape.StrokeThickness(t.glassRimWidth);
+    // fadeGlow owns both rim colours and the diagonal highlights.
 
     if (t.glass && !glass_ && !glassTried_) buildGlass();
     if (glassLook_ == Look::Even && glassLuminosityAt(t) != luminosityPainted_) paintLuminosity(glassLuminosityAt(t));
@@ -287,7 +285,23 @@ void Blob::applyGlass(Ms duration)
     // opaque fringe along the curves (the reason it was hidden before). A
     // Transparency pick fades it too. Solid, it's opaque under the body.
     // Liquid glass keeps its own brightness in hand (glassLiquidDim): the clearer opacities.
-    if (twin_) fadeTo(compositor_, twin_, glassShown_ ? glassShare(t, liquidShown_ || glassLook_ != Look::Plain) : 1.0f, duration);
+    if (!twin_) return;
+    float base = glassShown_ ? glassShare(t, liquidShown_ || glassLook_ != Look::Plain) : 1.0f;
+    auto tint = compositor_.CreateScalarKeyFrameAnimation();
+    tint.InsertKeyFrame(1.0f, base, easingFor(compositor_, t.morphEase));
+    tint.Duration(std::max(duration, Ms{ 1 }));
+    shape_.StartAnimation(L"BaseTint", tint);
+}
+
+void Blob::setSnapTint(bool on)
+{
+    if (!twin_) return;
+    SnapTint target = snapTint(tokens(), on);
+    auto tint = compositor_.CreateScalarKeyFrameAnimation();
+    tint.InsertKeyFrame(1.0f, target.opacity, easingFor(compositor_, tokens().recolorEase));
+    tint.DelayTime(target.delay);
+    tint.Duration(std::max(target.duration, Ms{ 1 }));
+    shape_.StartAnimation(L"SnapTint", tint);
 }
 
 } // namespace cup::platform

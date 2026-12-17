@@ -298,6 +298,7 @@ if(WIN32)
         src/platform/spring_motion.cpp
         src/platform/text_input.cpp
         src/platform/save_dialog.cpp
+        src/platform/snap_bar.cpp
         src/platform/stay_on_top.cpp
         src/platform/tap_hook.cpp
         src/platform/tray_icon.cpp

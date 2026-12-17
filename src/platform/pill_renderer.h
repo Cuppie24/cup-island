@@ -31,6 +31,7 @@ public:
     void setWindow(HWND layer) { window_ = layer; }
     // The layer was resized or moved to another monitor: liquid glass starts over there.
     void layerChanged();
+    void setSnapTint(bool on) { pill_.setSnapTint(on); bubble_.setSnapTint(on); }
     GraphicsDevice& device() { return device_; } // shared with providers' windows, on the same Compositor (decision 104)
     // Starts the morph now, along `motion` (decision 080); content follows in a
     // queued call, so building it doesn't hold back the frame the morph starts on (decision 012).

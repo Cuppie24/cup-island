@@ -21,7 +21,8 @@ struct Shine {
 };
 
 // One pixel wide at any scale (a hairline); clear, and nowhere, until placeShine() and fadeShine().
-Shine makeShine(wuc::Compositor const& c);
+// Pass a live outline for a morphing blob instead of calling placeShine().
+Shine makeShine(wuc::Compositor const& c, wuc::CompositionRoundedRectangleGeometry const& outline = nullptr);
 
 // Just inside `area` (its ShapeVisual's coordinates), whose corners are
 // `cornerRadius` round: half its side for a circle.

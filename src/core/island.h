@@ -220,13 +220,13 @@ struct ActivitySwitched { std::string id; }; // a page-row icon: a live activity
 struct BubbleDragged { Vec2 drag; };    // pressed bubble moved: offset from its home (counts once past dragStartDistance)
 struct BubbleReleased {};               // drag let go: over the pill = swap (promote the bubble's activity)
 struct BubbleDragCancelled {};          // drag interrupted (capture lost): no swap
-struct IslandPressed {};                // mouse-down on the pill (not the bubble): held still, it lifts (decision 026)
+struct IslandPressed { float pointerY = 0; };
 struct IslandDragged { Vec2 drag; };    // that press moved: offset from where it went down
 struct IslandReleased {};               // that press ended (let go, or capture lost): lifted, it lands there
-struct ScreenResized { float width; };  // the island's monitor is this wide, in render-layer pixels
+struct ScreenResized { float width; float height = 0; };  // the island's monitor is this wide, in render-layer pixels
 // Lifted, the pointer crossed onto another monitor: the island is on that one
 // now, this wide, under the pointer at this x on it (decision 178).
-struct IslandCarried { float screenWidth; float pointerX; };
+struct IslandCarried { float screenWidth; float pointerX; float height = 0; float pointerY = 0; };
 struct SpotRestored { Spot spot; };     // its saved place on this monitor, or Spot{} to centre it (decision 026)
 struct PanelPublished { Panel panel; }; // existing id = replace, keeping its place in the page row
 struct PanelRemoved { std::string id; };
@@ -305,7 +305,11 @@ struct IslandState {
     std::optional<Vec2> bubbleDrag;    // the Split bubble is being dragged, this far from home
     float screenWidth = 0;             // the island's monitor, render-layer pixels; 0 = not told (canvas width)
     Spot spot;                         // where the island rests along the top edge (decision 026)
-    std::optional<Ms> pressedAt;       // the pill is held down and hasn't moved: it lifts at pressedAt + liftHold
+    float screenHeight = 0;
+    bool islandPressed = false;
+    bool detached = false;
+    float grabY = 0;                   // pointer relative to the pill's top
+    float pullBase = 0;                // pull already made at a monitor crossing
     Vec2 pressDrag;                    // how far that press has moved
     std::optional<float> lift;         // lifted: the pill's centre x is this + pressDrag.x (lift.h)
     std::optional<Alert> alert;        // the alert on screen

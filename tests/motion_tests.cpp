@@ -155,17 +155,46 @@ void sceneMotionTests()
     Scene lifted, landed;
     lifted.size = landed.size = { 260, 32 };
     lifted.lifted = true;
-    lifted.offset = { 100, t.liftDrop };
+    lifted.offset = { 100, 0 };
     landed.offset = { 140, 0 };
     SceneMotion m = sceneMotion(lifted, landed, { 1.5f, 0.7f }, t);
     expect(m.fling == Vec2{ 1.5f, 0 }, "a lifted island let go carries its sideways speed into the landing");
     expect(m.morph == morphMotion(interactiveBounds(lifted), interactiveBounds(landed), t), "...along the morph to where it lands");
+    lifted.detached = true;
+    lifted.offset.y = 900;
+    auto drop = sceneMotion(lifted, landed, { 1.5f, 0.7f }, t);
+    expect(drop.fling == Vec2{} && drop.morph.bounce == 0, "vertical return has no sideways fling or overshoot");
     expect(sceneMotion(landed, landed, { 1.5f, 0.7f }, t).fling == Vec2{}, "nothing let go, nothing flung");
     Scene dragged = landed, dropped = landed;
     dragged.bubble = BubbleScene{};
     dragged.bubble->dragCentre = Vec2{ 300, 40 };
     dropped.bubble = BubbleScene{};
     expect(sceneMotion(dragged, dropped, { 1.5f, 0.7f }, t).fling == Vec2{ 1.5f, 0.7f }, "the bubble let go carries it any way");
+}
+
+void islandStyleMotionTests()
+{
+    Tokens t;
+    Scene notch;
+    notch.size = t.idleSize;
+    Scene floating = notch;
+    floating.floating = true;
+    floating.floatingDesktop = true;
+    floating.offset.y = t.floatingGap;
+    Motion out = sceneMotion(notch, floating, {}, t).morph;
+    Motion back = sceneMotion(floating, notch, {}, t).morph;
+    expect(out.duration == t.morphDuration && back.duration == out.duration, "style: one duration for position and shape");
+    expect(morphProgress(out, 0.25f) == 0 && morphProgress(back, 0.75f) == 1, "style: flares change only at the edge");
+    float previous = 0;
+    for (int i = 0; i <= kSpringKeyframes; ++i) {
+        float at = float(i) / kSpringKeyframes;
+        float y = morphProgress(out, at);
+        expect(y >= previous && y <= 1 && near(y, 1 - morphProgress(back, 1 - at)), "style: reversible, no overshoot");
+        previous = y;
+    }
+    expect(near(morphProgress(out, 0.625f), 0.5f), "style: smooth midpoint");
+    t.reducedMotion = true;
+    expect(sceneMotion(notch, floating, {}, t).morph.duration == t.reducedMotionDuration, "style: respect reduced motion");
 }
 
 void flingTests()
@@ -254,6 +283,7 @@ void runMotionTests()
     revealTests();
     staggerTests();
     sceneMotionTests();
+    islandStyleMotionTests();
     flingTests();
 }
 

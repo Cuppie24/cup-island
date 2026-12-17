@@ -59,7 +59,7 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     body_.Offset(toFloat3(offset));
     drag_ = c.CreatePropertySet();
     drag_.InsertVector2(L"Centre", { offset.x + size.x / 2, offset.y + size.y / 2 });
-    drag_.InsertScalar(L"Drop", 0.0f); // lifted: how far below the screen edge (decision 026)
+    drag_.InsertScalar(L"Drop", 0.0f); // temporary correction while crossing the sticky threshold
 
     // Press-scale pivots on the middle of the top edge, so the shape stays
     // glued to the screen edge while its sides and bottom squash in.

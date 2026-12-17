@@ -1,69 +1,55 @@
 # Lifting the island and moving it along the top edge (decision 026).
-# Default tokens: liftHold 200 ms, idle pill 160 wide, compact 260,
-# centreSnap 48, edgeSnap 24. A 1000-wide screen: its centre is x = 500.
-
-scenario: holding the pill still lifts it, and it lands where it's let go
+scenario: movement starts dragging immediately, a stationary press stays a click
 screen 1000
 hold
-wait 199                            -> Idle lifted=no
-wait 1                              -> Idle lifted=yes
-move -200                           -> lifted=yes               # follows the pointer sideways
+wait 1000                           -> Idle lifted=no
+move 3                              -> lifted=no
+let-go                              -> lifted=no spot=centre
+hold
+move -200                           -> lifted=yes inset=0
 let-go                              -> Idle lifted=no spot=free
 
-scenario: a quick press is a click, never a lift
+scenario: pull off the edge, stick again and pull away a second time
 screen 1000
 start a
 hold
-let-go
-wait 1000                           -> Compact lifted=no spot=centre
-
-scenario: moving before the hold is a click or a scrub, not a lift
-screen 1000
-start a
-hold
-move 5
-wait 1000                           -> Compact lifted=no
-
-scenario: a small wobble during the hold still lifts
-screen 1000
-hold
-move 3
-wait 400                            -> lifted=yes
+move 5 27                           -> Compact lifted=yes inset=0
+move 10 28                          -> inset=28
+move 20 21                          -> inset=21
+move 20 16                          -> inset=0 lifted=yes
+move 20 22                          -> inset=0
+move 20 75                          -> inset=75
+let-go                              -> lifted=no inset=0 spot=free
 
 scenario: alerts lift too; Expanded never does
 screen 1000
 start a
 alert ping
 hold
-wait 400                            -> Alert lifted=yes
+move 5 0                            -> Alert lifted=yes
 let-go
 click                               -> Expanded
 hold
-wait 1000                           -> Expanded lifted=no
+move 120 70                         -> Expanded lifted=no
 
 scenario: let go near the centre, it snaps back to the centre
 screen 1000
 hold
-wait 400
 move -40
 let-go                              -> spot=centre
 hold
-wait 400
 move -49
 let-go                              -> spot=free
 
 scenario: let go near an edge, it docks flush with it
 screen 1000
 hold
-wait 400
 move -400                           # the pill's left edge 20 from the screen's
 let-go                              -> spot=left
 hold
-wait 400
 move 1000                           # past the right edge: held on the screen
 let-go                              -> spot=right
 hold
-wait 400
 move -30                            # 30 from the right edge: outside the snap zone
 let-go                              -> spot=free
 
@@ -72,11 +58,10 @@ screen 1000
 start a
 start b
 hold
-wait 400                            -> Split lifted=yes
+move 5 0                            -> Split lifted=yes
 move 180                            # pill's right at 810, bubble's right at 850: 150 from the edge
 let-go                              -> spot=free
 hold
-wait 400
 move 130                            # the bubble 20 from the edge
 let-go                              -> spot=right
 
@@ -85,14 +70,14 @@ screen 1000
 start a
 start b
 hold
-wait 400
+move 5 0
 drag -60 0                          -> Split dragging=no lifted=yes
 
 scenario: an alert arriving while lifted morphs it but keeps it lifted
 screen 1000
 start a
 hold
-wait 400
+move 5 0
 alert ping                          -> Alert lifted=yes
 let-go                              -> Alert lifted=no
 
@@ -100,12 +85,10 @@ scenario: opening a card or hiding while lifted lands the island where it is
 screen 1000
 panel p
 hold
-wait 400
 move -200
 open-island                         -> Expanded lifted=no spot=free
 outside
 hold
-wait 400
 move 300
 hide                                -> Hidden lifted=no spot=free
 show                                -> Idle
@@ -113,7 +96,6 @@ show                                -> Idle
 scenario: a restored spot replaces the current one
 screen 1000
 hold
-wait 400
 move -450
 let-go                              -> spot=left
 restore free 0.25                   -> spot=free
@@ -124,7 +106,6 @@ restore centre                      -> spot=centre
 scenario: carried past its monitor's edge, the island is on the next one, still lifted
 screen 1000
 hold
-wait 400
 move 600                            -> lifted=yes               # held at the right edge
 cross 2000 10                       -> Idle lifted=yes          # the pointer 10 into a 2000-wide monitor
 let-go                              -> lifted=no spot=left      # let go by the edge it came in at
@@ -132,12 +113,12 @@ let-go                              -> lifted=no spot=left      # let go by the 
 scenario: on the new monitor it snaps as on any: by that monitor's width
 screen 1000
 hold
-wait 400
+move 5 0
 cross 2000 400
 move 590                            # the pointer at 990: 10 from the new centre
 let-go                              -> spot=centre
 hold
-wait 400
+move 5 0
 cross 1000 700                      # back again
 let-go                              -> spot=free
 

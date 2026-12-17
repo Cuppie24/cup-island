@@ -185,7 +185,7 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     scene.now = now;
     scene.mode = mode(state);
     if (scene.mode == Mode::Alert && state.alert) scene.alertPosted = state.alert->postedAt;
-    scene.floating = state.floating;
+    scene.floating = scene.floatingDesktop = state.floating;
     float top = islandTop(state);
     float tabSpace = tabStripSpace(state);
     scene.size = modeSize(scene.mode);
@@ -205,7 +205,10 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     // Where the island rests along the top edge, or lifted under the pointer (decision 026).
     if (isLifted(state)) {
         scene.lifted = true;
-        scene.offset = { liftedCentre(state) - scene.size.x / 2, top + tokens().liftDrop };
+        scene.detached = state.detached;
+        float height = state.screenHeight > 0 ? state.screenHeight : tokens().canvas.y;
+        float pull = scene.detached ? state.pullBase + state.pressDrag.y : 0;
+        scene.offset = { liftedCentre(state) - scene.size.x / 2, std::clamp(top + pull, top, std::max(top, height - scene.size.y)) };
     } else {
         Placement at = placementOf(state, scene.mode, scene.size.x); // its real width: a wider card grows to both sides
         scene.offset = { at.pillX, top };
@@ -221,7 +224,8 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     scene.dropTarget = swapPreview(state);
     // Not a card hung from a window (Content::noTopBand, decision 181): its top is that window's edge.
     const Content* shown = scene.mode == Mode::Expanded ? cardContent(state, state.expandedId) : nullptr;
-    if (scene.mode == Mode::Expanded && !(shown && shown->noTopBand)) scene.collapseZone = Rect{ 0, 0, scene.size.x, std::min(tokens().collapseZoneHeight, scene.size.y) };
+    if (scene.mode == Mode::Expanded && !(shown && shown->noTopBand))
+        scene.collapseZone = Rect{ 0, -top, scene.size.x, top + std::min(tokens().collapseZoneHeight, scene.size.y) };
 
     if (scene.mode == Mode::Idle) placeClock(state, scene, measureText);
 
@@ -326,15 +330,32 @@ Scene standingOn(Scene scene, float floor)
     return scene;
 }
 
+Rect pillHitBounds(const Scene& scene)
+{
+    float top = scene.floatingDesktop && !scene.lifted && scene.mode != Mode::Hidden ? 0 : scene.offset.y;
+    return { scene.offset.x, top, scene.size.x, scene.size.y + (scene.offset.y - top) };
+}
+
+Rect bubbleHitBounds(const Scene& scene)
+{
+    if (!scene.bubble) return {};
+    Rect frame = scene.bubble->frame;
+    if (scene.floatingDesktop) {
+        frame.height += frame.y;
+        frame.y = 0;
+    }
+    return frame;
+}
+
 Rect interactiveBounds(const Scene& scene)
 {
-    Rect pill{ scene.offset.x, scene.offset.y, scene.size.x, scene.size.y };
+    Rect pill = pillHitBounds(scene);
     auto grow = [&pill](Rect r) {
         float left = std::min(pill.x, r.x), top = std::min(pill.y, r.y);
         float right = std::max(pill.x + pill.width, r.x + r.width), bottom = std::max(pill.y + pill.height, r.y + r.height);
         pill = { left, top, right - left, bottom - top };
     };
-    if (scene.bubble) grow(scene.bubble->frame);
+    if (scene.bubble) grow(bubbleHitBounds(scene));
     if (scene.menu) grow({ scene.offset.x + scene.menu->frame.x, scene.offset.y + scene.menu->frame.y, scene.menu->frame.width, scene.menu->frame.height }); // decision 086
     return pill;
 }

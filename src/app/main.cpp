@@ -5,7 +5,7 @@
 //
 // The idle pill shows the time; clicking it opens the first page's card, with
 // the page row over it (decisions 165, 170): media and Pomodoro's icons,
-// Search, the theme switch and Settings. Press and hold the pill to lift it
+// Search, the theme switch and Settings. Drag the pill to lift it
 // and move it along the top edge (decision 026), or onto another monitor (decision 178).
 //
 // Keys (decision 031): Ctrl+Q opens the island from anywhere (system-wide, off
@@ -58,6 +58,7 @@
 #include "platform/render_layer.h"
 #include "platform/save_dialog.h"
 #include "platform/single_instance.h"
+#include "platform/snap_bar.h"
 #include "platform/stay_on_top.h"
 #include "platform/text_format.h"
 #include "platform/text_input.h"
@@ -426,6 +427,16 @@ void dispatch(const Event& event, const char* reason)
     // first being put there, no move at all) takes as long as it was told.
     if (g_seat == Seat::Dialog && g_dialogMove) motion = SceneMotion{ .morph = *std::exchange(g_dialogMove, std::nullopt) };
     Applying applying; // until the scene is the shown one, or this is left by an exception
+    // Only enlarge the click-through layer while the pill can travel
+    // below the canvas. Keep it large through the return animation.
+    if (g_seat == Seat::Island && next.detached != g_island.scene.detached) {
+        if (next.detached) {
+            setTimer(TimerId::Landed, std::nullopt);
+            resizeRenderLayer(g_render, { tokens().canvas.x, g_displayBounds.height }, g_displayBounds);
+        } else {
+            setTimer(TimerId::Landed, std::max(motion.morph.duration, tokens().morphDuration));
+        }
+    }
     renderer().apply(next, motion);
     Rect bounds = interactiveBounds(next), was = interactiveBounds(g_island.scene);
     // Lifted, the window stays where the press went down: it has capture, so
@@ -635,11 +646,11 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
     s.pointer.left = false;
     g_drag = trackPointer({}, canvasPoint, now(), tokens());
     if (!onBubble(s, canvasPoint)) {
-        // Held still, the island lifts (decision 026). Core ignores it where
+        // Moving the pressed pill lifts it (decision 026). Core ignores it where
         // it can't (Expanded), and then the press is only what it always was.
         // The dialog's island stays with its dialog (decision 181).
-        if (g_seat == Seat::Island) dispatch(IslandPressed{}, "press");
-        if (g_state.pressedAt) s.pointer.islandPress = canvasPoint;
+        if (g_seat == Seat::Island) dispatch(IslandPressed{ canvasPoint.y }, "press");
+        if (g_state.islandPressed) s.pointer.islandPress = canvasPoint;
     }
     if (onBubble(s, canvasPoint)) {
         s.pointer.bubblePress = canvasPoint;
@@ -742,7 +753,7 @@ void onPointerMoved(app::Surface& s, Vec2 canvasPoint, bool inside)
     if (moved) app::menuPointerMoved(toLocal(s, canvasPoint)); // lights the menu's item under it (decision 086)
     app::menuPressMoved(toLocal(s, canvasPoint));
     if (s.pointer.islandPress || s.pointer.bubblePress) g_drag = trackPointer(g_drag, canvasPoint, now(), tokens());
-    if (s.pointer.islandPress) {
+    if (s.pointer.islandPress && !s.pointer.scrub && s.pointer.selecting.empty()) {
         Vec2 start = *s.pointer.islandPress;
         dispatch(IslandDragged{ { canvasPoint.x - start.x, canvasPoint.y - start.y } }, "lift drag");
         if (g_state.lift) return; // carried: nothing under it reacts
@@ -1066,7 +1077,9 @@ void positionLayers(std::optional<Vec2> carriedAt = std::nullopt)
     At island(Seat::Island); // the island's layers, whoever asks
     Display display = displayFor(g_displayId);
     g_displayBounds = display.bounds;
-    resizeRenderLayer(g_render, tokens().canvas, g_displayBounds);
+    Vec2 canvas = tokens().canvas;
+    if (g_state.detached) canvas.y = g_displayBounds.height;
+    resizeRenderLayer(g_render, canvas, g_displayBounds);
     std::optional<Vec2> window;
     if (carriedAt) {
         // The window (it has capture, so where hardly matters) goes under the
@@ -1079,8 +1092,9 @@ void positionLayers(std::optional<Vec2> carriedAt = std::nullopt)
     setRenderOrigin(g_island.input, g_render.left, g_render.top, window);
     renderer().layerChanged(); // liquid glass draws at the layer's size, from its monitor's picture (decision 165)
     float width = static_cast<float>(g_render.width);
-    if (carriedAt) dispatch(IslandCarried{ width, carriedAt->x - static_cast<float>(g_render.left) }, "carried to another monitor");
-    else dispatch(ScreenResized{ width }, "screen");
+    if (carriedAt) dispatch(IslandCarried{ width, carriedAt->x - static_cast<float>(g_render.left),
+                                           g_displayBounds.height, carriedAt->y - static_cast<float>(g_render.top) }, "carried to another monitor");
+    else dispatch(ScreenResized{ width, g_displayBounds.height }, "screen");
 }
 
 // The lift began (decision 026): what the press started on gives up (a
@@ -1214,6 +1228,8 @@ void onTimer(TimerId id)
         if (!app::loadTokens(g_tokensFile, /* startup */ false)) return;
         tokensChanged(oldCanvas, "tokens.json");
         g_settings->refresh(); // the themes may have changed
+    } else if (id == TimerId::Landed) {
+        if (!g_state.detached) resizeRenderLayer(g_render, tokens().canvas, g_displayBounds);
     } else if (id == TimerId::Displays) {
         displaysSettled();
     }
@@ -1507,7 +1523,7 @@ int main()
     // Where the island rested on this monitor last time (decision 026).
     g_spotsFile = dataFile(L"position.txt");
     g_spots = parseSpots(readTextFile(g_spotsFile));
-    g_state = reduce(g_state, ScreenResized{ static_cast<float>(render.width) }, now());
+    g_state = reduce(g_state, ScreenResized{ static_cast<float>(render.width), display.bounds.height }, now());
     g_state = reduce(g_state, SpotRestored{ savedSpot(g_displayId) }, now());
     g_island.scene = layout(g_state, now());
     g_island.renderer = &g_renderer;
@@ -1802,6 +1818,7 @@ int main()
 
     ShowWindow(render.hwnd, SW_SHOWNOACTIVATE);
     ShowWindow(g_inputHwnd, SW_SHOW);
+    if (render.backdrop) watchSnapBar(render.hwnd, windowsBuild(), [](bool on) { g_renderer.setSnapTint(on); });
     stayOnTop({ render.hwnd, g_inputHwnd }); // re-raised whenever another app comes to the front
     if (launched) openOwnApp(*launched, "launched"); // from Productivity's shortcut or pin (decision 198)
 
@@ -1822,6 +1839,7 @@ int main()
         TerminateProcess(GetCurrentProcess(), 0);
     }).detach();
 
+    watchSnapBar(nullptr, 0, nullptr);
     removeTrayIcon();
     app::closeAllWindows(); // providers' windows, places saved, before the Compositor goes
     // Stops Double Ctrl's keyboard-hook thread (tap_hook): left running, its

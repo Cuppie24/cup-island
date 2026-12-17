@@ -8,10 +8,10 @@ Vec2 toLocal(const Surface& s, Vec2 point) { return { point.x - s.scene.offset.x
 
 bool onShape(const Surface& s, Vec2 point)
 {
-    return Rect{ s.scene.offset.x, s.scene.offset.y, s.scene.size.x, s.scene.size.y }.contains(point);
+    return pillHitBounds(s.scene).contains(point);
 }
 
-bool onBubble(const Surface& s, Vec2 point) { return s.scene.bubble && s.scene.bubble->frame.contains(point); }
+bool onBubble(const Surface& s, Vec2 point) { return bubbleHitBounds(s.scene).contains(point); }
 
 const Placed* findElement(const Surface& s, const std::string& key)
 {

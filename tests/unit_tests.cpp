@@ -3,6 +3,7 @@
 
 #include "core/easing.h"
 #include "core/island.h"
+#include "core/hit_test.h"
 #include "core/layout.h"
 #include "core/split.h"
 #include "core/text_edit.h"
@@ -59,13 +60,30 @@ void runUnitTests()
 
     {
         IslandState floating = reduce(idle, IslandStyleChanged{ true }, Ms{ 0 });
+        Scene pill = layout(floating, Ms{ 0 });
+        expect(pillHitBounds(pill).contains({ pill.offset.x + pill.size.x / 2, 0 }) && pill.offset.y > 0,
+               "floating: the top pixel opens the pill without moving its artwork");
+        IslandState hidden = floating;
+        hidden.hidden = true;
+        expect(interactiveBounds(layout(hidden, Ms{ 0 })).height == 0, "hidden: no invisible target at the top");
         for (const char* id : { "a", "b" })
             floating = reduce(floating, ActivityStarted{ { .id = id } }, Ms{ 0 });
         Scene split = layout(floating, Ms{ 0 });
         expect(split.floating && split.bubble && split.bubble->frame.y == tokens().floatingGap &&
                split.bubble->frame.x == split.offset.x + split.size.x + tokens().bubbleGap,
                "floating: the bubble lines up beside the pill without flares");
-        expect(interactiveBounds(split).y == tokens().floatingGap, "floating: the gap stays outside the input window");
+        Rect hit = pillHitBounds(split);
+        expect(interactiveBounds(split).y == 0 && hit.contains({ split.offset.x, 0 }) &&
+               hit.height == split.size.y + split.offset.y && !hit.contains({ split.offset.x - 1, 0 }),
+               "floating: input reaches the edge only over the island and stops at its bottom");
+        expect(split.bubble && bubbleHitBounds(split).contains({ split.bubble->frame.x, 0 }),
+               "floating: the bubble has its own target at the edge");
+        Scene opened = layout(reduce(floating, PillClicked{}, Ms{ 0 }), Ms{ 0 });
+        expect(inCollapseZone(opened, { 5, -opened.offset.y }) && !inCollapseZone(opened, { 5, tokens().collapseZoneHeight }),
+               "floating: the gap closes the card without extending down over its controls");
+        Scene dialog = hangingFrom(scene, 200);
+        dialog.floating = true;
+        expect(interactiveBounds(dialog).y == 200, "a file dialog's floating island stays local to the dialog");
     }
 
     {

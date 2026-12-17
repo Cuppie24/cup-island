@@ -12,6 +12,11 @@
 
 namespace cup {
 
+// During a style change, reserve a quarter of the time for the flares
+// while the top is flush. Four divides kSpringKeyframes exactly.
+enum class MorphCurve { Spring, Detach, Dock };
+inline constexpr int kFlareDivisor = 4;
+
 // One morph: how long it runs and how far it overshoots (0 = not at all).
 struct Motion {
     Ms duration{ 300 };
@@ -19,12 +24,16 @@ struct Motion {
     // How early in its time the spring does its moving (morphSpringSettle):
     // higher is snappier and more front-loaded.
     float settle = 6;
+    MorphCurve curve = MorphCurve::Spring;
     bool operator==(const Motion&) const = default;
 };
 
 // Composition runs a spring as this many linear steps (plus the start): fine
 // enough that the steps don't show at the morph's speeds.
 inline constexpr int kSpringKeyframes = 24;
+
+// Position shared by Composition, hit testing and the liquid glass shader.
+float morphProgress(const Motion& motion, float t);
 
 // Progress along `motion`'s spring from 0 at t = 0 to exactly 1 at t = 1 (a
 // fraction of the duration). With bounce > 0 it goes past 1 once, then settles.
