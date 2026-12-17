@@ -56,11 +56,11 @@ void runPageRowTests()
     Panel gear{ .id = "gear", .content = { .label = "Settings", .badge = true }, .providerId = "sys", .tapAction = "open", .rowButton = Glyph::Settings };
     Scene geared = layout(reduce(reduce(s, PanelPublished{ gear }, Ms{ 0 }), PillClicked{}, Ms{ 0 }), Ms{ 0 });
     expect(geared.tabs && geared.tabs->buttons.size() == 2 && geared.tabs->tabs.size() == 3, "the gear: a button in the page row, not an icon in its list");
-    const Tab& gearTab = geared.tabs->buttons[1];
-    const Tab& eye = geared.tabs->buttons[0];
+    const Tab& gearTab = geared.tabs->buttons[0];
+    const Tab& eye = geared.tabs->buttons[1];
     expect(gearTab.id == std::string(kPanelButtonTab) + "gear" && eye.id == kHideTab &&
-               eye.hitFrame.x + eye.hitFrame.width == geared.size.x,
-           "the visibility button by the gear reaches the edge");
+               gearTab.hitFrame.x + gearTab.hitFrame.width == geared.size.x,
+           "the gear reaches the edge after the visibility button");
     const Tab* under = tabAt(*geared.tabs, { gearTab.frame.x + 2, gearTab.frame.y + 2 });
     expect(under && under->id == gearTab.id && gearTab.badge, "a point finds it; its panel's dot on it");
     bool gearDot = std::any_of(geared.badges.begin(), geared.badges.end(),
@@ -69,7 +69,7 @@ void runPageRowTests()
     Panel quietGear = gear;
     quietGear.content.badge = false;
     Scene quietScene = layout(reduce(reduce(s, PanelPublished{ quietGear }, Ms{ 0 }), PillClicked{}, Ms{ 0 }), Ms{ 0 });
-    expect(!quietScene.tabs->buttons[1].badge && quietScene.badges.size() + 1 == geared.badges.size(), "nothing new: no dot");
+    expect(!quietScene.tabs->buttons[0].badge && quietScene.badges.size() + 1 == geared.badges.size(), "nothing new: no dot");
     const Placed* gearIcon = find(geared, "tab/button/gear/lead");
     expect(gearIcon && std::get<Icon>(gearIcon->item).glyph == Glyph::Settings && gearIcon->muted, "the gear's glyph, grey until hovered");
     Scene gearOnly = layout(reduce(reduce(reduce(IslandState{}, PanelPublished{ panel("only") }, Ms{ 0 }), PanelPublished{ gear }, Ms{ 0 }), PillClicked{}, Ms{ 0 }), Ms{ 0 });
@@ -90,9 +90,10 @@ void runPageRowTests()
         return Tab{};
     };
     Tab gearAt = buttonOf("gear"), moonAt = buttonOf("theme"), lensAt = buttonOf("search");
-    expect(ended.tabs->buttons.size() == 4 &&
-           std::abs(gearAt.frame.x + gearAt.frame.width + t.tabIconGap - ended.tabs->buttons.front().frame.x) < 0.01f,
-           "Settings immediately before Hide");
+    const Tab& hideAt = ended.tabs->buttons.at(1);
+    expect(ended.tabs->buttons.size() == 4 && hideAt.id == kHideTab &&
+           std::abs(hideAt.frame.x + hideAt.frame.width + t.tabIconGap - gearAt.frame.x) < 0.01f,
+           "Hide immediately before Settings");
     expect(std::abs(lensAt.frame.x + lensAt.frame.width + t.tabIconGap - moonAt.frame.x) < 0.01f, "theme immediately after Search");
     expect(lensAt.frame == Rect{ p, t.tabRowInset, t.rowButtonWidth, t.tabHeight } && lensAt.hitFrame.x == 0 && tabAt(*ended.tabs, { 1, 1 })->id == lensAt.id,
            "Search in the left corner, where Home's button was, its click area to the card's edge");
@@ -101,7 +102,7 @@ void runPageRowTests()
         const Tab* found = tabAt(*ended.tabs, { b.frame.x + b.frame.width / 2, b.frame.y + b.frame.height / 2 });
         expect(found && found->id == b.id, "each button takes its own click: " + b.id);
     }
-    expect(ended.tabs->tabs.front().frame.x >= moonAt.frame.x + moonAt.frame.width && ended.tabs->tabs.back().frame.x + t.tabIconSize <= gearAt.frame.x,
+    expect(ended.tabs->tabs.front().frame.x >= moonAt.frame.x + moonAt.frame.width && ended.tabs->tabs.back().frame.x + t.tabIconSize <= hideAt.frame.x,
            "the list between them");
     float listLeft = ended.tabs->tabs.front().frame.x, listRight = ended.tabs->tabs.back().frame.x + ended.tabs->tabs.back().frame.width;
     expect(std::abs(listLeft - (ended.size.x - listRight)) < 0.01f, "...and centred on the card");

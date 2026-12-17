@@ -59,7 +59,7 @@ void runBadgeTests()
     Panel gear{ .id = "gear", .content = { .label = "g", .badgeAccent = true }, .tapAction = "open", .rowButton = Glyph::Settings };
     withHome = reduce(withHome, PanelPublished{ gear }, Ms{ 0 });
     Scene geared = layout(withHome, Ms{ 0 });
-    const Tab& button = geared.tabs->buttons.at(1);
+    const Tab& button = geared.tabs->buttons.at(0);
     expect(button.badge && button.accent && geared.accentBadges.size() == 1 && geared.accentBadges[0].x > button.frame.x &&
                geared.accentBadges[0].x < button.frame.x + button.frame.width &&
                std::none_of(geared.badges.begin(), geared.badges.end(), [&](Vec2 c) { return near(c, geared.accentBadges[0]); }),

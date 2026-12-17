@@ -331,7 +331,12 @@ float layRows(const SlotFrame& slot, const Source& source, float nestedRadius, M
                 }
                 return w <= available;
             }();
-            auto itemWidth = [&](const Item& item) { return hug ? naturalOf(item) : widthOf(item); };
+            auto itemWidth = [&](const Item& item) -> std::optional<float> {
+                // Keep the settings slider compact and reserve space for the label on narrow windows.
+                if (auto* bar = std::get_if<Progress>(&item); bar && bar->level && bar->stretchLevel)
+                    return std::clamp(available / 3, 0.0f, 2.5f * t.levelBarWidth);
+                return hug ? naturalOf(item) : widthOf(item);
+            };
 
             if (row.even && !row.items.empty()) {
                 // Row::even: equal shares, each item centred in its own; a text, a pill, wide Segments take their whole share.

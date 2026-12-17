@@ -172,7 +172,8 @@ void runKeyboardTests()
     f = moveFocus(grid, f->id, Arrow::Right);
     expect(f && f->id == "tab:c", "page row: right, the next icon");
     auto last = lastFocus(grid);
-    expect(last && last->id == std::string("tab:") + kHideTab && nextFocus(grid, last->id)->id == "tab:b",
+    expect(last && last->id == std::string("tab:") + kPanelButtonTab + "gear" &&
+           previousFocus(grid, last->id)->id == std::string("tab:") + kHideTab && nextFocus(grid, last->id)->id == "tab:b",
            "tab: the corner's button last, then round to the first");
     expect(previousFocus(grid, "tab:c")->id == "tab:b" && previousFocus(grid, "tab:b")->id == last->id, "shift+tab: the one before, round to the last");
     expect(tabAt(*grid.tabs, f->point) && tabAt(*grid.tabs, f->point)->id == "c", "page row: an icon's point is on its button");

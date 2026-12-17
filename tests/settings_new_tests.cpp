@@ -100,7 +100,7 @@ void visibilityTests()
     for (const Placed& e : scene.page) {
         auto* bar = std::get_if<Progress>(&e.item);
         if (!bar || bar->actionId != P::kSetOffset) continue;
-        expect(e.frame.width > 2 * tokens().levelBarWidth, "offset slider shares the row with its label");
+        expect(std::abs(e.frame.width - 2.5f * tokens().levelBarWidth) <= 1, "offset slider is capped on wide windows");
         WindowHit hit = windowHitTest(scene, { scene.pane.x + e.frame.x + e.frame.width / 2, scene.pane.y + e.frame.y + e.frame.height / 2 - scene.scroll });
         if (hit.hit && hit.hit->action.actionId == P::kSetOffset && !hit.hit->action.providerId.empty()) {
             settings.onAction(hit.hit->action);

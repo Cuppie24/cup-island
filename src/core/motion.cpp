@@ -65,18 +65,25 @@ void followLift(const Scene& previous, Scene& next, const Tokens& t)
 float verticalProgress(const Motion& m, float t)
 {
     if (m.shrinking && m.curve == MorphCurve::Spring) {
-        Motion vertical = m;
-        vertical.bounce = 0;
-        return springProgress(vertical, t);
+        // Follow the same spring up to the first horizontal reversal. Scale
+        // that stroke to the target height, then hold it as the sides rebound.
+        float zeta = dampingOf(m.bounce);
+        if (1 - zeta < kCritical) return springProgress(m, t);
+        float omegaD = std::max(m.settle, 1.0f) / zeta * std::sqrt(1 - zeta * zeta);
+        float peak = std::min(1.0f, std::numbers::pi_v<float> / omegaD);
+        if (t >= peak) return 1;
+        return springProgress(m, t) / springProgress(m, peak);
     }
     if (m.curve != MorphCurve::Handle) return morphProgress(m, t);
     float at = m.heightDuration > Ms{ 0 } ? t * float(m.duration.count()) / float(m.heightDuration.count()) : 1;
-    return cubicBezierEase({ { 0.22f, m.shrinking ? 1.0f : 1.16f }, { 0.35f, 1 } }, at);
+    if (m.bounce > 0) return springProgress(m, at);
+    return cubicBezierEase({ { 0.22f, 1.16f }, { 0.35f, 1 } }, at);
 }
 
 float morphProgress(const Motion& m, float t)
 {
-    if (m.curve == MorphCurve::Handle) return cubicBezierEase({ { 0.22f, m.shrinking ? 1.34f : 1.24f }, { 0.35f, 1 } }, t);
+    if (m.curve == MorphCurve::Handle)
+        return m.bounce > 0 ? springProgress(m, t) : cubicBezierEase({ { 0.22f, 1.24f }, { 0.35f, 1 } }, t);
     if (m.curve == MorphCurve::Spring) return springProgress(m, t);
     float u = std::clamp(t, 0.0f, 1.0f);
     if (m.curve == MorphCurve::Anticipate) {
@@ -212,11 +219,15 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
         motion.morph.curve = MorphCurve::Anticipate;
     }
     if (!styleChange || was.mode != next.mode) motion.reveal = revealDelay(motion.morph, from, to, t);
-    // The preview curves belong only to the line and its pill. Opening a
-    // card from the line and collapsing into it retain the regular spring.
+    // Keep the small line hover distinct from the spring into the pill.
     auto compact = [](Mode m) { return m == Mode::Idle || m == Mode::Compact || m == Mode::Split; };
     if ((was.handle || next.handle) && compact(was.mode) && compact(next.mode) && !was.lifted && !t.reducedMotion) {
-        motion.morph = Motion{ t.handleWidthDuration, 0, 0, MorphCurve::Handle, t.handleHeightDuration, area(to) < area(from) };
+        if (motion.morph.shrinking) {
+            motion.morph.duration = t.handleWidthDuration;
+        } else {
+            float bounce = next.handle ? 0.0f : 0.34f;
+            motion.morph = Motion{ t.handleWidthDuration, bounce, t.morphSpringSettle, MorphCurve::Handle, t.handleHeightDuration };
+        }
         motion.reveal = next.handle ? Ms{ 0 } : t.handleContentDelay;
     }
     auto carried = [](const Scene& s) { return s.bubble && s.bubble->dragCentre; };

@@ -86,7 +86,7 @@ std::optional<TabStrip> tabStripFor(const IslandState& s, Vec2 cardSize, float n
     float w = t.rowButtonWidth, between = t.tabIconGap;
     float left = p, right = cardSize.x - p; // what the edges' buttons leave for the list
 
-    // Search and theme on the left, Settings and visibility on the right.
+    // Search and theme on the left, visibility and Settings on the right.
     // Each outer button reaches the corner of the card.
     auto panelButton = [&](const Panel& panel, Rect frame, float reachLeft, float reachRight) {
         const Activity* live = findActivity(s, panel.id);
@@ -97,17 +97,17 @@ std::optional<TabStrip> tabStripFor(const IslandState& s, Vec2 cardSize, float n
         strip.buttons.back().accent = shows.badgeAccent; // an update waiting, behind Settings' gear (decision 152)
         placeGlyph("button/" + panel.id, id, *panel.rowButton, frame, true, elements);
     };
-    if (std::any_of(s.panels.begin(), s.panels.end(), [](const Panel& panel) { return panel.rowButton == Glyph::Settings; })) {
-        Rect frame{ right - w, y, w, h };
-        strip.buttons.push_back(button(kHideTab, frame, between / 2, p));
-        placeGlyph("hide", kHideTab, s.visibility.manual ? Glyph::EyeOff : Glyph::Eye, frame, !s.visibility.manual, elements);
-        right -= w + between;
-    }
     for (const Panel& panel : s.panels) {
         if (!panel.rowButton || panel.rowSpot != Panel::RowSpot::Corner) continue;
         bool corner = right == cardSize.x - p;
         panelButton(panel, { right - w, y, w, h }, between / 2, corner ? p : between / 2);
         right -= w + between;
+        if (panel.rowButton == Glyph::Settings) {
+            Rect frame{ right - w, y, w, h };
+            strip.buttons.push_back(button(kHideTab, frame, between / 2, between / 2));
+            placeGlyph("hide", kHideTab, s.visibility.manual ? Glyph::EyeOff : Glyph::Eye, frame, !s.visibility.manual, elements);
+            right -= w + between;
+        }
     }
     for (Panel::RowSpot spot : { Panel::RowSpot::LeftCorner, Panel::RowSpot::BesideCorner })
         for (const Panel& panel : s.panels) {

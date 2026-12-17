@@ -209,6 +209,8 @@ void handleAndDragTests()
     SceneMotion reveal = sceneMotion(line, pill, {}, t);
     expect(reveal.morph.duration == Ms{ 380 } && reveal.morph.heightDuration == Ms{ 320 } &&
            reveal.reveal == Ms{ 120 }, "line reveal uses the preview timings");
+    expect(reveal.morph.bounce > t.morphGrowBounce && morphProgress(reveal.morph, 0.4f) > 1.05f &&
+           morphProgress(reveal.morph, 0.85f) < 1, "the pill springs back after overshooting the reveal");
     expect(morphProgress(reveal.morph, 0.5f) > 1 && verticalProgress(reveal.morph, 0.5f) > 1 &&
            near(verticalProgress(reveal.morph, 320.0f / 380), 1), "line overshoots and height settles first");
     for (auto collapse : { sceneMotion(card, pill, {}, t).morph, sceneMotion(card, line, {}, t).morph,
@@ -219,7 +221,10 @@ void handleAndDragTests()
             float y = verticalProgress(collapse, at);
             expect(y >= lastY && y <= 1, "shrinking height settles without vertical overshoot");
             lastY = y;
-            peakX = std::max(peakX, morphProgress(collapse, at));
+            float x = morphProgress(collapse, at);
+            if (x < peakX) expect(near(y, 1), "height has settled when the sides rebound");
+            expect(std::abs(x - y) < 0.06f, "width and height travel together");
+            peakX = std::max(peakX, x);
         }
         expect(near(lastY, 1) && peakX > 1.03f, "horizontal shrink overshoots by at least three percent");
     }
