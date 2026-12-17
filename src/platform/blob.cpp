@@ -95,7 +95,16 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     accentBadges_.build(c, body_, content_, true); // ...and an update's, in the accent (decision 152)
     toast_.build(c, device, body_, content_); // a toast floats over the content too (decision 071)
     bind(c, toast_.frame(), L"Size", L"pill.Size", body_, shape_); // clipped to the card, like the content
-    elements_.init(c, device, content_);
+    // Keep the clip on the shell. Centre the compact layout inside it on
+    // every compositor frame, fitting both ends during the inward overshoot.
+    auto layout = c.CreateContainerVisual();
+    content_.Children().InsertAtTop(layout);
+    shape_.InsertScalar(L"CompactWidth", 0.0f);
+    bind(c, layout, L"Offset", L"Vector3(shape.CompactWidth > 0 ? (pill.Size.X - shape.CompactWidth) / 2 : 0, 0, 0)", body_, shape_);
+    bind(c, layout, L"CenterPoint", L"Vector3(shape.CompactWidth / 2, pill.Size.Y / 2, 0)", body_, shape_);
+    const std::wstring fit = L"Min(1, Max(0, pill.Size.X) / Max(1, shape.CompactWidth))";
+    bind(c, layout, L"Scale", L"Vector3(" + fit + L", " + fit + L", 1)", body_, shape_);
+    elements_.init(c, device, layout);
     elements_.setShiny(true); // filled controls shine on liquid glass (decision 165)
     toast_.setShiny();
 

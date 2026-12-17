@@ -219,9 +219,9 @@ void PillRenderer::applyContent()
     Ms reveal = std::max(Ms{ 0 }, std::chrono::duration_cast<Ms>(revealAt_ - start)); // what's left of it after the queue
     // The same card around a cover of another size (decision 180): it resizes and the rest glides.
     Ms glideFor = shownContent_ && coverResized(*shownContent_, scene) ? tokens().coverResizeDuration : Ms{ 0 };
-    bool fromHandle = shownContent_ && shownContent_->handle && !scene.handle && !tokens().reducedMotion &&
-                      (scene.mode == Mode::Idle || scene.mode == Mode::Compact || scene.mode == Mode::Split);
-    pill_.setContent(scene.elements, scene.now, reveal, glideFor, fromHandle);
+    bool compact = !scene.handle && (scene.mode == Mode::Idle || scene.mode == Mode::Compact || scene.mode == Mode::Split);
+    bool fromHandle = shownContent_ && shownContent_->handle && compact && !tokens().reducedMotion;
+    pill_.setContent(scene.elements, scene.now, reveal, glideFor, fromHandle, compact);
     shownContent_ = scene;
     pill_.setToasts(scene.toasts, scene.now); // floating over it (decisions 071, 208)
     bubble_.setContent(scene.bubble ? scene.bubble->elements : std::vector<Placed>{}, scene.now, reveal);

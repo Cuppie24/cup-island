@@ -149,12 +149,18 @@ Motion morphMotion(Rect from, Rect to, const Tokens& t)
         motion.settle = t.morphShrinkSettle;
         // Limit the squeeze of a narrow handle independently of card height.
         if (from.width > to.width) {
-            float limit = bounceFor(0.30f * to.width / (from.width - to.width));
+            float limit = bounceFor(0.24f * to.width / (from.width - to.width));
             if (motion.bounce > limit) {
-                // A narrower target requires more damping. Keep enough time
-                // for the rebound instead of pushing the peak to the last frame.
+                // Keep the same time to the first reversal as damping increases.
+                // Jumping directly to the opening spring's settle made short
+                // collapses snap shut as soon as the width limit kicked in.
+                auto frequency = [](float bounce) {
+                    float zeta = dampingOf(bounce);
+                    return std::sqrt(1 - zeta * zeta) / zeta;
+                };
+                if (limit >= kCritical)
+                    motion.settle *= frequency(motion.bounce) / frequency(limit);
                 motion.bounce = limit;
-                motion.settle = std::max(motion.settle, t.morphSpringSettle);
             }
         }
         return towardSize(motion, { to.width, to.height });

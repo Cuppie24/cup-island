@@ -55,7 +55,7 @@ void morphTests()
     Motion grow = morphMotion(idle, card, t), shrink = morphMotion(card, idle, t);
     expect(grow.bounce == t.morphGrowBounce, "growing overshoots");
     expect(shrink.bounce > grow.bounce && shrink.bounce < t.morphShrinkBounce &&
-           overshootOf(shrink.bounce) * (card.width - idle.width) <= 0.30f * idle.width + 0.01f,
+           overshootOf(shrink.bounce) * (card.width - idle.width) <= 0.24f * idle.width + 0.01f,
            "narrow idle pill keeps a stronger horizontal spring within its squeeze limit");
     Motion nudge = morphMotion(idle, { 186, 0, 168, 28 }, t);
     expect(nudge.duration > t.morphGrowShortest && nudge.duration < grow.duration, "a short way takes less");
@@ -226,7 +226,7 @@ void handleAndDragTests()
             float x = morphProgress(collapse, at);
             if (x < peakX) expect(near(y, 1), "height has settled when the sides rebound");
             if (x >= peakX && y < 0.99f)
-                expect(x >= y && x <= 1.25f * y, "width and height travel together");
+                expect(x >= y && x <= 1.15f * y, "width and height travel together");
             peakX = std::max(peakX, x);
         }
         expect(near(lastY, 1) && peakX > 1.03f, "horizontal shrink overshoots by at least three percent");
@@ -235,9 +235,14 @@ void handleAndDragTests()
     compact.mode = Mode::Compact;
     compact.size = t.compactSize;
     Motion toPill = sceneMotion(card, compact, {}, t).morph;
-    float inset = (card.size.x - compact.size.x) * (morphProgress(toPill, 8.0f / kSpringKeyframes) - 1) / 2;
-    expect(inset >= 21 && inset <= 23 && morphProgress(toPill, 0.66f) < 0.93f && near(verticalProgress(toPill, 8.0f / kSpringKeyframes), 1),
-           "visible horizontal rebound with the height at rest");
+    float inset = (card.size.x - compact.size.x) * (morphProgress(toPill, 0.5f) - 1) / 2;
+    expect(inset >= 10 && inset <= 13 && near(verticalProgress(toPill, 0.5f), 1),
+           "compact rebound is softer than the 22 px squeeze in 0.18.3");
+    for (auto target : { compact, pill, line }) {
+        auto close = sceneMotion(card, target, {}, t).morph;
+        expect(verticalProgress(close, 1.0f / 3) < 0.95f && near(verticalProgress(close, 0.5f), 1),
+               "the inward stroke takes half the collapse even when the squeeze is capped");
+    }
     for (auto source : { line, pill }) {
         auto open = sceneMotion(source, card, {}, t).morph;
         auto close = sceneMotion(card, source, {}, t).morph;
