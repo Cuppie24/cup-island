@@ -36,6 +36,7 @@ public:
     // Starts the morph now, along `motion` (decision 080); content follows in a
     // queued call, so building it doesn't hold back the frame the morph starts on (decision 012).
     void apply(const Scene& scene, const SceneMotion& motion);
+    void moveLift(const Scene& scene);
 
     // Rebuilds the implicit animations from the current tokens() (after a
     // reload, a theme, a cover's colours). Colours fade; if only colours

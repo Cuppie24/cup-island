@@ -192,6 +192,25 @@ void placeClock(const IslandState& s, Scene& scene, const MeasureText& measure)
 
 } // namespace
 
+void placeLift(const IslandState& state, Scene& scene)
+{
+    float top = islandTop(state);
+    scene.lifted = true;
+    scene.detached = state.detached;
+    float height = state.screenHeight > 0 ? state.screenHeight : tokens().canvas.y;
+    float bottom = std::max(top, height - scene.size.y);
+    float pull = std::max(0.0f, state.pullBase + state.pressDrag.y);
+    // Keep the first third of the pull anchored even during a horizontal
+    // drag. Yield at most 1/12 of the remaining travel before breaking free.
+    float anchor = tokens().liftDetach / 3;
+    float range = std::max(0.0f, tokens().liftDetach - anchor);
+    float stretch = std::clamp(pull - anchor, 0.0f, range);
+    float give = range > 0 ? stretch / (8 + 4 * stretch / range) : 0;
+    scene.resistedTop = std::min(top + give, bottom);
+    scene.freeTop = std::min(top + pull, bottom);
+    scene.offset = { liftedCentre(state) - scene.size.x / 2, scene.detached ? scene.freeTop : scene.resistedTop };
+}
+
 Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
 {
     Scene scene;
@@ -205,6 +224,7 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
         scene.size = state.handleHovered ? tokens().handleHoverSize : tokens().handleSize;
         float centre = placementOf(state, scene.mode).pillX + pillWidth(state, scene.mode) / 2;
         scene.offset = { centre - scene.size.x / 2, tokens().handleInset };
+        scene.bubbleTuck = { centre, scene.offset.y };
         return scene;
     }
     float top = islandTop(state);
@@ -221,20 +241,7 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     scene.size.y += tabSpace;
     // Where the island rests along the top edge, or lifted under the pointer (decision 026).
     if (isLifted(state)) {
-        scene.lifted = true;
-        scene.detached = state.detached;
-        float height = state.screenHeight > 0 ? state.screenHeight : tokens().canvas.y;
-        float bottom = std::max(top, height - scene.size.y);
-        float pull = std::max(0.0f, state.pullBase + state.pressDrag.y);
-        // Keep the first third of the pull anchored even during a horizontal
-        // drag. Yield at most 1/12 of the remaining travel before breaking free.
-        float anchor = tokens().liftDetach / 3;
-        float range = std::max(0.0f, tokens().liftDetach - anchor);
-        float stretch = std::clamp(pull - anchor, 0.0f, range);
-        float give = range > 0 ? stretch / (8 + 4 * stretch / range) : 0;
-        scene.resistedTop = std::min(top + give, bottom);
-        scene.freeTop = std::min(top + pull, bottom);
-        scene.offset = { liftedCentre(state) - scene.size.x / 2, scene.detached ? scene.freeTop : scene.resistedTop };
+        placeLift(state, scene);
     } else {
         Placement at = placementOf(state, scene.mode, scene.size.x); // its real width: a wider card grows to both sides
         scene.offset = { at.pillX, top };
@@ -412,6 +419,7 @@ const Placed* listAt(const Scene& scene, Vec2 point)
 std::optional<Ms> sceneDeadline(const Scene& scene)
 {
     std::optional<Ms> next = scene.clockTick;
+    if (scene.followTick && (!next || *scene.followTick < *next)) next = scene.followTick;
     std::vector<const Placed*> all;
     for (const Placed& p : scene.elements) all.push_back(&p);
     if (scene.bubble)

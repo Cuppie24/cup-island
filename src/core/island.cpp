@@ -258,7 +258,18 @@ void handle(IslandState& s, const BubbleDragCancelled&, Ms) { s.bubbleDrag.reset
 // Moving the island along the top edge (lift.h, decision 026).
 void handle(IslandState& s, const IslandPressed& e, Ms) { pressIsland(s, e.pointerY); }
 void handle(IslandState& s, const IslandDragged& e, Ms) { dragIsland(s, e.drag); }
-void handle(IslandState& s, const IslandReleased&, Ms now) { releaseIsland(s); s.lastPointerAt = now; }
+void handle(IslandState& s, const IslandReleased&, Ms now)
+{
+    bool carried = isLifted(s);
+    releaseIsland(s);
+    s.lastPointerAt = now;
+    if (carried && hideAtRest(s)) {
+        // Finish landing as a pill before folding back into the line.
+        s.peek = true;
+        s.handleHovered = false;
+        s.handleDue = now + tokens().morphGrowMax + tokens().handleHideDelay;
+    }
+}
 void handle(IslandState& s, const ScreenResized& e, Ms) { s.screenWidth = e.width; s.screenHeight = e.height; }
 void handle(IslandState& s, const IslandCarried& e, Ms) { carryIsland(s, e); }
 void handle(IslandState& s, const SpotRestored& e, Ms) { s.spot = e.spot; }

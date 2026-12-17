@@ -112,7 +112,7 @@ void Blob::refreshAnimations(bool coloursOnly)
     implicit_ = springMorph(compositor_, motion_); // tokens.json may have changed the spring
     built_ = motion_;
     body_.ImplicitAnimations(implicit_);
-    if (shadow_) {
+    if (shadow_ && !handle_) {
         shadow_.BlurRadius(t.shadowBlur);
         shadow_.Offset(toFloat3(t.shadowOffset));
     }
@@ -126,7 +126,7 @@ void Blob::refreshAnimations(bool coloursOnly)
     applyGlass(recolorDuration(t)); // first: whether the blur is evened out sets the fill's strength
     fadeFill(recolorDuration(t));
     fadeGlow(recolorDuration(t));
-    if (shadow_) fadeColor(shadow_, t.glass ? t.glassShadowColor : t.shadowColor);
+    if (shadow_ && !handle_) fadeColor(shadow_, t.glass ? t.glassShadowColor : t.shadowColor);
     if (selectedTab_.brush) fadeColor(selectedTab_.brush, t.tabSelectedColor); // behind the shown page's icon (decision 165)
     if (hovered_.brush) fadeColor(hovered_.brush, t.hoverColor);
     if (focusRing_.brush) fadeColor(focusRing_.brush, t.focusRingColor);
@@ -179,7 +179,7 @@ Color Blob::fillColor(Color color) const
 void Blob::fadeFill(Ms duration)
 {
     if (handle_) {
-        Color line = handleHovered_ ? Color{ 255, 255, 255 } : Color{ 201, 208, 228 };
+        constexpr Color line{ 255, 255, 255 };
         fade(fill_, line, line, duration);
         return;
     }

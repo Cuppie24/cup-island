@@ -38,7 +38,7 @@ public:
     // layout follows a resize, and for what's carried (Placed::carried).
     // `glideFor`: how long that takes (0: scrollDuration); with it, a picture given another size
     // grows or shrinks to it instead of being swapped (a card's cover, decision 180).
-    void apply(const std::vector<Placed>& elements, Ms now, Ms reveal = Ms{ 0 }, bool glide = false, Ms glideFor = Ms{ 0 });
+    void apply(const std::vector<Placed>& elements, Ms now, Ms reveal = Ms{ 0 }, bool glide = false, Ms glideFor = Ms{ 0 }, bool fromHandle = false);
     // Tokens changed. Colours only (a theme, a cover): shapes fade to the new
     // colours and text is redrawn in place. Anything else (tokens.json, display
     // scale): every visual is dropped, so the next apply() rebuilds it.
@@ -132,6 +132,7 @@ private:
     std::string hovered_;
     std::string hoveredRow_, hoveredSlot_, focusedRow_;
     bool revealedNow(const Placed& placed) const; // a reveal-on-hover item: shown now
+    bool fromHandle_ = false; // fade the pill contents as one, without a second spring
     Ms reveal_{}; // the latest apply()'s: what's built during it waits this long
     bool glide_ = false; // ...and whether what moves in it glides
     Ms glideFor_{};      // ...over this long (0: scrollDuration); set, a resized picture grows or shrinks too

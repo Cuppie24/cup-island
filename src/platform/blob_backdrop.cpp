@@ -98,6 +98,12 @@ void Blob::applyShadow()
 {
     if (!shadow_) return;
     const Tokens& t = tokens();
+    if (handle_) {
+        shadow_.Color(toUiColor(Color{ 0, 0, 0, 165 }));
+        shadow_.BlurRadius(t.handleShadowBlur);
+        shadow_.Offset(toFloat3(t.handleShadowOffset));
+        return;
+    }
     shadow_.Color(toUiColor(t.glass ? t.glassShadowColor : t.shadowColor));
     shadow_.BlurRadius(t.shadowBlur);
     shadow_.Offset(toFloat3(t.shadowOffset));
@@ -168,6 +174,7 @@ void Blob::fadeGlow(Ms duration)
 {
     const Tokens& t = tokens();
     GlowLook look = glowNow(); // the pill's, or an open card's (decision 166); going out, the one shown, clear (decision 173)
+    if (handle_) look.color.a = 0;
     if (look.color.a != 0) glowShown_ = look;
     for (std::size_t i = 0; i < glow_.size(); ++i) {
         Color c = look.color;
@@ -178,10 +185,10 @@ void Blob::fadeGlow(Ms duration)
     // picker needs a continuous outline against the dialog (decision 181).
     Color top = clear(t.glassRimColor), bottom = top;
     if (t.glass && !floating_) bottom = look.edge.a > 0 ? look.edge : glassRimAt(t, true);
-    if (t.glass && floating_ && !floatingDesktop_) top = bottom = t.pickerOutlineColor;
+    if (t.glass && !handle_ && floating_ && !floatingDesktop_) top = bottom = t.pickerOutlineColor;
     fadeColor(rimTop_, top, duration);
     fadeColor(rimBottom_, bottom, duration);
-    fadeShine(floatingShine_, t.glass && floatingDesktop_ ? t.glassLiquidHighlightOpacity : 0.0f, duration);
+    fadeShine(floatingShine_, t.glass && !handle_ && floatingDesktop_ ? t.glassLiquidHighlightOpacity : 0.0f, duration);
 }
 
 void Blob::setCard(bool on)
@@ -278,7 +285,7 @@ void Blob::applyGlass(Ms duration)
     // Transparency pick fades it too. Solid, it's opaque under the body.
     // Liquid glass keeps its own brightness in hand (glassLiquidDim): the clearer opacities.
     if (!twin_) return;
-    float base = glassShown_ ? glassShare(t, liquidShown_ || glassLook_ != Look::Plain) : 1.0f;
+    float base = glassShown_ && !handle_ ? glassShare(t, liquidShown_ || glassLook_ != Look::Plain) : 1.0f;
     auto tint = compositor_.CreateScalarKeyFrameAnimation();
     tint.InsertKeyFrame(1.0f, base, easingFor(compositor_, t.morphEase));
     tint.Duration(std::max(duration, Ms{ 1 }));

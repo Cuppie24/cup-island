@@ -1,6 +1,7 @@
 #include "core/liquid_glass.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace cup {
 
@@ -35,8 +36,9 @@ Rect morphRect(Rect from, Rect to, const Motion& motion, Ms elapsed)
     if (motion.duration <= Ms{ 0 } || elapsed >= motion.duration) return to;
     float t = std::max(0.0f, static_cast<float>(elapsed.count()) / static_cast<float>(motion.duration.count()));
     float p = morphProgress(motion, t);
-    auto mix = [p](float a, float b) { return a + (b - a) * p; };
-    return { mix(from.x, to.x), mix(from.y, to.y), std::max(0.0f, mix(from.width, to.width)), std::max(0.0f, mix(from.height, to.height)) };
+    float y = verticalProgress(motion, t);
+    return { std::lerp(from.x, to.x, p), std::lerp(from.y, to.y, y),
+             std::max(0.0f, std::lerp(from.width, to.width, p)), std::max(0.0f, std::lerp(from.height, to.height, y)) };
 }
 
 Rect liquidBounds(const std::vector<LiquidShape>& shapes, float margin)

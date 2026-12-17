@@ -196,6 +196,54 @@ void islandStyleMotionTests()
     expect(sceneMotion(notch, floating, {}, t).morph.duration == t.reducedMotionDuration, "style: respect reduced motion");
 }
 
+void handleAndDragTests()
+{
+    Tokens t;
+    Scene line, pill, card;
+    line.handle = line.floating = true;
+    line.size = t.handleSize;
+    line.offset.y = t.handleInset;
+    pill.size = t.idleSize;
+    card.mode = Mode::Expanded;
+    card.size = { 440, 300 };
+    SceneMotion reveal = sceneMotion(line, pill, {}, t);
+    expect(reveal.morph.duration == Ms{ 380 } && reveal.morph.heightDuration == Ms{ 320 } &&
+           reveal.reveal == Ms{ 120 }, "line reveal uses the preview timings");
+    expect(morphProgress(reveal.morph, 0.5f) > 1 && verticalProgress(reveal.morph, 0.5f) > 1 &&
+           near(verticalProgress(reveal.morph, 320.0f / 380), 1), "line overshoots and height settles first");
+    for (auto source : { line, pill }) {
+        auto open = sceneMotion(source, card, {}, t).morph;
+        auto close = sceneMotion(card, source, {}, t).morph;
+        expect(open.curve == MorphCurve::Spring && near(open.bounce, 0.27f) && morphProgress(open, 0.5f) > 1,
+               "opening from either size gently increases the original expansion spring");
+        expect(close.curve == MorphCurve::Spring && close.bounce > 0 && morphProgress(close, 0.75f) > 1,
+               "closing to either size keeps the shrinking spring");
+    }
+
+    Scene last;
+    last.lifted = last.detached = true;
+    for (int i = 1; i <= 80; ++i) {
+        Scene next;
+        next.now = Ms{ i };
+        next.lifted = next.detached = true;
+        next.offset = { float(i), float(i) };
+        next.freeTop = float(i);
+        followLift(last, next, t);
+        expect(next.offset.x > last.offset.x && next.offset.y > last.offset.y && i - next.offset.x < 10,
+               "continuous 1 ms moves keep advancing on both axes");
+        last = next;
+    }
+    expect(sceneDeadline(last).has_value(), "the final mouse move schedules catch-up");
+    Scene stop = last;
+    stop.followTick.reset();
+    stop.now += t.liftFollowDuration;
+    stop.freeTop = stop.offset.x = 80;
+    followLift(last, stop, t);
+    expect(stop.offset == Vec2{ 80, 80 } && !sceneDeadline(stop), "stationary target reached exactly");
+    t.reducedMotion = true;
+    expect(sceneMotion(line, pill, {}, t).morph.duration == t.reducedMotionDuration, "reduced motion has no handle bounce");
+}
+
 void flingTests()
 {
     Tokens t;
@@ -283,6 +331,7 @@ void runMotionTests()
     staggerTests();
     sceneMotionTests();
     islandStyleMotionTests();
+    handleAndDragTests();
     flingTests();
 }
 

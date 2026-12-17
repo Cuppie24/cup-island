@@ -135,3 +135,16 @@ scenario: a carry that isn't a lift moves nothing
 screen 1000
 start a
 cross 2000 10                       -> Compact lifted=no spot=centre
+
+scenario: the revealed pill stays visible until it lands
+screen 1000
+visibility off on                   -> handle=line
+hover-handle on
+wait 350                            -> handle=off
+hold
+move 40 150                         -> lifted=yes inset=150 handle=off
+move 60 96                          -> lifted=yes inset=4
+move 80 180                         -> lifted=yes inset=180
+let-go                              -> lifted=no inset=0 handle=off
+wait 600                            -> handle=off
+wait 220                            -> handle=line

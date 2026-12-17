@@ -35,6 +35,7 @@
 #include "core/island_tint.h"
 #include "core/layout.h"
 #include "core/motion.h"
+#include "core/lift.h"
 #include "core/placement.h"
 #include "core/tabs.h"
 #include "core/text_edit.h"
@@ -402,6 +403,30 @@ void dispatch(const Event& event, const char* reason)
         return;
     }
     Ms t = now();
+    // A captured move changes only geometry. Keep the full dispatch for
+    // threshold crossings (layer resize), deadlines and all content changes.
+    if (auto* move = std::get_if<IslandDragged>(&event); move && g_state.lift && g_island.scene.lifted) {
+        auto due = nextDeadline(g_state);
+        if (!due || *due > t) {
+            dragIsland(g_state, move->drag);
+            Scene& scene = g_island.scene;
+            if (scene.detached == g_state.detached) {
+                Applying applying;
+                Scene previous;
+                previous.lifted = true;
+                previous.offset = scene.offset;
+                previous.freeTop = scene.freeTop;
+                previous.now = scene.now;
+                scene.now = t;
+                scene.followTick.reset();
+                placeLift(g_state, scene);
+                followLift(previous, scene, tokens());
+                renderer().moveLift(scene);
+                armDeadline(t);
+                return;
+            }
+        }
+    }
     Spot spot = g_state.spot;
     bool wasHidden = g_state.hidden;
     std::optional<ShownCard> wasCard = shownCard(g_state);
@@ -409,6 +434,7 @@ void dispatch(const Event& event, const char* reason)
     Mode wasMode = mode(g_state);
     g_state = reduce(g_state, event, t);
     Scene next = layout(g_state, t, [](const Text& text) { return renderer().measure(text); });
+    if (!std::holds_alternative<IslandCarried>(event)) followLift(g_island.scene, next, tokens());
     // A bar being dragged: its times show where the pointer is, not where playback is (decision 167).
     if (g_island.pointer.scrub) next = scrubbedTimes(std::move(next), g_island.pointer.scrub->key, g_island.pointer.scrubFraction);
 

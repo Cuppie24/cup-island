@@ -13,7 +13,7 @@
 namespace cup {
 
 // The outline and position share a single ease when changing style.
-enum class MorphCurve { Spring, Smooth, Anticipate };
+enum class MorphCurve { Spring, Smooth, Anticipate, Handle };
 
 // One morph: how long it runs and how far it overshoots (0 = not at all).
 struct Motion {
@@ -23,6 +23,7 @@ struct Motion {
     // higher is snappier and more front-loaded.
     float settle = 6;
     MorphCurve curve = MorphCurve::Spring;
+    Ms heightDuration{ 0 }; // Handle: vertical motion finishes before the width settles
     bool operator==(const Motion&) const = default;
 };
 
@@ -32,6 +33,10 @@ inline constexpr int kSpringKeyframes = 24;
 
 // Position shared by Composition, hit testing and the liquid glass shader.
 float morphProgress(const Motion& motion, float t);
+float verticalProgress(const Motion& motion, float t);
+
+// Smooth only the rendered position. The raw drag still decides attachment and docking.
+void followLift(const Scene& previous, Scene& next, const Tokens& tokens);
 
 // Progress along `motion`'s spring from 0 at t = 0 to exactly 1 at t = 1 (a
 // fraction of the duration). With bounce > 0 it goes past 1 once, then settles.
@@ -47,7 +52,7 @@ float springCarry(const Motion& motion, float t);
 float overshootOf(float bounce);
 
 // The motion for a morph of the pill's bounds from `from` to `to`: growing
-// overshoots a little, shrinking doesn't. Its time grows with the square root
+// and shrinking both overshoot gently. Its time grows with the square root
 // of how far it goes (morphDistance), with no edge but a safety ceiling.
 // Overshoot is trimmed so the pill never grows past the bottom of the canvas.
 Motion morphMotion(Rect from, Rect to, const Tokens& t);

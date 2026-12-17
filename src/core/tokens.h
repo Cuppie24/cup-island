@@ -361,11 +361,17 @@ struct Tokens {
     float liftStartDistance = 8;  // allow more click jitter on the pill than on the bubble
     float liftDetach = 144;       // the first third of this pull stays anchored
     float liftAttach = 96;
-    Ms liftFollowDuration{ 75 };
+    Ms liftFollowDuration{ 36 };
     Ms handleRevealDelay{ 350 };
     Ms handleHideDelay{ 220 };
-    Vec2 handleSize{ 54, 4 };
-    Vec2 handleHoverSize{ 80, 7 };
+    Ms handleWidthDuration{ 380 };
+    Ms handleHeightDuration{ 320 };
+    Ms handleFillDuration{ 220 };
+    Ms handleContentDelay{ 120 };
+    float handleShadowBlur = 4;
+    Vec2 handleShadowOffset{ 0, 1 };
+    Vec2 handleSize{ 54, 6 };
+    Vec2 handleHoverSize{ 80, 9 };
     float handleInset = 5;
     Ms liftCatchDuration{ 180 };
     float floatingGap = 10;       // Floating: space above the island at rest
@@ -482,11 +488,11 @@ struct Tokens {
     Ms morphGrowShortest{ 220 };
     Ms morphGrowReference{ 400 };
     Ms morphGrowMax{ 600 };
-    float morphGrowBounce = 0.21f;
+    float morphGrowBounce = 0.27f;
     Ms morphShrinkShortest{ 180 };
     Ms morphShrinkReference{ 320 };
     Ms morphShrinkMax{ 480 };
-    float morphShrinkBounce = 0.16f;
+    float morphShrinkBounce = 0.22f;
     float morphReferenceDistance = 500;
     float morphSpringSettle = 7; // how front-loaded the spring is: 8.5 felt rushed on big morphs, 6 slow on all
     // Small things settling with a hint of overshoot: the tab marker gliding,

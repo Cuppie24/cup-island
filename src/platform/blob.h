@@ -59,9 +59,9 @@ public:
     void setCard(bool on);                   // an open card: its glow lighter, a line of it along the bottom edge (decision 166)
     // `reveal`: new content waits this long (the morph's, decision 080).
     // `glideFor` > 0: what moved glides there over it, and a resized cover grows or shrinks (decision 180).
-    void setContent(const std::vector<Placed>& elements, Ms now, Ms reveal, Ms glideFor = Ms{ 0 })
+    void setContent(const std::vector<Placed>& elements, Ms now, Ms reveal, Ms glideFor = Ms{ 0 }, bool fromHandle = false)
     {
-        elements_.apply(elements, now, reveal, glideFor > Ms{ 0 }, glideFor);
+        elements_.apply(elements, now, reveal, glideFor > Ms{ 0 }, glideFor, fromHandle);
     }
     ElementVisuals& elements() { return elements_; } // hover, press, scrub feedback on content
     // Expanded's page row (pill coordinates; nullopt = none, decision 165):
@@ -201,9 +201,7 @@ private:
     bool standing_ = false;
     bool floating_ = false;
     bool floatingDesktop_ = false;
-    bool handle_ = false, handleHovered_ = false;
-    Vec2 followTarget_;
-    float freeTarget_ = 0;
+    bool handle_ = false;
     bool highlighted_ = false;
 };
 

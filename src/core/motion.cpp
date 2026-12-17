@@ -1,4 +1,5 @@
 #include "core/motion.h"
+#include "core/easing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -43,8 +44,34 @@ float area(Rect r) { return r.width * r.height; }
 
 } // namespace
 
+void followLift(const Scene& previous, Scene& next, const Tokens& t)
+{
+    if (!previous.lifted || !next.lifted || t.reducedMotion || t.liftFollowDuration <= Ms{ 0 }) return;
+    // Integrate elapsed time instead of restarting a keyframe on every input
+    // message. A stream of moves faster than the display still advances.
+    float elapsed = float((next.now - previous.now).count()) / float(t.liftFollowDuration.count());
+    float weight = std::exp(-4 * std::clamp(elapsed, 0.0f, 1.0f));
+    auto follow = [&](float from, float target) {
+        float lag = (from - target) * weight;
+        if (elapsed >= 1 || std::abs(lag) < 0.5f) return target;
+        next.followTick = next.now + t.liftFollowDuration / 3;
+        return target + lag;
+    };
+    next.offset.x = follow(previous.offset.x, next.offset.x);
+    next.freeTop = follow(previous.freeTop, next.freeTop);
+    if (next.detached) next.offset.y = next.freeTop;
+}
+
+float verticalProgress(const Motion& m, float t)
+{
+    if (m.curve != MorphCurve::Handle) return morphProgress(m, t);
+    float at = m.heightDuration > Ms{ 0 } ? t * float(m.duration.count()) / float(m.heightDuration.count()) : 1;
+    return cubicBezierEase({ { 0.22f, 1.16f }, { 0.35f, 1 } }, at);
+}
+
 float morphProgress(const Motion& m, float t)
 {
+    if (m.curve == MorphCurve::Handle) return cubicBezierEase({ { 0.22f, 1.24f }, { 0.35f, 1 } }, t);
     if (m.curve == MorphCurve::Spring) return springProgress(m, t);
     float u = std::clamp(t, 0.0f, 1.0f);
     if (m.curve == MorphCurve::Anticipate) {
@@ -92,7 +119,7 @@ Motion morphMotion(Rect from, Rect to, const Tokens& t)
 {
     if (t.reducedMotion) return { t.reducedMotionDuration, 0, t.morphSpringSettle };
     // Equal areas (a move along the edge, a landing) settle like growing: a
-    // little past and back reads as arriving. Shrinking never goes past.
+    // little past and back reads as arriving.
     bool shrinks = area(to) < area(from);
     Ms shortest = shrinks ? t.morphShrinkShortest : t.morphGrowShortest;
     Ms reference = shrinks ? t.morphShrinkReference : t.morphGrowReference;
@@ -107,7 +134,7 @@ Motion morphMotion(Rect from, Rect to, const Tokens& t)
                    std::clamp(shrinks ? t.morphShrinkBounce : t.morphGrowBounce, 0.0f, kMaxBounce), t.morphSpringSettle };
     // Shrinking a tall card to a pill must leave enough height for its contents.
     if (shrinks && from.height > to.height)
-        motion.bounce = std::min(motion.bounce, bounceFor(0.12f * to.height / (from.height - to.height)));
+        motion.bounce = std::min(motion.bounce, bounceFor(0.15f * to.height / (from.height - to.height)));
     // Going past the end downward must stay on the canvas: the render layer
     // clips anything below it (decision 016).
     float grownDown = (to.y + to.height) - (from.y + from.height), room = t.canvas.y - (to.y + to.height);
@@ -118,7 +145,10 @@ Motion morphMotion(Rect from, Rect to, const Tokens& t)
 
 Motion towardSize(Motion motion, Vec2 size)
 {
-    if (size.x <= 0 || size.y <= 0) motion.bounce = 0;
+    if (size.x <= 0 || size.y <= 0) {
+        motion.bounce = 0;
+        if (motion.curve == MorphCurve::Handle) motion.curve = MorphCurve::Smooth;
+    }
     return motion;
 }
 
@@ -169,15 +199,17 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
     bool styleChange = was.floatingDesktop != next.floatingDesktop && !was.handle && !next.handle;
     if (styleChange && !was.lifted && !next.lifted && !t.reducedMotion) {
         motion.morph.duration = t.morphDuration;
-        motion.morph.bounce = 0.4f;
+        motion.morph.bounce = 0.42f;
         motion.morph.curve = MorphCurve::Anticipate;
     }
-    if (was.handle || next.handle) {
-        motion.morph.bounce = 0;
-        motion.morph.curve = MorphCurve::Smooth;
-        if (!t.reducedMotion) motion.morph.duration = was.handle && next.handle ? t.hoverFadeDuration : t.morphDuration;
-    }
     if (!styleChange || was.mode != next.mode) motion.reveal = revealDelay(motion.morph, from, to, t);
+    // The preview curves belong only to the line and its pill. Opening a
+    // card from the line and collapsing into it retain the regular spring.
+    auto compact = [](Mode m) { return m == Mode::Idle || m == Mode::Compact || m == Mode::Split; };
+    if ((was.handle || next.handle) && compact(was.mode) && compact(next.mode) && !was.lifted && !t.reducedMotion) {
+        motion.morph = Motion{ t.handleWidthDuration, 0, 0, MorphCurve::Handle, t.handleHeightDuration };
+        motion.reveal = next.handle ? Ms{ 0 } : t.handleContentDelay;
+    }
     auto carried = [](const Scene& s) { return s.bubble && s.bubble->dragCentre; };
     if (was.detached && !next.lifted) {
         motion.morph.bounce = 0;

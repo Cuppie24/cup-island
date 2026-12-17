@@ -19,7 +19,13 @@ KeyFrameAnimation along(KeyFrameAnimation const& animation, const wchar_t* targe
 {
     for (int i = 1; i < kSpringKeyframes; ++i) {
         float p = morphProgress(motion, stepAt(i));
-        animation.InsertExpressionKeyFrame(stepAt(i), L"this.StartingValue + (this.FinalValue - this.StartingValue) * " + std::to_wstring(p), linear);
+        std::wstring factor = std::to_wstring(p);
+        if (motion.curve == MorphCurve::Handle) {
+            std::wstring y = std::to_wstring(verticalProgress(motion, stepAt(i)));
+            factor = std::wstring(target) == L"Size" ? L"Vector2(" + factor + L", " + y + L")"
+                                                    : L"Vector3(" + factor + L", " + y + L", 1)";
+        }
+        animation.InsertExpressionKeyFrame(stepAt(i), L"this.StartingValue + (this.FinalValue - this.StartingValue) * " + factor, linear);
     }
     animation.InsertExpressionKeyFrame(1.0f, L"this.FinalValue", linear);
     animation.Duration(atLeast1(motion.duration));
@@ -52,6 +58,7 @@ Vector3KeyFrameAnimation springOffset(Compositor const& c, Vec2 from, Vec2 to, c
     // release mid-catch starts at the visible height, even on a reversal.
     if (drag) {
         anim.SetReferenceParameter(L"drag", drag);
+        anim.SetVector3Parameter(L"origin", toFloat3(from));
         anim.SetVector3Parameter(L"destination", toFloat3(to));
         anim.SetVector3Parameter(L"velocity", toFloat3(fling));
     }
@@ -60,7 +67,7 @@ Vector3KeyFrameAnimation springOffset(Compositor const& c, Vec2 from, Vec2 to, c
         float t = stepAt(i), home = morphProgress(motion, t), push = springCarry(motion, t) * reach;
         if (drag && i < kSpringKeyframes) {
             anim.InsertExpressionKeyFrame(t,
-                L"Vector3(drag.Centre.X - drag.HalfWidth, drag.Centre.Y + (drag.FreeY - drag.Centre.Y) * drag.Blend, 0) * " + std::to_wstring(1 - home) +
+                L"Vector3(origin.X, drag.Centre.Y + (drag.FreeY - drag.Centre.Y) * drag.Blend, 0) * " + std::to_wstring(1 - home) +
                 L" + destination * " + std::to_wstring(home) + L" + velocity * " + std::to_wstring(push), linear);
             continue;
         }

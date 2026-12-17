@@ -302,8 +302,9 @@ void ElementVisuals::init(wuc::Compositor const& compositor, GraphicsDevice& dev
     lists_.init(compositor, parent);
 }
 
-void ElementVisuals::apply(const std::vector<Placed>& elements, Ms now, Ms reveal, bool glide, Ms glideFor)
+void ElementVisuals::apply(const std::vector<Placed>& elements, Ms now, Ms reveal, bool glide, Ms glideFor, bool fromHandle)
 {
+    fromHandle_ = fromHandle;
     reveal_ = reveal;
     glide_ = glide;
     glideFor_ = glideFor;
@@ -563,6 +564,15 @@ ElementVisuals::View ElementVisuals::create(const Placed& placed, Ms now, bool f
         Vec2 at = lists_.positionOf(placed);
         fadeIn(compositor_, view.visual, opacityOf(view.grey), Ms{ 0 }, false);
         unroll(compositor_, view.visual, size, pixelOffset(at.x, at.y), true);
+    } else if (fade && fromHandle_) {
+        // All the content fades in together over the same interval it waited.
+        auto anim = compositor_.CreateScalarKeyFrameAnimation();
+        anim.InsertKeyFrame(0, 0);
+        anim.InsertKeyFrame(1, opacityOf(view.grey), compositor_.CreateCubicBezierEasingFunction({ 0.25f, 0.1f }, { 0.25f, 1 }));
+        anim.Duration(std::max(Ms{ 1 }, t.handleContentDelay));
+        anim.DelayTime(reveal_);
+        anim.DelayBehavior(wuc::AnimationDelayBehavior::SetInitialValueBeforeDelay);
+        view.visual.StartAnimation(L"Opacity", anim);
     } else if (fade) fadeIn(compositor_, view.visual, opacityOf(view.grey), reveal_ + arrive.value_or(Ms{ 0 }), arrive.has_value());
     else view.visual.Opacity(opacityOf(view.grey));
     return view;

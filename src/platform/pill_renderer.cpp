@@ -138,6 +138,12 @@ std::optional<std::size_t> PillRenderer::caretOnLine(const Placed& field, int di
     return platform::caretOnLine(device_.dwrite(), *input, { field.frame.width, field.frame.height }, direction);
 }
 
+void PillRenderer::moveLift(const Scene& scene)
+{
+    pill_.lift(scene, {});
+    if (liquid_.running()) placeLiquid(scene, Motion{ Ms{ 0 } });
+}
+
 void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
 {
     // Geometry first, content later (decision 012). Building content means new
@@ -213,7 +219,9 @@ void PillRenderer::applyContent()
     Ms reveal = std::max(Ms{ 0 }, std::chrono::duration_cast<Ms>(revealAt_ - start)); // what's left of it after the queue
     // The same card around a cover of another size (decision 180): it resizes and the rest glides.
     Ms glideFor = shownContent_ && coverResized(*shownContent_, scene) ? tokens().coverResizeDuration : Ms{ 0 };
-    pill_.setContent(scene.elements, scene.now, reveal, glideFor);
+    bool fromHandle = shownContent_ && shownContent_->handle && !scene.handle && !tokens().reducedMotion &&
+                      (scene.mode == Mode::Idle || scene.mode == Mode::Compact || scene.mode == Mode::Split);
+    pill_.setContent(scene.elements, scene.now, reveal, glideFor, fromHandle);
     shownContent_ = scene;
     pill_.setToasts(scene.toasts, scene.now); // floating over it (decisions 071, 208)
     bubble_.setContent(scene.bubble ? scene.bubble->elements : std::vector<Placed>{}, scene.now, reveal);

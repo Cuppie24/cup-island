@@ -167,6 +167,7 @@ struct Scene {
     bool detached = false;         // pulled away from the top
     float resistedTop = 0;         // both live targets for the animated handoff
     float freeTop = 0;
+    std::optional<Ms> followTick; // finish following even when the pointer stops
     bool flushLeft = false;        // the pill touches the screen's left edge: no flare on that side (decision 026)
     bool flushRight = false;       // the rightmost shape (the bubble in Split) touches the right edge
     std::vector<Placed> elements;  // content of the activity/alert being shown
@@ -195,6 +196,9 @@ using MeasureText = std::function<float(const Text& text)>;
 // `measure` is only needed to centre content of unknown width (Expanded's
 // tabs). Without it, a rough per-character estimate is used (tests).
 Scene layout(const IslandState& state, Ms now, const MeasureText& measure = {});
+
+// Reposition an already measured island without laying out its content again.
+void placeLift(const IslandState& state, Scene& scene);
 
 // `scene` standing on the line `floor` px down its render layer (decision 181):
 // the island upside down in place, not in content. Its bottom edge is on the
