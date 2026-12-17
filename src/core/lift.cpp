@@ -6,67 +6,62 @@
 #include <algorithm>
 
 namespace cup {
-namespace {
 
-// Lands where it is now, snapping (placement.h). Dropped because its mode
-// can't stay lifted (it hid, a card opened), it's placed by the resting one.
-void land(IslandState& s)
-{
-    Mode m = canLift(mode(s)) ? mode(s) : restingMode(s);
-    s.spot = spotForDrop(liftedCentre(s), footprintOf(s, m), screenWidthOf(s));
-    s.lift.reset();
-}
-
-} // namespace
-
-void pressIsland(IslandState& s, Ms now)
+void pressIsland(IslandState& s, float pointerY)
 {
     if (!canLift(mode(s)) || s.bubbleDrag || s.lift) return;
-    s.pressedAt = now;
+    s.islandPressed = true;
+    s.grabY = pointerY - islandTop(s);
+    s.pullBase = 0;
     s.pressDrag = {};
 }
 
 void dragIsland(IslandState& s, Vec2 drag)
 {
+    if (!s.islandPressed) return;
     s.pressDrag = drag;
-    if (!s.lift && isDrag(drag)) s.pressedAt.reset(); // moved before the hold: a click or a scrub, not a lift
+    if (!s.lift && isDrag(drag)) {
+        Mode m = mode(s);
+        s.lift = placementOf(s, m).pillX + pillWidth(s, m) / 2;
+    }
+    if (!s.lift) return;
+    float pull = s.pullBase + drag.y;
+    if (s.detached) s.detached = pull > std::min(tokens().liftAttach, tokens().liftDetach);
+    else s.detached = pull >= tokens().liftDetach;
 }
 
 void releaseIsland(IslandState& s)
 {
-    if (s.lift) land(s);
-    s.pressedAt.reset();
+    if (s.lift) {
+        Mode m = canLift(mode(s)) ? mode(s) : restingMode(s);
+        float x = liftedCentre(s), width = screenWidthOf(s);
+        s.spot = spotForDrop(x, footprintOf(s, m), width);
+        // A detached drop is already aligned to a legal landing position.
+        if (s.detached && width > 0 && x != width / 2) {
+            Spot free{ Dock::Free, x / width };
+            Placement at = placeAt(free, footprintOf(s, m), width);
+            if (!at.flushLeft && !at.flushRight) s.spot = free;
+        }
+        s.lift.reset();
+    }
+    s.islandPressed = false;
+    s.detached = false;
     s.pressDrag = {};
 }
 
-void carryIsland(IslandState& s, float screenWidth, float pointerX)
+void carryIsland(IslandState& s, const IslandCarried& event)
 {
-    s.screenWidth = screenWidth;
-    if (!s.lift) return; // let go on the way: it rests on the new monitor as anywhere
-    // Positions on the old monitor mean nothing here (another origin, maybe
-    // another scale): the pill's centre is the pointer, held on the screen.
-    s.lift = pointerX;
-    s.pressDrag = {};
+    s.screenWidth = event.screenWidth;
+    s.screenHeight = event.height;
+    if (!s.lift) return;
+    s.lift = event.pointerX;
+    s.pullBase = event.pointerY - s.grabY - islandTop(s);
+    dragIsland(s, {});
 }
 
-void settleLift(IslandState& s, Ms now)
+void settleLift(IslandState& s)
 {
-    Mode m = mode(s);
-    if (s.lift && !canLift(m)) {
-        land(s);
-        s.pressedAt.reset();
-    }
-    if (s.pressedAt && !canLift(m)) s.pressedAt.reset();
-    if (s.pressedAt && !s.lift && now >= *s.pressedAt + tokens().liftHold) {
-        Placement at = placementOf(s, m);
-        s.lift = at.pillX + pillWidth(s, m) / 2 - s.pressDrag.x; // no jump: the pill stays under the pointer
-    }
-}
-
-std::optional<Ms> liftDeadline(const IslandState& s)
-{
-    if (!s.pressedAt || s.lift) return std::nullopt;
-    return *s.pressedAt + tokens().liftHold;
+    if (s.islandPressed && !canLift(mode(s))) releaseIsland(s);
 }
 
 bool canLift(Mode mode)
@@ -118,7 +113,14 @@ Placement placementOf(const IslandState& s, Mode mode, std::optional<float> widt
 float liftedCentre(const IslandState& s)
 {
     float base = s.lift.value_or(0);
-    return clampLifted(base + s.pressDrag.x, pillWidth(s, mode(s)), screenWidthOf(s));
+    float width = screenWidthOf(s);
+    Footprint footprint = footprintOf(s, mode(s));
+    float x = clampLifted(base + s.pressDrag.x, footprint.pillWidth, width);
+    if (!s.detached || width <= 0) return x;
+    // Reserve space for the flares and returning bubble during the drag,
+    // so even a release at the side travels straight up.
+    Placement at = placeAt({ Dock::Free, x / width }, footprint, width);
+    return at.flushLeft || at.flushRight ? at.pillX + footprint.pillWidth / 2 : x;
 }
 
 } // namespace cup

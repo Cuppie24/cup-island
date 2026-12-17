@@ -68,11 +68,25 @@ void runPlacementTests()
     expect(splitRight.bubble && splitRight.bubble->frame.x + splitRight.bubble->frame.width == W && splitRight.flushRight,
            "docked right in Split: the bubble at the edge");
     s = reduce(s, IslandPressed{}, Ms{ 0 });
-    s = reduce(s, Tick{}, t.liftHold);
-    Scene lifted = layout(s, t.liftHold);
-    expect(lifted.lifted && lifted.offset.y == t.liftDrop && !lifted.bubble && !lifted.flushRight,
+    s = reduce(s, IslandDragged{ { 0, 90 } }, Ms{ 1 });
+    Scene lifted = layout(s, Ms{ 1 });
+    expect(lifted.lifted && lifted.offset.y == 90 && !lifted.bubble && !lifted.flushRight,
            "lifted: below the edge, the bubble tucked into the pill");
     expect(lifted.offset.x == splitRight.offset.x, "lifting doesn't move it sideways");
+
+    s = reduce(IslandState{}, ScreenResized{ W, 1080 }, Ms{ 0 });
+    s = reduce(s, IslandPressed{ 8 }, Ms{ 0 });
+    s = reduce(s, IslandDragged{ { 20, 900 } }, Ms{ 1 });
+    Scene low = layout(s, Ms{ 1 });
+    expect(low.offset == Vec2{ 440, 900 }, "follows both axes beyond the normal canvas");
+    auto released = reduce(s, IslandReleased{}, Ms{ 2 });
+    expect(layout(released, Ms{ 2 }).offset == Vec2{ 440, 0 }, "straight up even near the centre");
+    s = reduce(s, IslandCarried{ 1500, 600, 800, 650 }, Ms{ 3 });
+    expect(layout(s, Ms{ 3 }).offset == Vec2{ 520, 642 }, "preserves the grab height across monitors");
+    s = reduce(s, IslandDragged{ { 0, 400 } }, Ms{ 4 });
+    expect(layout(s, Ms{ 4 }).offset.y == 800 - t.idleSize.y, "held on the new monitor");
+    s = reduce(s, IslandDragged{ { 0, -640 } }, Ms{ 5 });
+    expect(!s.detached && s.lift, "sticks to the new monitor's top without releasing");
 }
 
 } // namespace cup::test

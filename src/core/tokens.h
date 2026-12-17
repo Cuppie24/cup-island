@@ -357,11 +357,10 @@ struct Tokens {
     float bridgeThickness = 20;   // liquid neck between pill and bubble, at its thickest
     float bridgeReach = 6;        // edge gap at which the neck has thinned to nothing (< bubbleGap: none at rest)
 
-    // Moving the island along the top edge (decision 026): press and hold to
-    // lift it, drag sideways, let go. Snap distances are from where it's let go.
-    Ms liftHold{ 200 };           // a press held this long without moving lifts the island
+    // Pull down to detach. A narrower return zone prevents chatter.
+    float liftDetach = 28;
+    float liftAttach = 16;
     float floatingGap = 10;       // Floating: space above the island at rest
-    float liftDrop = 6;           // lifted, it floats this far below the screen edge
     float centreSnap = 48;        // let go this close to the screen's centre: back to dead centre
     float edgeSnap = 24;          // ...this close to a side edge: flush with it (never less than flareRadius)
 

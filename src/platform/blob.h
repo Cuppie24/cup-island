@@ -45,9 +45,8 @@ public:
     // Stay centred on the cursor (dragged); nullopt springs back to place(),
     // carrying `fling` (pixels per ms: how fast it was let go) into the landing.
     void follow(std::optional<Vec2> centre, Vec2 fling = {});
-    // Lifted (decision 026): its centre at this x, its top liftDrop below the
-    // edge, round and without ears; nullopt lands it at place(), like follow().
-    void lift(std::optional<float> centreX, Vec2 fling = {});
+    // Follow the pill's centre X and top Y during a drag, then land at place().
+    void lift(const Scene& scene, Vec2 fling);
     void setEars(bool left, bool right);     // false: that side is flush with the screen edge, no ear (decision 026)
     // Standing on a window's top edge (Scene::standing, decision 181): the
     // same shape the other way up, flat and flared along its bottom. At once.
@@ -197,7 +196,8 @@ private:
     Vec2 size_, offset_;
     Vec2 centre_;            // last cursor position while following
     bool following_ = false; // Offset is driven by the cursor expression, not set directly
-    bool lifted_ = false;    // ...the lift's (top at liftDrop), not follow()'s (centred on the cursor)
+    bool lifted_ = false;    // centre_.y is the top of a lifted pill
+    bool detached_ = false;
     bool leftEar_ = true, rightEar_ = true;
     bool standing_ = false;
     bool floating_ = false;

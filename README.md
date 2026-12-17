@@ -11,7 +11,9 @@ publish to.
 Runs on Windows 10 (version 1809 or later) and Windows 11. Both are supported
 platforms; see [decision 015](docs/decisions/015-windows-10-support.md).
 Only one island runs at a time: launching it again opens the running one.
-With several monitors, press and hold the island and drag it onto the one it should sit on.
+Drag the pill sideways to move it along the top edge or onto another monitor.
+Pull down to detach it. Bring it near the top to stick it back, or release it
+anywhere to glide straight up at its new horizontal position.
 
 ## Build
 

@@ -166,7 +166,10 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
     }
     if (!styleChange || was.mode != next.mode) motion.reveal = revealDelay(motion.morph, from, to, t);
     auto carried = [](const Scene& s) { return s.bubble && s.bubble->dragCentre; };
-    if (was.lifted && !next.lifted) motion.fling = { pointer.x, 0 };
+    if (was.detached && !next.lifted) {
+        motion.morph.bounce = 0;
+        if (!t.reducedMotion && !next.floating) motion.morph.curve = MorphCurve::Dock;
+    } else if (was.lifted && !next.lifted) motion.fling = { pointer.x, 0 };
     else if (carried(was) && !carried(next)) motion.fling = pointer;
     return motion;
 }

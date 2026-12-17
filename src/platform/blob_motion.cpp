@@ -20,21 +20,28 @@ void Blob::follow(std::optional<Vec2> centre, Vec2 fling)
     if (!following_) startFollowing(L"Vector3(drag.Centre.X - pill.Size.X / 2, drag.Centre.Y - pill.Size.Y / 2, 0)");
 }
 
-void Blob::lift(std::optional<float> centreX, Vec2 fling)
+void Blob::lift(const Scene& scene, Vec2 fling)
 {
-    if (!centreX) return land(fling);
-    centre_ = { *centreX, offset_.y }; // keep the lifted height for the landing
+    if (!scene.lifted) return land(fling);
+    const Tokens& t = tokens();
+    float previous = following_ ? centre_.y : (floating_ ? t.floatingGap : 0);
+    centre_ = { scene.offset.x + scene.size.x / 2, offset_.y };
     lifted_ = true;
-    drag_.InsertVector2(L"Centre", { *centreX, 0 });
-    if (following_) return;
-    // Its top stays liftDrop below the edge while its size morphs (an alert
-    // arriving), and it sinks there instead of jumping.
-    drag_.InsertScalar(L"Drop", centre_.y - tokens().liftDrop);
-    auto sink = compositor_.CreateScalarKeyFrameAnimation();
-    sink.InsertKeyFrame(1.0f, centre_.y, easingFor(compositor_, tokens().morphEase));
-    sink.Duration(tokens().morphDuration);
-    drag_.StartAnimation(L"Drop", sink);
-    startFollowing(L"Vector3(drag.Centre.X - pill.Size.X / 2, drag.Drop, 0)");
+    drag_.InsertVector2(L"Centre", toFloat2(centre_));
+    if (!following_) {
+        drag_.InsertScalar(L"Drop", 0);
+        startFollowing(L"Vector3(drag.Centre.X - pill.Size.X / 2, drag.Centre.Y + drag.Drop, 0)");
+    }
+    if (scene.detached == detached_) return;
+    detached_ = scene.detached;
+    // Ease out only the discontinuity at the threshold. Further cursor
+    // movement goes directly to Centre without restarting the animation.
+    auto settle = compositor_.CreateScalarKeyFrameAnimation();
+    settle.InsertKeyFrame(0, previous - centre_.y);
+    settle.InsertKeyFrame(1, 0, easingFor(compositor_, t.morphEase));
+    settle.Duration(std::max(Ms{ 1 }, t.reducedMotion ? t.reducedMotionDuration : t.morphDuration * 2 / 5));
+    drag_.StartAnimation(L"Drop", settle);
+    if (!floating_) setAttached(!detached_);
 }
 
 void Blob::startFollowing(std::wstring const& expression)
@@ -44,7 +51,7 @@ void Blob::startFollowing(std::wstring const& expression)
     anim.SetReferenceParameter(L"pill", body_);
     anim.SetReferenceParameter(L"drag", drag_);
     body_.StartAnimation(L"Offset", anim);
-    setAttached(false); // off the screen edge: round, no ears (decision 025)
+    if (!lifted_) setAttached(false); // off the screen edge: round, no ears (decision 025)
 }
 
 void Blob::land(Vec2 fling)
@@ -60,7 +67,8 @@ void Blob::land(Vec2 fling)
     body_.Offset(toFloat3(offset_));
     body_.ImplicitAnimations(implicit_);
     body_.StartAnimation(L"Offset", springOffset(compositor_, from, offset_, motion_, fling)); // replaces the cursor expression
-    setAttached(!floating_);
+    if (!lifted_ || detached_) setAttached(!floating_, detached_ && !floating_);
+    detached_ = false;
 }
 
 void Blob::setAttached(bool on, bool styleChange)
@@ -72,6 +80,7 @@ void Blob::setAttached(bool on, bool styleChange)
     // waits out the first (a delay holds the current value meanwhile).
     const Tokens& t = tokens();
     Ms whole = t.reducedMotion ? t.reducedMotionDuration : t.morphDuration;
+    if (on && detached_ && styleChange) whole = motion_.duration;
     Ms first = styleChange ? whole / kFlareDivisor : whole * 2 / 5;
     // Cubic smoothstep, matching morphProgress during the moving part.
     Bezier ease = styleChange ? Bezier{ { 1.0f / 3, 0 }, { 2.0f / 3, 1 } } : t.morphEase;
@@ -91,8 +100,8 @@ void Blob::setFloating(const Scene& scene, const Motion& motion)
     if (scene.floating == floating_ && scene.floatingDesktop == floatingDesktop_) return;
     floating_ = scene.floating;
     floatingDesktop_ = scene.floatingDesktop;
-    // Dragged shapes are already round. Landing picks up the new style.
-    if (!following_) setAttached(!floating_, motion.curve != MorphCurve::Spring);
+    // A detached pill stays round until landing.
+    if (!following_ || (lifted_ && !detached_)) setAttached(!floating_, motion.curve != MorphCurve::Spring);
     fadeGlow(motion.duration);
 }
 

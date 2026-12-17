@@ -155,11 +155,15 @@ void sceneMotionTests()
     Scene lifted, landed;
     lifted.size = landed.size = { 260, 32 };
     lifted.lifted = true;
-    lifted.offset = { 100, t.liftDrop };
+    lifted.offset = { 100, 0 };
     landed.offset = { 140, 0 };
     SceneMotion m = sceneMotion(lifted, landed, { 1.5f, 0.7f }, t);
     expect(m.fling == Vec2{ 1.5f, 0 }, "a lifted island let go carries its sideways speed into the landing");
     expect(m.morph == morphMotion(interactiveBounds(lifted), interactiveBounds(landed), t), "...along the morph to where it lands");
+    lifted.detached = true;
+    lifted.offset.y = 900;
+    auto drop = sceneMotion(lifted, landed, { 1.5f, 0.7f }, t);
+    expect(drop.fling == Vec2{} && drop.morph.bounce == 0, "vertical return has no sideways fling or overshoot");
     expect(sceneMotion(landed, landed, { 1.5f, 0.7f }, t).fling == Vec2{}, "nothing let go, nothing flung");
     Scene dragged = landed, dropped = landed;
     dragged.bubble = BubbleScene{};

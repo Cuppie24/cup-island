@@ -160,7 +160,8 @@ struct Scene {
     bool standing = false;
     bool floating = false;         // on no edge at all (inside a window, decision 181): all corners round, no flares
     bool floatingDesktop = false;  // Floating style on the desktop, distinct from a file picker inside a dialog
-    bool lifted = false;           // held and dragged: floats liftDrop below the edge, all corners round, no flares
+    bool lifted = false;           // being dragged
+    bool detached = false;         // pulled away from the top
     bool flushLeft = false;        // the pill touches the screen's left edge: no flare on that side (decision 026)
     bool flushRight = false;       // the rightmost shape (the bubble in Split) touches the right edge
     std::vector<Placed> elements;  // content of the activity/alert being shown

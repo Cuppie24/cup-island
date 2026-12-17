@@ -205,7 +205,10 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     // Where the island rests along the top edge, or lifted under the pointer (decision 026).
     if (isLifted(state)) {
         scene.lifted = true;
-        scene.offset = { liftedCentre(state) - scene.size.x / 2, top + tokens().liftDrop };
+        scene.detached = state.detached;
+        float height = state.screenHeight > 0 ? state.screenHeight : tokens().canvas.y;
+        float pull = scene.detached ? state.pullBase + state.pressDrag.y : 0;
+        scene.offset = { liftedCentre(state) - scene.size.x / 2, std::clamp(top + pull, top, std::max(top, height - scene.size.y)) };
     } else {
         Placement at = placementOf(state, scene.mode, scene.size.x); // its real width: a wider card grows to both sides
         scene.offset = { at.pillX, top };

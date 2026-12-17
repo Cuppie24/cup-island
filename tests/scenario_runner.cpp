@@ -38,7 +38,7 @@
 //            edit <card> <action> <text> [at=<n>]                                   (a Text edited in place, decision 029)
 //            wheel <card> <list> <from> <delta> <max>  reveal|centre|follow <card> <list> <row>    (lists, decision 029; follow: decision 180)
 //            pick <card> <list> <row> <y>  carry <y>  put-down
-//            screen <width>  hold  move <dx>  let-go  restore <dock> [fraction]      (lifting the island, decision 026)
+//            screen <width>  hold  move <dx> [dy]  let-go  restore <dock> [fraction]      (lifting the island, decision 026)
 //            cross <width> <x>                                                      (...onto another monitor, the pointer at x on it, decision 178)
 // Checks after "->":  <Mode>  queue=<n>  top=<activity>  bubble=<activity>  alert=<name>
 //                     expanded=<activity|panel|none>  pinned=<activity>  dragging=yes|no  preview=yes|no
@@ -306,7 +306,7 @@ struct Runner {
         else if (cmd == "put-down") apply(ListDragEnded{});
         else if (cmd == "screen") apply(ScreenResized{ std::stof(arg(1)) });
         else if (cmd == "hold") apply(IslandPressed{});
-        else if (cmd == "move") apply(IslandDragged{ { std::stof(arg(1)), 0 } });
+        else if (cmd == "move") apply(IslandDragged{ { std::stof(arg(1)), w.size() > 2 ? std::stof(arg(2)) : 0 } });
         else if (cmd == "let-go") apply(IslandReleased{});
         else if (cmd == "cross") apply(IslandCarried{ std::stof(arg(1)), std::stof(arg(2)) });
         else if (cmd == "restore") {
