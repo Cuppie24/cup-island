@@ -479,6 +479,7 @@ struct Tokens {
     // Smaller transitions: the ears and corners folding, a lift sinking, a
     // list's rows (ease-out, TR §5). The pill's own morph is a spring, below.
     Ms morphDuration{ 300 };
+    Ms islandStyleDuration{ 86 }; // time the notch corners took to retract
     Bezier morphEase{ { 0.16f, 1.0f }, { 0.30f, 1.0f } };
     // The pill's morph (decision 080, core/motion.h): a spring, settled by the
     // end of its time. Bounce 0 never goes past; 0.25 goes about 3% past and
@@ -492,7 +493,7 @@ struct Tokens {
     Ms morphShrinkShortest{ 180 };
     Ms morphShrinkReference{ 320 };
     Ms morphShrinkMax{ 480 };
-    float morphShrinkBounce = 0.22f;
+    float morphShrinkBounce = 0.30f;
     float morphReferenceDistance = 500;
     float morphSpringSettle = 7; // how front-loaded the spring is: 8.5 felt rushed on big morphs, 6 slow on all
     // Small things settling with a hint of overshoot: the tab marker gliding,

@@ -54,7 +54,7 @@ void morphTests()
     Rect idle{ 190, 0, 160, 28 }, card{ 0, 0, 540, 420 };
     Motion grow = morphMotion(idle, card, t), shrink = morphMotion(card, idle, t);
     expect(grow.bounce == t.morphGrowBounce, "growing overshoots");
-    expect(shrink.bounce > 0 && shrink.bounce < grow.bounce, "shrinking overshoots gently");
+    expect(shrink.bounce == t.morphShrinkBounce && shrink.bounce > grow.bounce, "stronger horizontal shrink spring");
     Motion nudge = morphMotion(idle, { 186, 0, 168, 28 }, t);
     expect(nudge.duration > t.morphGrowShortest && nudge.duration < grow.duration, "a short way takes less");
     expect(shrink.duration < grow.duration, "shrinking is quicker than growing");
@@ -183,7 +183,7 @@ void islandStyleMotionTests()
     floating.offset.y = t.floatingGap;
     Motion out = sceneMotion(notch, floating, {}, t).morph;
     Motion back = sceneMotion(floating, notch, {}, t).morph;
-    expect(out.duration == t.morphDuration && back.duration == out.duration, "style: one duration for position and shape");
+    expect(out.duration == t.islandStyleDuration && back.duration == out.duration, "style: one duration for position and shape");
     for (Motion motion : { out, back }) {
         expect(near(morphProgress(motion, 0), 0) && near(morphProgress(motion, 1), 1), "style: settles exactly");
         expect(morphProgress(motion, 0.15f) < 0, "style: pulls back before moving");
@@ -211,6 +211,18 @@ void handleAndDragTests()
            reveal.reveal == Ms{ 120 }, "line reveal uses the preview timings");
     expect(morphProgress(reveal.morph, 0.5f) > 1 && verticalProgress(reveal.morph, 0.5f) > 1 &&
            near(verticalProgress(reveal.morph, 320.0f / 380), 1), "line overshoots and height settles first");
+    for (auto collapse : { sceneMotion(card, pill, {}, t).morph, sceneMotion(card, line, {}, t).morph,
+                           sceneMotion(pill, line, {}, t).morph }) {
+        float lastY = 0, peakX = 0;
+        for (int i = 0; i <= kSpringKeyframes; ++i) {
+            float at = float(i) / kSpringKeyframes;
+            float y = verticalProgress(collapse, at);
+            expect(y >= lastY && y <= 1, "shrinking height settles without vertical overshoot");
+            lastY = y;
+            peakX = std::max(peakX, morphProgress(collapse, at));
+        }
+        expect(near(lastY, 1) && peakX > 1.03f, "horizontal shrink overshoots by at least three percent");
+    }
     for (auto source : { line, pill }) {
         auto open = sceneMotion(source, card, {}, t).morph;
         auto close = sceneMotion(card, source, {}, t).morph;

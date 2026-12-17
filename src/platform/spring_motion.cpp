@@ -20,7 +20,7 @@ KeyFrameAnimation along(KeyFrameAnimation const& animation, const wchar_t* targe
     for (int i = 1; i < kSpringKeyframes; ++i) {
         float p = morphProgress(motion, stepAt(i));
         std::wstring factor = std::to_wstring(p);
-        if (motion.curve == MorphCurve::Handle) {
+        if (motion.shrinking || motion.curve == MorphCurve::Handle) {
             std::wstring y = std::to_wstring(verticalProgress(motion, stepAt(i)));
             factor = std::wstring(target) == L"Size" ? L"Vector2(" + factor + L", " + y + L")"
                                                     : L"Vector3(" + factor + L", " + y + L", 1)";

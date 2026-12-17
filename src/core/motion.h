@@ -24,6 +24,7 @@ struct Motion {
     float settle = 6;
     MorphCurve curve = MorphCurve::Spring;
     Ms heightDuration{ 0 }; // Handle: vertical motion finishes before the width settles
+    bool shrinking = false; // on collapse only the horizontal axis springs past its target
     bool operator==(const Motion&) const = default;
 };
 

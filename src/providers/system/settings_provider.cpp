@@ -85,7 +85,8 @@ void SettingsProvider::start(Host& host)
     if (hooks_.setVisibility) hooks_.setVisibility(visibility_);
     int savedOffset = 0;
     std::istringstream input(trimmed(host_->load(kOffsetKey)));
-    offset_ = input >> savedOffset && input.eof() && savedOffset >= kMinOffset && savedOffset <= kMaxOffset ? savedOffset : kDefaultOffset;
+    offset_ = input >> savedOffset && input.eof() && savedOffset >= kMinOffset
+                  ? std::min(savedOffset, kMaxOffset) : kDefaultOffset;
     if (hooks_.setOffset) hooks_.setOffset(float(offset_) / kDefaultOffset);
     musicWave_ = trimmed(host_->load(kMusicWaveKey)) != "off";
     if (hooks_.setMusicWave) hooks_.setMusicWave(musicWave_);

@@ -64,14 +64,19 @@ void followLift(const Scene& previous, Scene& next, const Tokens& t)
 
 float verticalProgress(const Motion& m, float t)
 {
+    if (m.shrinking && m.curve == MorphCurve::Spring) {
+        Motion vertical = m;
+        vertical.bounce = 0;
+        return springProgress(vertical, t);
+    }
     if (m.curve != MorphCurve::Handle) return morphProgress(m, t);
     float at = m.heightDuration > Ms{ 0 } ? t * float(m.duration.count()) / float(m.heightDuration.count()) : 1;
-    return cubicBezierEase({ { 0.22f, 1.16f }, { 0.35f, 1 } }, at);
+    return cubicBezierEase({ { 0.22f, m.shrinking ? 1.0f : 1.16f }, { 0.35f, 1 } }, at);
 }
 
 float morphProgress(const Motion& m, float t)
 {
-    if (m.curve == MorphCurve::Handle) return cubicBezierEase({ { 0.22f, 1.24f }, { 0.35f, 1 } }, t);
+    if (m.curve == MorphCurve::Handle) return cubicBezierEase({ { 0.22f, m.shrinking ? 1.34f : 1.24f }, { 0.35f, 1 } }, t);
     if (m.curve == MorphCurve::Spring) return springProgress(m, t);
     float u = std::clamp(t, 0.0f, 1.0f);
     if (m.curve == MorphCurve::Anticipate) {
@@ -132,9 +137,13 @@ Motion morphMotion(Rect from, Rect to, const Tokens& t)
     float ms = static_cast<float>(shortest.count()) + static_cast<float>((reference - shortest).count()) * share;
     Motion motion{ std::clamp(Ms{ std::lround(ms) }, shortest, ceiling),
                    std::clamp(shrinks ? t.morphShrinkBounce : t.morphGrowBounce, 0.0f, kMaxBounce), t.morphSpringSettle };
-    // Shrinking a tall card to a pill must leave enough height for its contents.
-    if (shrinks && from.height > to.height)
-        motion.bounce = std::min(motion.bounce, bounceFor(0.15f * to.height / (from.height - to.height)));
+    if (shrinks) {
+        motion.shrinking = true;
+        // Limit the squeeze of a narrow handle independently of card height.
+        if (from.width > to.width)
+            motion.bounce = std::min(motion.bounce, bounceFor(0.30f * to.width / (from.width - to.width)));
+        return towardSize(motion, { to.width, to.height });
+    }
     // Going past the end downward must stay on the canvas: the render layer
     // clips anything below it (decision 016).
     float grownDown = (to.y + to.height) - (from.y + from.height), room = t.canvas.y - (to.y + to.height);
@@ -198,7 +207,7 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
     // A floating file-dialog card follows its window's own motion.
     bool styleChange = was.floatingDesktop != next.floatingDesktop && !was.handle && !next.handle;
     if (styleChange && !was.lifted && !next.lifted && !t.reducedMotion) {
-        motion.morph.duration = t.morphDuration;
+        motion.morph.duration = t.islandStyleDuration;
         motion.morph.bounce = 0.42f;
         motion.morph.curve = MorphCurve::Anticipate;
     }
@@ -207,7 +216,7 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
     // card from the line and collapsing into it retain the regular spring.
     auto compact = [](Mode m) { return m == Mode::Idle || m == Mode::Compact || m == Mode::Split; };
     if ((was.handle || next.handle) && compact(was.mode) && compact(next.mode) && !was.lifted && !t.reducedMotion) {
-        motion.morph = Motion{ t.handleWidthDuration, 0, 0, MorphCurve::Handle, t.handleHeightDuration };
+        motion.morph = Motion{ t.handleWidthDuration, 0, 0, MorphCurve::Handle, t.handleHeightDuration, area(to) < area(from) };
         motion.reveal = next.handle ? Ms{ 0 } : t.handleContentDelay;
     }
     auto carried = [](const Scene& s) { return s.bubble && s.bubble->dragCentre; };

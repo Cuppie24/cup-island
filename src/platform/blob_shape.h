@@ -21,10 +21,9 @@ void bindToBlob(wuc::Compositor const& c, wuc::CompositionObject const& target, 
 
 // The flared top corners' size E, as an expression (decision 025): the
 // flareRadius token, no taller than the shape (none when Hidden), times
-// a taper driven by the same value that rounds the top. Retract quickly
-// while the rounded corner's horizontal inset is still subpixel, so the
-// ears stay connected. Side factors hide the ear at a flush edge.
-inline const std::wstring kEarSize = L"(Max(0, 5 * shape.Attached - 4) * Min(shape.FlareRadius, pill.Size.Y))";
+// the attachment fraction. The ears retract for the full corner animation.
+// Side factors hide the ear at a flush edge.
+inline const std::wstring kEarSize = L"(shape.Attached * Min(shape.FlareRadius, pill.Size.Y))";
 inline std::wstring earSize(bool left) { return L"(" + kEarSize + (left ? L" * shape.LeftEar)" : L" * shape.RightEar)"); }
 
 // The body's background (straight top, rounded bottom; round all over off

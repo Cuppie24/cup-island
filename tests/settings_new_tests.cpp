@@ -100,13 +100,14 @@ void visibilityTests()
     for (const Placed& e : scene.page) {
         auto* bar = std::get_if<Progress>(&e.item);
         if (!bar || bar->actionId != P::kSetOffset) continue;
+        expect(e.frame.width > 2 * tokens().levelBarWidth, "offset slider shares the row with its label");
         WindowHit hit = windowHitTest(scene, { scene.pane.x + e.frame.x + e.frame.width / 2, scene.pane.y + e.frame.y + e.frame.height / 2 - scene.scroll });
         if (hit.hit && hit.hit->action.actionId == P::kSetOffset && !hit.hit->action.providerId.empty()) {
             settings.onAction(hit.hit->action);
             adjusted = true;
         }
     }
-    expect(adjusted && h.store[SettingsProvider::kOffsetKey] == "21", "slider midpoint changes the offset");
+    expect(adjusted && h.store[SettingsProvider::kOffsetKey] == "11", "slider midpoint changes the offset");
     settings.toggleHide();
     settings.stop();
     state = {};
@@ -114,8 +115,13 @@ void visibilityTests()
     restored.start(h);
     expect(state.visibility.manual && !state.visibility.idle, "independent visibility preferences restored");
     restored.toggleHide();
-    expect(std::abs(layout(state, Ms{ 0 }).offset.y - 21) < 0.01f, "offset restored");
+    expect(std::abs(layout(state, Ms{ 0 }).offset.y - 11) < 0.01f, "offset restored");
     restored.stop();
+    h.store[SettingsProvider::kOffsetKey] = "40";
+    SettingsProvider legacy(hooks);
+    legacy.start(h);
+    expect(std::abs(layout(state, Ms{ 0 }).offset.y - 20) < 0.01f, "previous maximum is capped at 20 px");
+    legacy.stop();
 }
 
 void musicWaveTests()

@@ -21,7 +21,7 @@
 namespace cup {
 
 // What the window's buttons send. A choice's action is its prefix and its index in the page's list.
-inline constexpr int kMinOffset = 2, kMaxOffset = 40, kDefaultOffset = 10;
+inline constexpr int kMinOffset = 2, kMaxOffset = 20, kDefaultOffset = 10;
 namespace settings_action {
 inline constexpr const char* kOpenWindow = "settings.window"; // its button's tap: opens the window (decision 104)
 inline constexpr const char* kOpenThemes = "theme.open";

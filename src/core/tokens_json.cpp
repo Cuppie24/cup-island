@@ -331,6 +331,7 @@ const Field kFields[] = {
     { "largeIconSize", &Tokens::largeIconSize },
     { "focusRingWidth", &Tokens::focusRingWidth },
     { "morphDurationMs", &Tokens::morphDuration, true },
+    { "islandStyleDurationMs", &Tokens::islandStyleDuration, true },
     { "morphEase", &Tokens::morphEase },
     { "recolorEase", &Tokens::recolorEase }, // decision 171
     { "morphGrowShortestMs", &Tokens::morphGrowShortest },

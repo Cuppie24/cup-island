@@ -280,6 +280,7 @@ struct Progress {
     // it), and its action is sent as it's dragged, not only when it's let go.
     // `timeline`: its level as a position, not playing (levelTimeline).
     bool level = false;
+    bool stretchLevel = false; // share spare row width with the label in Settings
     // What a click or drag on a seekable bar sends, its value the 0..1 fraction. Empty: "seek".
     std::string actionId;
     bool operator==(const Progress&) const = default;

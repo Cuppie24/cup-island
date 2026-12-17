@@ -102,7 +102,7 @@ public:
 
 private:
     void playScale(float scale, Ms duration, Bezier curve);
-    void setAttached(bool on, bool styleChange = false); // to the screen edge: flared top corners; off it (dragged): round
+    void setAttached(bool on, bool styleChange = false, Ms duration = tokens().morphDuration); // to the screen edge: flared top corners; off it (dragged): round
     void startFollowing(std::wstring const& expression); // Offset follows drag_ (the cursor)
     void land(Vec2 fling);                               // ...until let go: springs to offset_
 

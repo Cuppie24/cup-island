@@ -84,6 +84,11 @@ void addEars(Compositor const& c, ShapeVisual const& body, CompositionPropertySe
     // Standing (shape.Up 1, decision 181) the ears are beside the bottom edge,
     // each curving up into the body's side: the square at the bottom, the
     // circle centred on its top outer corner.
+    // Follow the intersection of the rounded corner with the top edge.
+    // At radius r its centre is r*(1-A) below that edge, so the horizontal
+    // inset is r*(1-sqrt(A*(2-A))). This keeps the taper connected throughout.
+    const std::wstring inset = L"(Min(Min(pill.Size.X, pill.Size.Y) / 2, shape.MaxRadius) * "
+                               L"(1 - Sqrt(Max(0, shape.Attached * (2 - shape.Attached)))))";
     for (bool left : { true, false }) {
         const std::wstring e = earSize(left);
         auto ring = c.CreateEllipseGeometry();
@@ -102,7 +107,8 @@ void addEars(Compositor const& c, ShapeVisual const& body, CompositionPropertySe
         bindToBlob(c, ear, L"Size", L"Vector2(" + e + L" + Min(" + e + L", " + overlap + L"), " + e + L")", body, shape);
         const std::wstring top = L"shape.Up * (pill.Size.Y - " + e + L")";
         bindToBlob(c, ear, L"Offset",
-                   left ? L"Vector3(-" + e + L", " + top + L", 0)" : L"Vector3(pill.Size.X - Min(" + e + L", " + overlap + L"), " + top + L", 0)",
+                   left ? L"Vector3(" + inset + L" - " + e + L", " + top + L", 0)"
+                        : L"Vector3(pill.Size.X - " + inset + L" - Min(" + e + L", " + overlap + L"), " + top + L", 0)",
                    body, shape);
         body.Children().InsertAtBottom(ear);
     }

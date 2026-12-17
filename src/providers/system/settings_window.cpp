@@ -122,7 +122,7 @@ WindowPage appearancePage(const SettingsView& v)
     island.push_back(marked(segmentsRow("Island style", "Position at the top of the screen", { "Notch", "Floating" }, v.floating ? 1u : 0u, P::kPickStyle), "islandstyle", v));
     if (v.floating) {
         float fraction = float(v.offset - kMinOffset) / (kMaxOffset - kMinOffset);
-        Progress slider{ .timeline = levelTimeline(fraction), .seekable = true, .level = true, .actionId = P::kSetOffset };
+        Progress slider{ .timeline = levelTimeline(fraction), .seekable = true, .level = true, .stretchLevel = true, .actionId = P::kSetOffset };
         island.push_back(groupItem(itemText("Floating offset", std::to_string(v.offset) + " px"), { slider }));
     }
     island.push_back(marked(segmentsRow("Tab row", "Pages, Search and Settings", { "Top", "Bottom" }, v.tabsOnTop ? 0u : 1u, P::kPickTabRow), "tabrow", v));

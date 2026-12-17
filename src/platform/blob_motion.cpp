@@ -77,12 +77,12 @@ void Blob::land(Vec2 fling)
     lifted_ = false;
 }
 
-void Blob::setAttached(bool on, bool styleChange)
+void Blob::setAttached(bool on, bool styleChange, Ms duration)
 {
     // Position and corner rounding move together for the whole transition.
     // The flares derive from this same animated value (blob_shape.h).
     const Tokens& t = tokens();
-    Ms duration = t.reducedMotion ? t.reducedMotionDuration : t.morphDuration;
+    if (t.reducedMotion) duration = t.reducedMotionDuration;
     if (lifted_ && !following_) duration = motion_.duration;
     Bezier ease = styleChange ? Bezier{ { 1.0f / 3, 0 }, { 2.0f / 3, 1 } } : t.morphEase;
     auto anim = compositor_.CreateScalarKeyFrameAnimation();
@@ -108,7 +108,10 @@ void Blob::setFloating(const Scene& scene, const Motion& motion)
     floating_ = scene.floating;
     floatingDesktop_ = scene.floatingDesktop;
     // A detached pill stays round until landing.
-    if (!following_) setAttached(!floating_, motion.curve != MorphCurve::Spring);
+    if (!following_) {
+        Ms duration = motion.curve == MorphCurve::Anticipate ? motion.duration : tokens().morphDuration;
+        setAttached(!floating_, motion.curve != MorphCurve::Spring, duration);
+    }
     fadeGlow(motion.duration);
 }
 
