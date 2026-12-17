@@ -55,6 +55,7 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     offset_ = offset;
 
     body_ = c.CreateShapeVisual();
+    body_.BorderMode(CompositionBorderMode::Soft); // smooth fallback fill, glow and rim (decision 133)
     body_.Size(toFloat2(size));
     body_.Offset(toFloat3(offset));
     drag_ = c.CreatePropertySet();
@@ -76,13 +77,15 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     shape_.InsertScalar(L"GlowHeight", tokens().glassGlowHeight); // the glow's reach (decision 090)
     bind(c, body_, L"CenterPoint", L"Vector3(pill.Size.X / 2, 0, 0)", body_, shape_);
 
-    const Tokens& t = tokens();
-    fill_ = makeFill(c, islandFill(t, leftColor(false)), islandFill(t, rightColor(false)));
-    solid_ = makeFill(c, leftColor(false), rightColor(false));
-    auto background = addBackground(c, body_, shape_, fill_.gradient);
+    buildShadow(c, parent);
+    // Paint the curve once. Two opaque fills turn a half-covered edge pixel
+    // into 75% coverage. The twin already supplies the fill even without glass.
+    auto surface = outline_ ? outline_ : body_;
+    fill_ = makeFill(c, fillColor(leftColor(false)), fillColor(rightColor(false)));
+    auto background = addBackground(c, surface, shape_, fill_.gradient);
+    addEars(c, surface, shape_, fill_.leftEar, fill_.rightEar, outline_ ? L"1" : L"shape.Overlap");
     buildGlow(c, background); // over the fill: the cover's colour from the bottom edge (decision 090)
-    buildRim(c);              // over both; the ears and content over it
-    addEars(c, body_, shape_, fill_.leftEar, fill_.rightEar); // the flared top corners (decision 025)
+    buildRim(c);
 
     // Content lives in a container clipped to the shape's live size, so new
     // content fading in during a grow morph never shows outside it.
@@ -98,7 +101,6 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     elements_.setShiny(true); // filled controls shine on liquid glass (decision 165)
     toast_.setShiny();
 
-    buildShadow(c, parent); // under the body
     topGlow_.build(c, body_, shape_, content_, snapshot_); // the top band's glow, cut by the shadow's snapshot (decision 108)
     parent.Children().InsertAtTop(body_);
 
@@ -169,21 +171,16 @@ void Blob::setHighlighted(bool on)
     fadeFill(tokens().hoverFadeDuration);
 }
 
+Color Blob::fillColor(Color color) const
+{
+    // The twin's layer handles transparency. Without snapshot support the
+    // body has to apply it directly to the brushes (decision 089).
+    return outline_ ? color : islandFill(tokens(), color);
+}
+
 void Blob::fadeFill(Ms duration)
 {
-    Color left = leftColor(highlighted_), right = rightColor(highlighted_);
-    // Over the glass, the twin's layer is the tint and the body's fill is
-    // clear: the two fills met in a seam at the ears, light whenever the
-    // island sat between pixels (decision 097). Without the glass (none
-    // made), see-through as glass was, over the opaque twin (decision 089).
-    if (glassShown_) {
-        left.a = right.a = 0;
-        fade(fill_, left, right, duration);
-    } else {
-        bool even = glassLook_ != Look::Plain || !glass_; // a kept brightness: the clearer opacities
-        fade(fill_, islandFill(tokens(), left, even), islandFill(tokens(), right, even), duration);
-    }
-    fade(solid_, leftColor(highlighted_), rightColor(highlighted_), duration);
+    fade(fill_, fillColor(leftColor(highlighted_)), fillColor(rightColor(highlighted_)), duration);
 }
 
 // The shown page's line: grey like the row's buttons at rest, brighter than the dots (decision 109).

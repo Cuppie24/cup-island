@@ -117,9 +117,8 @@ private:
     wuc::ShapeVisual outline_{ nullptr }; // the snapshot's source: the body's shape without its content
     // ...in a layer of its own. As glass it's the island's see-through tint,
     // over the glass: the layer is made see-through as one (glassShare), so
-    // where its ears overlap the body nothing is tinted twice, and the body's
-    // own fill is clear. The snapshot draws the twin as its own root, without
-    // the layer's opacity or scale (decision 097).
+    // where its ears overlap the body nothing is tinted twice. The snapshot
+    // draws the twin without the layer's opacity or scale (decision 097).
     wuc::LayerVisual twin_{ nullptr };
     wuc::CompositionVisualSurface snapshot_{ nullptr }; // ...live: the shadow's mask, and the glass's
     wuc::DropShadow shadow_{ nullptr };
@@ -165,8 +164,8 @@ private:
     void applyGlass(Ms duration); // tokens().glass: on or off, and the rim's colour and width
     wuc::CompositionPropertySet shape_{ nullptr }; // MaxRadius, FlareRadius, Attached, Flare, Left/RightEar: read by the shape expressions
     wuc::CompositionPropertySet drag_{ nullptr };  // Centre: the cursor, while following; Drop: lifted, below the edge
-    ShapeFill fill_;  // the body's: clear over the glass, the twin tints it (decision 097)
-    ShapeFill solid_; // the outline's: always opaque, so its snapshot is the whole shape
+    ShapeFill fill_; // opaque on the twin, or painted directly on the body before Windows 10 1903
+    Color fillColor(Color color) const;
     void fadeFill(Ms duration); // to the current colours (highlighted: the highlight's, both ends)
     wuc::ImplicitAnimationCollection implicit_{ nullptr }; // the Size/Offset morph, along built_
     Motion motion_; // the latest morph's: a landing uses it too
