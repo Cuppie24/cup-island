@@ -1724,6 +1724,7 @@ int main()
             g_windowThemeName = manual;
             applyWindowTheme();
         },
+        .nativePage = true,
     });
     g_settings = settings.get();
     g_settings->setHotkeysActive(!g_state.hidden); // started under a fullscreen app: none until it's gone

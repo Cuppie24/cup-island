@@ -7,7 +7,7 @@
 
 namespace cup::platform {
 class SettingsSurface {
-public:
+  public:
     using Action = std::function<std::string(const std::string&)>;
     SettingsSurface(HWND parent, GraphicsDevice& device, wuc::Compositor const& compositor, wuc::ContainerVisual const& root, Action act);
     ~SettingsSurface();
@@ -15,7 +15,8 @@ public:
     SettingsSurface& operator=(const SettingsSurface&) = delete;
     void sync(int top, SettingsState state);
     void visible(bool shown);
-private:
+
+  private:
     struct Page;
     std::unique_ptr<Page> page_;
 };

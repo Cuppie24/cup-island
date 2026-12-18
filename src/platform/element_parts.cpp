@@ -1,5 +1,6 @@
 #include "platform/element_parts.h"
 
+#include "core/waveform.h"
 #include "platform/effects.h"
 #include "platform/log.h"
 
@@ -33,11 +34,6 @@ std::optional<Ms> wallTimeLeft(const Timeline& timeline, Ms now)
     if (wall <= Ms{ 0 }) return std::nullopt;
     return std::min(wall, Ms{ 24LL * 3600 * 1000 }); // Composition caps durations
 }
-
-// Breathing waveform: symmetric ease-in-out, so a bar slows at its top and bottom.
-constexpr Bezier kBreath{ { 0.45f, 0.0f }, { 0.55f, 1.0f } };
-// Peak height per bar (fraction of the frame), repeating: uneven looks alive.
-constexpr float kPeaks[] = { 0.6f, 1.0f, 0.78f };
 
 } // namespace
 
@@ -403,12 +399,12 @@ void animateWaveform(Compositor const& c, const WaveformParts& parts, float heig
             anim.InsertKeyFrame(1.0f, { w, w }, easeOf(c, t.morphEase));
             anim.Duration(atLeast1(t.contentFadeDuration));
         } else {
-            float peak = std::max(w, height * kPeaks[i % std::size(kPeaks)]);
+            float peak = waveformPeak(i, height, w);
             anim.InsertKeyFrame(0.0f, { w, w });
-            anim.InsertKeyFrame(0.5f, { w, peak }, easeOf(c, kBreath));
-            anim.InsertKeyFrame(1.0f, { w, w }, easeOf(c, kBreath));
+            anim.InsertKeyFrame(0.5f, { w, peak }, easeOf(c, kWaveBreath));
+            anim.InsertKeyFrame(1.0f, { w, w }, easeOf(c, kWaveBreath));
             // Neighbours run slightly slower, so the bars drift in and out of step.
-            anim.Duration(atLeast1(t.waveformPeriod + t.waveformPeriod * static_cast<long long>(i) / 6));
+            anim.Duration(waveformPeriod(i, t));
             anim.IterationBehavior(AnimationIterationBehavior::Forever);
         }
         parts.bars[i].StartAnimation(L"Size", anim);

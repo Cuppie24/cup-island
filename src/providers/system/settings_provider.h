@@ -76,6 +76,7 @@ struct SettingsHooks {
     // The app theme (decisions 150, 226): like Windows' app mode, or the
     // named theme (Manual). The app resolves it (windowThemeFor). Empty: no row.
     std::function<void(WindowThemeMode, const std::string& manual)> applyWindowTheme;
+    bool nativePage = false; // the host draws SettingsState directly, so only request title-bar chrome
     // What can be tagged "New" (decision 048): the shipped list, unless a test brings its own.
     std::vector<SettingItem> announced = announcedSettings();
 };

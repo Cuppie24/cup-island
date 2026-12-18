@@ -11,6 +11,7 @@
 #include "providers/provider_registry.h"
 #include "providers/system/settings_provider.h"
 
+#include <algorithm>
 #include <memory>
 
 namespace cup::test {
@@ -307,6 +308,90 @@ void throughTheRegistry()
     expect(registry.windows().open.empty(), "registry: Settings stopping takes its window");
 }
 
+void nativeScene()
+{
+    using settings::Kind;
+    settings::Scene page;
+    const Vec2 viewport{806,650};
+    page.state.style = 2;
+    page.state.glass = 2;
+    page.state.keys = {"Ctrl+Q","Ctrl+Alt+Q","Double Ctrl","Ctrl+Alt+H"};
+    auto action = [&](const std::string& name) {
+        return std::any_of(page.targets.begin(),page.targets.end(),[&](const auto& target) { return target.action == name; });
+    };
+    auto lens = [&] {
+        for (const auto& m : page.marks)
+            if (m.kind == Kind::Lens) return m;
+        return settings::Mark{};
+    };
+    page.layout(viewport, Ms{0});
+    expect(!page.moving && page.open && lens().style == 2 && lens().value == 0,
+           "native Settings: Hybrid opens with floating Liquid and sleeps at rest");
+    expect(action("play") && action("tabs:1") && action("glass:2") && action("opacity:2") && page.limit>0,
+           "native Settings: preview controls and full appearance page");
+    expect(page.hit({495,301}) == "play", "native Settings: preview Play takes precedence over collapse");
+    expect(page.hit({495,301}) == "play" && action("prev") && action("next") && action("mute") && action("shuffle") && action("repeat"),
+           "native Settings: shared music controls route to local playback");
+    auto playerTitle = [&] {
+        for (const auto& mark : page.marks)
+            if (mark.kind == Kind::CardText && mark.text == "House of the Rising Sun") return mark.rect;
+        return Rect{};
+    };
+    Rect original = playerTitle();
+    page.state.tabs=1;
+    page.layout(viewport,Ms{1});
+    page.layout(viewport,Ms{501});
+    float scale=lens().rect.width/tokens().expandedSize.x;
+    float shift=tokens().tabRowInset+tokens().tabHeight+tokens().tabRowGap-tokens().expandedPadding;
+    expect(original.width>0 && std::abs(original.y-playerTitle().y-scale*shift)<.1f,
+           "native Settings: moving the tab row follows the real card layout");
+    page.state.tabs=0;
+    page.expand(false);
+    page.layout(viewport, Ms{502});
+    expect(page.moving && lens().style == 1, "native Settings: immediately leave Liquid on collapse");
+    page.layout(viewport, Ms{1501});
+    expect(!page.moving && lens().value > 0 && !action("play"), "native Settings: Hybrid at rest has flares and no invisible controls");
+    page.playing = true;
+    page.layout(viewport, Ms{1600});
+    expect(page.playback.width < 30 && page.lastPlayback-page.firstPlayback==tokens().waveformBarCount, "native Settings: only pill bars need playback frames");
+    page.updatePlayback(Ms{1700});
+    page.navigate(2);
+    page.layout(viewport, Ms{2000});
+    page.layout(viewport, Ms{3100});
+    expect(page.open && action("wave:0") && action("fade:0") && action("play"), "native Settings: Music opens expanded");
+    expect(page.playback.height > 27 && page.playback.height <= 28 && page.lastPlayback-page.firstPlayback==5, "native Settings: update just the playhead strip");
+    page.position = 42;
+    page.updatePlayback(Ms{3200});
+    expect(page.marks[page.firstPlayback].text=="0:42", "native Settings: cached playback time changes");
+    page.state.confirm=true;
+    page.layout(viewport, Ms{3300});
+    expect(page.targets.size()==2 && action("confirm") && action("cancel") && !page.playback.width,
+           "native Settings: only the confirmation receives input above a playing preview");
+    page.state.confirm=false;
+    page.playing=false;
+    page.navigate(0);
+    page.layout(viewport, Ms{4000});
+    expect(action("gap") && action("style:2") && action("hidekeys"), "native Settings: hybrid position and hide settings");
+    page.hover="style:2";
+    page.layout(viewport, Ms{4001});
+    expect(page.moving, "native Settings: hovering starts the style preview");
+    page.layout(viewport, Ms{4400});
+    expect(!page.moving, "native Settings: hovering stops drawing when the animation ends");
+    page.query="HoTKeY";
+    page.layout(viewport, Ms{5000});
+    expect(!action("gap") && page.hit({350,80})=="page:3", "native Settings: case insensitive shortcut search");
+    page.navigate(3);
+    page.layout(viewport, Ms{6000});
+    expect(action("edit:3") && action("resetkeys"), "native Settings: edit and restore shortcuts");
+    page.navigate(4);
+    page.layout(viewport, Ms{7000});
+    expect(action("start:1") && action("logs"), "native Settings: startup and diagnostics");
+    page.navigate(5);
+    page.state.canCheck=true;
+    page.layout(viewport, Ms{8000});
+    expect(action("check") && action("releases"), "native Settings: update check and release history");
+}
+
 void interactiveSettings()
 {
     PanelHost host;
@@ -317,7 +402,8 @@ void interactiveSettings()
                                 .setMusicWave = [&](bool on) { wave = on; },
                                 .setFadeSpeed = [&](FadeSpeed s) { speed = s; },
                                 .setGlass = [](bool) {},
-                                .setGlassStyle = [&](GlassStyle style) { glass = style; } });
+                                .setGlassStyle = [&](GlassStyle style) { glass = style; },
+                                .nativePage = true });
     settings.start(host);
     settings.pageAction("wave:0");
     expect(wave, "settings page: ignore actions while closed");
@@ -356,6 +442,7 @@ void runSettingsTests()
 {
     widgetAndThemes();
     interactiveSettings();
+    nativeScene();
     updatesAndVersion();
     startupAndDisplays();
     throughTheRegistry();

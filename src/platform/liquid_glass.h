@@ -122,8 +122,8 @@ private:
     float cachedBlur_ = 0;
     winrt::com_ptr<ID3D11Texture2D> desktop_;
     winrt::com_ptr<ID3D11ShaderResourceView> view_;
-    // ...and that picture blurred, a quarter the size: across into the
-    // first, then down into the second, which is what the glass shows.
+    // Two quarter-size targets. Downsample into across_, blur horizontally
+    // into blurred_, then vertically back into across_ for the lens.
     struct Quarter {
         winrt::com_ptr<ID3D11Texture2D> texture;
         winrt::com_ptr<ID3D11RenderTargetView> target;

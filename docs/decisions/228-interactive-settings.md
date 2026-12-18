@@ -1,6 +1,6 @@
 # 228. Interactive Settings in the provider window
 
-**Status** Accepted. Amends 104, 201 and 226.
+**Status** Superseded by 230. Amends 104, 201 and 226.
 
 **Context** The approved page uses CSS transitions, sampled island motion,
 a local audio player, SVG outlines and a wallpaper lens. The native provider

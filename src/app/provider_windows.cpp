@@ -189,13 +189,12 @@ void relayout(Shown& s)
     Ms now = g_hooks.now();
     bool maximized = s.window->maximized();
     if (s.settings) {
-        // Only lay out native chrome. Drawing the old settings list while the
-        // page starts causes a flash and paints rows no one can interact with.
-        OpenWindow shell;
-        shell.key = w->key;
-        shell.spec = w->spec;
-        shell.content.title = w->content.title;
-        s.scene = windowLayout(shell, s.window->clientSize(), 0, now, g_hooks.measure);
+        // The Settings client owns its confirmation layer as well as its page.
+        OpenWindow chrome;
+        chrome.key = w->key;
+        chrome.spec = w->spec;
+        chrome.content.title = w->content.title;
+        s.scene = windowLayout(chrome, s.window->clientSize(), 0, now, g_hooks.measure);
         auto data = g_hooks.settingsState(pale(windowColours().islandColor));
         data.confirm = bool(w->dialog);
         s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));

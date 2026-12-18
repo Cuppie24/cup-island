@@ -124,7 +124,11 @@ void SettingsProvider::start(Host& host)
     if (appLevel.empty()) host_->save(kAppTransparencyKey, transparencyText(appTransparency_));
     if (hooks_.setAppTransparency) hooks_.setAppTransparency(appTransparency_); // first: the glass comes on as see-through as picked
     if (hooks_.setAppGlass) hooks_.setAppGlass(appGlass_);
-    pick(known(trimmed(host_->load(kThemeKey))));
+    auto savedTheme = trimmed(host_->load(kThemeKey));
+    // Graphite is still available to app windows. Retired island picks
+    // should agree with the selected swatch on the native page.
+    if (hooks_.nativePage && savedTheme == "Graphite") savedTheme = "Midnight";
+    pick(known(savedTheme));
     // After the island's: with no theme of their own yet (nothing saved, or
     // "like the island" from before decision 226) the windows start at the
     // island's, and keep it from then on: saved, so the island's next pick isn't theirs.
@@ -424,7 +428,7 @@ void SettingsProvider::openWindow()
 {
     bool wasOpen = windowOpen_;
     WindowOpen result = host_->openWindow({ .id = kSettingsWindowId, .size = WindowSize::ExtraLarge, .resizable = false, .maximizable = false }, // a page of rows: one size
-                                          settingsWindow(view()));
+                                          hooks_.nativePage ? WindowContent{ .title = "Settings" } : settingsWindow(view()));
     windowOpen_ = result == WindowOpen::Opened || result == WindowOpen::Raised;
     if (windowOpen_ && !wasOpen) sidebar_ = kAppearancePage;
     publish(); // counts what's on it as being seen
@@ -598,6 +602,21 @@ void SettingsProvider::pick(const std::string& theme)
 
 void SettingsProvider::publish()
 {
+    if (hooks_.nativePage) {
+        // No legacy page trees or registry reads just to compute the gear badge.
+        SettingsView panel;
+        panel.offer = offer_;
+        for (const auto& item : hooks_.announced) {
+            if (seen_.contains(item.id) || item.id == "appglass" || item.id == "windowtheme") continue;
+            if ((item.id == "glass" || item.parent == "glass") && !hooks_.setGlass) continue;
+            if (item.id == "liquidglass" && !hooks_.setGlassStyle) continue;
+            panel.unseen.insert(item.id);
+            break;
+        }
+        host_->publishPanel(settingsPanel(panel));
+        if (windowOpen_) host_->updateWindow(kSettingsWindowId, { .title = "Settings" });
+        return;
+    }
     SettingsView v = view();
     host_->publishPanel(settingsPanel(v));
     if (!windowOpen_) return;

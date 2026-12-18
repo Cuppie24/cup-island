@@ -1,6 +1,5 @@
 #include "providers/system/settings_provider.h"
 
-
 #include <algorithm>
 #include <charconv>
 

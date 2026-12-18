@@ -104,6 +104,7 @@ add_library(cup_providers STATIC
     src/providers/system/settings_page.cpp
     src/providers/system/settings_scene.cpp
     src/providers/system/settings_hero.cpp
+    src/providers/system/settings_player.cpp
     src/providers/system/settings_provider.cpp
     src/providers/system/system_panels.cpp
     src/providers/system/window_theme.cpp

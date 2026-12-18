@@ -8,20 +8,21 @@ namespace cup::platform {
 ImageData settingsImage(int resource);
 
 class SettingsPaint {
-public:
+  public:
     explicit SettingsPaint(GraphicsDevice& device) : device_(device) {}
     void draw(ID2D1DeviceContext* dc, const settings::Scene& page, float scale, Vec2 origin = {}, bool progressOnly = false);
     const ImageData& image(int id);
-private:
+
+  private:
     void picture(ID2D1DeviceContext* dc, const settings::Mark& mark);
     void lens(ID2D1DeviceContext* dc, const settings::Mark& mark, Rect wallpaper);
     IDWriteTextLayout* label(const settings::Mark& mark);
     winrt::com_ptr<ID2D1PathGeometry> outline(Rect r, float radius, float ear);
     GraphicsDevice& device_;
     std::uint64_t generation_ = 0;
-    std::map<int,ImageData> images_;
-    std::map<int,winrt::com_ptr<ID2D1Bitmap1>> bitmaps_;
-    std::map<std::tuple<std::string,int,float,float,float>,winrt::com_ptr<IDWriteTextLayout>> labels_;
+    std::map<int, ImageData> images_;
+    std::map<int, winrt::com_ptr<ID2D1Bitmap1>> bitmaps_;
+    std::map<std::tuple<std::string, int, float, float, float>, winrt::com_ptr<IDWriteTextLayout>> labels_;
     Rect cachedLens_{};
     Vec2 cachedSize_{};
 };

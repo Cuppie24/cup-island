@@ -446,13 +446,13 @@ struct Tokens {
     // what's beside the island wraps into its lip. Its brightness times
     // glassLiquidDim, so white text reads over a white window; its colours
     // glassLiquidSaturation as strong; the lip lighter by up to
-    // glassLiquidLipOpacity; and the rim's line (glassRimWidth) at
-    // glassLiquidHighlightOpacity in place of glassRimColor's own.
+    // glassLiquidLipOpacity. The frosted fallback uses the compositor
+    // highlight at glassLiquidHighlightOpacity until a liquid frame arrives.
     GlassStyle glassStyle = GlassStyle::Frosted; // the user's pick: set by the app from Settings, not by tokens.json
     Ms glassLiquidInterval{ 33 }; // ask Windows for at most ~30 desktop updates/s (morphs remain display-paced)
     float glassLiquidDispersion = 0.033f;
     float glassLiquidControlOpacity = 0.28f;
-    float glassLiquidBlur = 7;
+    float glassLiquidBlur = 8;
     float glassLiquidRim = 14;
     float glassLiquidBend = 26;
     float glassLiquidDim = 0.55f;

@@ -3,6 +3,7 @@
 // so their ends and overshoot are what keeps the click area on the pill.
 
 #include "core/liquid_glass.h"
+#include "core/liquid_profile.h"
 #include "core/motion.h"
 #include "expect.h"
 
@@ -395,6 +396,34 @@ void liquidShapeTests()
 
 void runMotionTests()
 {
+    for (float scale : {.85f, 1.f, 1.0625f, 1.275f, 1.7f, 2.f}) {
+        auto k = profile::blurKernel(8*scale);
+        float sum=k.centre, stripes=k.centre;
+        for (int i=0; i<4; ++i) {
+            sum+=2*k.weights[i];
+            float fraction=k.offsets[i]-(2*i+1);
+            stripes+=2*k.weights[i]*(2*fraction-1);
+        }
+        expect(near(sum,1) && std::abs(stripes)<.02f, "liquid: preserve flat fields and reject alternating 4px stripes across DPI levels");
+    }
+    profile::Lens lens;
+    // At a flared corner and the tangent to the straight side, in card pixels.
+    auto left = lens.liquidEdge(-8,54,480,334,32,0,8);
+    auto right = lens.liquidEdge(488,54,480,334,32,0,8);
+    auto side = lens.liquidEdge(0,62,480,334,32,8,8);
+    expect(near(left.depth,0) && near(right.depth,0) && near(left.ny,1) && near(right.ny,1),
+           "liquid: both nested corners meet the screen with a vertical normal");
+    expect(near(side.depth,0) && near(side.nx,-1) && near(side.ny,0),
+           "liquid: refraction joins the straight wall continuously");
+    auto flush = lens.liquidEdge(0,54,480,334,32,0,0);
+    auto floating = lens.liquidEdge(240,0,480,280,32,0,0);
+    expect(near(flush.depth,0) && near(flush.nx,-1) && near(floating.ny,-1),
+           "liquid: a missing ear and floating top have distinct normals");
+    Tokens glass;
+    float maxWhite = lens.liquidTransmit(1,glass.glassLiquidDim)+glass.glassLiquidLipOpacity;
+    expect(maxWhite<.35f && lens.liquidTransmit(.25f,glass.glassLiquidDim)==glass.glassLiquidDim,
+           "liquid: white behind the brightest lip stays below 35%, shadows retain their colour");
+
     liquidShapeTests();
     springTests();
     morphTests();

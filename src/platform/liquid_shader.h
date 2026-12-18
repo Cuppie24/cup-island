@@ -20,7 +20,8 @@ struct LiquidParams {
     float ears[4];     // each shape's flared top corners: its left one's size, its right one's (0: none)
     float tops[4];     // each shape's real top (its frame's is carried past the screen edge)
     float blur[4];     // blur tap step (UV), then the sampled crop bounds (pixels)
-    float quarter[4];  // a blur pass: its target's size
+    float quarter[4];  // target size, blur flag and centre weight
+    float weights[4], offsets[4];
 };
 
 inline constexpr char kLiquidShader[] = R"hlsl(
@@ -37,6 +38,7 @@ cbuffer Params : register(b0) {
     float4 tops;
     float4 blur;
     float4 quarter;
+    float4 weights, offsets;
 };
 
 // One triangle over the whole target; the scissor keeps it to the island.
@@ -85,11 +87,14 @@ float4 blurps(float4 at : SV_Position) : SV_Target
     float2 uv = at.xy / quarter.xy;
     float2 d = blur.xy;
     if (quarter.z > 0) {
-        // A normalized 9-tap Gaussian in five bilinear reads. At quarter
-        // resolution this includes the centre as well as both neighbours.
-        float2 a = d * 1.384615, b = d * 3.230769;
-        return .227027 * tap(uv) + .316216 * (tap(uv+a) + tap(uv-a))
-                                 + .0702705 * (tap(uv+b) + tap(uv-b));
+        float4 sum = quarter.w * tap(uv);
+        [unroll] for (int i = 0; i < 4; ++i) {
+            [branch] if (weights[i] > 0) {
+                float2 delta = d * offsets[i];
+                sum += weights[i] * (tap(uv+delta) + tap(uv-delta));
+            }
+        }
+        return sum;
     }
     float2 e = float2(d.x, -d.y);
     return 0.25 * (tap(uv+d) + tap(uv-d) + tap(uv+e) + tap(uv-e));

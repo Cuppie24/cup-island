@@ -33,7 +33,7 @@ float liquidSpecular(LiquidEdge edge) { \
     return l*l*l*l*d; \
 } \
 float liquidTransmit(float luminance, float dim) { \
-    return dim / (1.0f + max(0.0f, luminance - 0.40f) * 1.65f); \
+    return dim / (1.0f + max(0.0f, luminance - 0.40f) * 2.05f); \
 }
 namespace cup {
 namespace profile {
@@ -44,5 +44,30 @@ using std::sqrt;
 struct Lens {
     CUP_LIQUID_PROFILE
 };
+// A separable Gaussian at quarter resolution. Pair adjacent taps and
+// sample at their weighted centre so linear filtering covers every texel,
+// even at fractional display scales. Two pairs per side at 100% DPI.
+struct BlurKernel {
+    float centre = 0;
+    float weights[4]{}, offsets[4]{};
+};
+inline BlurKernel blurKernel(float pixels)
+{
+    float sigma = std::clamp(pixels, 2.f, 16.f) / 4;
+    int pairs = sigma <= 1.75f ? 2 : sigma <= 2.6f ? 3 : 4;
+    auto weight = [sigma](float x) { return std::exp(-.5f*x*x/(sigma*sigma)); };
+    BlurKernel k;
+    float total = 1;
+    for (int i=0; i<pairs; ++i) {
+        float x = 2.f*i+1;
+        float a=weight(x), b=weight(x+1);
+        k.weights[i] = a+b;
+        k.offsets[i] = x+b/(a+b);
+        total += 2*(a+b);
+    }
+    k.centre = 1/total;
+    for (auto& w : k.weights) w /= total;
+    return k;
+}
 } // namespace profile
 } // namespace cup

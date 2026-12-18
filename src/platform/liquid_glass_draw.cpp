@@ -111,12 +111,15 @@ void LiquidGlass::draw()
         p.screen[1] = (quarter.top + .5f) / p.quarter[1];
         p.screen[2] = (quarter.right - .5f) / p.quarter[0];
         p.screen[3] = (quarter.bottom - .5f) / p.quarter[1];
-        const float step = blur / (4 * 1.69f);
-        p.blur[0] = step / p.quarter[0];
+        const auto kernel = profile::blurKernel(blur);
+        p.quarter[3] = kernel.centre;
+        std::copy_n(kernel.weights, 4, p.weights);
+        std::copy_n(kernel.offsets, 4, p.offsets);
+        p.blur[0] = 1.f / p.quarter[0];
         p.blur[1] = 0;
         pass(blurred_.target.get(), smallSize_, quarter, blur_.get(), across_.view.get(), p);
         p.blur[0] = 0;
-        p.blur[1] = step / p.quarter[1];
+        p.blur[1] = 1.f / p.quarter[1];
         pass(across_.target.get(), smallSize_, quarter, blur_.get(), blurred_.view.get(), p);
     }
 

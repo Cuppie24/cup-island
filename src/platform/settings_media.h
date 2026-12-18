@@ -6,12 +6,13 @@
 namespace cup::platform {
 // Construct the decoder only on the first explicit Play.
 class SettingsMedia {
-public:
+  public:
     void sync(settings::Scene& page, bool seek = false);
     void tick(settings::Scene& page);
     void stop() noexcept;
     ~SettingsMedia() { stop(); }
-private:
+
+  private:
     winrt::Windows::Media::Playback::MediaPlayer player_{nullptr};
     int track_ = -1;
     float requested_ = -1;

@@ -22,7 +22,22 @@ struct SettingsState {
 };
 
 namespace settings {
-enum class Kind { Box, Outline, Label, Icon, Picture, Clip, EndClip, Lens, Glow, Wave, Shine };
+enum class Kind
+{
+    Box,
+    Outline,
+    Label,
+    Icon,
+    Picture,
+    Clip,
+    EndClip,
+    Lens,
+    Glow,
+    CardGlyph,
+    CardText,
+    Wave,
+    Shine
+};
 struct Mark {
     Kind kind;
     Rect rect;
@@ -51,7 +66,9 @@ struct Scene {
     std::map<std::string, Tween> tweens;
     std::vector<Mark> marks;
     std::vector<Target> targets;
-    Rect preview{}, slider{}, seek{}, thumb{};
+    Rect preview{}, slider{}, seek{}, thumb{}, playback{};
+    std::size_t firstPlayback = 0, lastPlayback = 0;
+    void updatePlayback(Ms time);
     std::array<std::optional<CoverTint>, 2> tints;
     float animate(const std::string& id, float value, int milliseconds = 175);
     void layout(Vec2 size, Ms time);
@@ -63,11 +80,16 @@ struct Scene {
     void box(Rect r, Color c, float radius = 0);
     void text(Rect r, std::string label, Color c, float size = 14, int style = 0);
     void icon(Rect r, int glyph, Color c, float size = 16);
-private:
 
+  private:
+    std::array<cup::Scene, 3> music;
+    int layoutKey = -1;
+    float mediaScale = 1;
+    void prepareMusic();
+    void drawPlayer(Vec2 centre, float scale, Color title, Color fill, Color accent, bool glass, float reveal);
     Motion motion{};
     Rect from{}, to{};
-    Ms started{};
+    Ms started{}, revealDelay{};
     std::string palette;
     Color album{}, progress{}, base{};
 };
