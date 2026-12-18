@@ -488,7 +488,7 @@ select {
   gap: 8px;
 }
 .rail {
-  width: clamp(160px, 21vw, 260px);
+  width: 260px;
 }
 input[type='range'] {
   appearance: none;
@@ -576,7 +576,7 @@ kbd {
 .empty {
   padding: 25px 0;
 }
-@media (max-width: 1000px) {
+@media (max-width: 939px) {
   body {
     padding: 10px;
   }
