@@ -36,7 +36,7 @@ float liquidClarity(float slope) { \
 } \
 float liquidSpecular(LiquidEdge edge) { \
     float l = edge.nx * 0.62f + edge.ny * 0.7846f; \
-    float d = max(0.0f, 1.0f - edge.depth / 1.5f); \
+    float d = min(1.0f, max(0.0f, 1.0f - edge.depth / 1.5f)); \
     return l*l*l*l*d; \
 } \
 float liquidTransmit(float luminance, float dim) { \

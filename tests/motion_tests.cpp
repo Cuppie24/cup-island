@@ -424,6 +424,10 @@ void runMotionTests()
     expect(lens.liquidSlope(0, glass.glassLiquidRim) == 1 && mid * glass.glassLiquidBend > 10 &&
            lens.liquidClarity(mid) > .5f && lens.liquidSlope(glass.glassLiquidRim, glass.glassLiquidRim) == 0 &&
            lens.liquidClarity(0) == 0, "Liquid bends the outer scene while the centre remains diffuse");
+    // Antialiasing can include samples just outside the geometric edge.
+    float fringe = lens.liquidSpecular({-.5f, .62f, .7846f});
+    expect(fringe <= 1 && near(fringe, lens.liquidSpecular({0, .62f, .7846f})),
+           "liquid: partial edge pixels cannot amplify the reflection");
     float maxWhite = lens.liquidTransmit(1,glass.glassLiquidDim)+glass.glassLiquidLipOpacity;
     expect(maxWhite<.35f && lens.liquidTransmit(.25f,glass.glassLiquidDim)==glass.glassLiquidDim,
            "liquid: white behind the brightest lip stays below 35%, shadows retain their colour");
