@@ -302,6 +302,17 @@ void ElementVisuals::init(wuc::Compositor const& compositor, GraphicsDevice& dev
     lists_.init(compositor, parent);
 }
 
+void ElementVisuals::crossfadeTo(wuc::ContainerVisual const& parent)
+{
+    // The old tree stays attached until its fade finishes. Forget its keys
+    // so even a shared cover or label cannot be moved to the new layout.
+    fadeOutAndRemove(parent_);
+    views_.clear();
+    lists_ = ListViewports{};
+    parent_ = parent;
+    lists_.init(compositor_, parent);
+}
+
 void ElementVisuals::apply(const std::vector<Placed>& elements, Ms now, Ms reveal, bool glide, Ms glideFor, bool fromHandle)
 {
     fromHandle_ = fromHandle;

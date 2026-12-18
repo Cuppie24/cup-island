@@ -151,6 +151,10 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
     // this handler runs, Composition can't commit the new Size: the morph
     // would start only after all of it, which reads as lag on mouse-up.
     // Place first so the cursor expression knows its landing target.
+    // Fade the outgoing layout in the same commit as the first size
+    // change. Painting the incoming elements still runs on the queue.
+    bool switchingCard = cardOpen_ != (scene.mode == Mode::Expanded);
+    if (switchingCard) pill_.switchContentLayer(scene.mode == Mode::Expanded);
     pill_.setStanding(scene.standing); // before it's placed: the shape it morphs as (decision 181)
     pill_.setFloating(scene, motion.morph);
     pill_.place(scene.size, scene.offset, motion.morph);
@@ -159,7 +163,7 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
     cardOpen_ = scene.mode == Mode::Expanded;
     activateLiquid();
     if (motion.pulse) pill_.pulse();
-    if (motion.reveal > Ms{ 0 }) revealAt_ = std::chrono::steady_clock::now() + motion.reveal;
+    if (switchingCard || motion.reveal > Ms{ 0 }) revealAt_ = std::chrono::steady_clock::now() + motion.reveal;
     // A side flush with the screen's edge has no ear: it would hang off the
     // monitor. In Split the right edge is the bubble's.
     pill_.setEars(!scene.flushLeft, !(scene.flushRight && !scene.bubble));

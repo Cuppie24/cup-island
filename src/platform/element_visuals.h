@@ -25,6 +25,8 @@ namespace cup::platform {
 class ElementVisuals {
 public:
     void init(wuc::Compositor const& compositor, GraphicsDevice& device, wuc::ContainerVisual const& parent);
+    // Retire the whole old layout together, including its scrollers.
+    void crossfadeTo(wuc::ContainerVisual const& parent);
     // On the island (not a provider's window): on liquid glass, filled
     // controls get a shiny edge (decision 165). Before any content.
     void setShiny(bool on) { shiny_ = on; }

@@ -278,6 +278,9 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
     if (!styleChange || was.mode != next.mode) motion.reveal = revealDelay(motion.morph, from, to, t);
     // Keep the small line hover distinct from the spring into the pill.
     auto compact = [](Mode m) { return m == Mode::Idle || m == Mode::Compact || m == Mode::Split; };
+    // Let the outgoing card fade before its compact replacement arrives.
+    if (was.mode == Mode::Expanded && compact(next.mode) && !next.handle && !t.reducedMotion)
+        motion.reveal = std::min(t.contentFadeDuration / 2, motion.morph.duration / 2);
     if ((was.handle || next.handle) && compact(was.mode) && compact(next.mode) && !was.lifted && !t.reducedMotion) {
         if (motion.morph.shrinking) {
             motion.morph.duration = t.handleWidthDuration;

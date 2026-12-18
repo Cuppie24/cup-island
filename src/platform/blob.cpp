@@ -110,14 +110,17 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
     bind(c, toast_.frame(), L"Size", L"pill.Size", body_, shape_); // clipped to the card, like the content
     // Keep the clip on the shell. Centre the compact layout inside it on
     // every compositor frame, fitting both ends during the inward overshoot.
-    auto layout = c.CreateContainerVisual();
+    compactLayout_ = c.CreateContainerVisual();
+    auto& layout = compactLayout_;
     content_.Children().InsertAtTop(layout);
     shape_.InsertScalar(L"CompactWidth", 0.0f);
     bind(c, layout, L"Offset", L"Vector3(shape.CompactWidth > 0 ? (pill.Size.X - shape.CompactWidth) / 2 : 0, 0, 0)", body_, shape_);
     bind(c, layout, L"CenterPoint", L"Vector3(shape.CompactWidth / 2, pill.Size.Y / 2, 0)", body_, shape_);
     const std::wstring fit = L"Min(1, Max(0, pill.Size.X) / Max(1, shape.CompactWidth))";
     bind(c, layout, L"Scale", L"Vector3(" + fit + L", " + fit + L", 1)", body_, shape_);
-    elements_.init(c, device, layout);
+    layout_ = c.CreateContainerVisual();
+    compactLayout_.Children().InsertAtTop(layout_);
+    elements_.init(c, device, layout_);
     elements_.setShiny(true); // filled controls shine on liquid glass (decision 165)
     toast_.setShiny();
 
@@ -126,6 +129,20 @@ void Blob::build(wuc::Compositor const& c, GraphicsDevice& device, wuc::Containe
 
     // Attached last, so the initial Size/Offset above don't animate.
     refreshAnimations(false);
+}
+
+void Blob::switchContentLayer(bool expanded)
+{
+    // The card stays centred in the live clip at its own layout width.
+    // Only the compact row inherits the pill's fit and rebound transform.
+    layout_ = compositor_.CreateContainerVisual();
+    if (expanded) {
+        layout_.RelativeOffsetAdjustment({ 0.5f, 0, 0 });
+        content_.Children().InsertAtTop(layout_);
+    } else {
+        compactLayout_.Children().InsertAtTop(layout_);
+    }
+    elements_.crossfadeTo(layout_);
 }
 
 void Blob::refreshAnimations(bool coloursOnly)

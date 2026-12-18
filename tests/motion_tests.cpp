@@ -245,6 +245,14 @@ void handleAndDragTests()
     Scene compact;
     compact.mode = Mode::Compact;
     compact.size = t.compactSize;
+    for (auto target : { compact, pill }) {
+        expect(sceneMotion(card, target, {}, t).reveal == t.contentFadeDuration / 2,
+               "new pill content waits for the outgoing card fade");
+        Tokens reduced = t;
+        reduced.reducedMotion = true;
+        expect(sceneMotion(card, target, {}, reduced).reveal == Ms{ 0 }, "reduced motion skips the card wait");
+    }
+    expect(sceneMotion(card, line, {}, t).reveal == Ms{ 0 }, "the line keeps its own white fade");
     Motion toPill = sceneMotion(card, compact, {}, t).morph;
     float reversal = 0.5f * float(toPill.heightDuration.count()) / float(toPill.duration.count());
     float inset = (card.size.x - compact.size.x) * (morphProgress(toPill, reversal) - 1) / 2;

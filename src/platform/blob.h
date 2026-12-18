@@ -57,12 +57,14 @@ public:
     void setSnapTint(bool on);
     void setHighlighted(bool on);            // drop target: the background lightens (decision 007)
     void setCard(bool on);                   // an open card: its glow lighter, a line of it along the bottom edge (decision 166)
+    void switchContentLayer(bool expanded);
     // `reveal`: new content waits this long (the morph's, decision 080).
     // `glideFor` > 0: what moved glides there over it, and a resized cover grows or shrinks (decision 180).
     void setContent(const std::vector<Placed>& elements, Ms now, Ms reveal, Ms glideFor = Ms{ 0 }, bool fromHandle = false,
                     bool compact = false)
     {
-        shape_.InsertScalar(L"CompactWidth", compact ? size_.x : 0.0f);
+        if (card_) layout_.Offset({ -size_.x / 2, 0, 0 });
+        else shape_.InsertScalar(L"CompactWidth", compact ? size_.x : 0.0f);
         elements_.apply(elements, now, reveal, glideFor > Ms{ 0 }, glideFor, fromHandle);
     }
     ElementVisuals& elements() { return elements_; } // hover, press, scrub feedback on content
@@ -173,6 +175,7 @@ private:
     Motion motion_; // the latest morph's: a landing uses it too
     Motion built_;  // the one implicit_ runs: rebuilt only when another is needed
     wuc::ContainerVisual content_{ nullptr };
+    wuc::ContainerVisual compactLayout_{ nullptr }, layout_{ nullptr };
     struct Mark { // a rounded highlight under content, made on first use
         wuc::ShapeVisual visual{ nullptr };
         wuc::CompositionRoundedRectangleGeometry shape{ nullptr };
