@@ -111,7 +111,7 @@ float pillWidth(const IslandState& s, Mode mode)
 Footprint footprintOf(const IslandState& s, Mode mode)
 {
     const Tokens& t = tokens();
-    return { pillWidth(s, mode), mode == Mode::Split ? splitGap(s.floating) + t.bubbleSize : 0 };
+    return { pillWidth(s, mode), mode == Mode::Split ? splitGap(floatsOnDesktop(s)) + t.bubbleSize : 0 };
 }
 
 Placement placementOf(const IslandState& s, Mode mode, std::optional<float> width)

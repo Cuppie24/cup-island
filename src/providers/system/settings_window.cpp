@@ -117,10 +117,9 @@ WindowPage appearancePage(const SettingsView& v)
     if (!tokens().themes.empty() && v.windowTheme) app.push_back(marked(settingRow("Theme", windowThemeValue(v), P::kOpenWindowTheme), "windowtheme", v));
     if (v.appGlass) app.push_back(marked(settingRow("Glass", *v.appGlass ? "On" : "Off", P::kOpenAppGlass), "appglass", v));
     if (!app.empty()) page.sections.push_back({ .title = "App theme", .rows = std::move(app) });
-    // Picked in place (decision 093): two options don't need a page.
     std::vector<Row> island;
-    island.push_back(marked(segmentsRow("Island style", "Position at the top of the screen", { "Notch", "Floating" }, v.floating ? 1u : 0u, P::kPickStyle), "islandstyle", v));
-    if (v.floating) {
+    island.push_back(marked(segmentsRow("Island style", v.style == IslandStyle::Hybrid ? "Floats when expanded" : "Position at the top of the screen", { "Notch", "Floating", "Hybrid" }, static_cast<std::size_t>(v.style), P::kPickStyle), "islandstyle", v));
+    if (v.style != IslandStyle::Notch) {
         float fraction = float(v.offset - kMinOffset) / (kMaxOffset - kMinOffset);
         Progress slider{ .timeline = levelTimeline(fraction), .seekable = true, .level = true, .stretchLevel = true, .actionId = P::kSetOffset };
         island.push_back(groupItem(itemText("Floating offset", std::to_string(v.offset) + " px"), { slider }));

@@ -56,24 +56,32 @@ void islandStyleTests()
 {
     PanelHost h;
     IslandState state;
-    auto apply = [&](bool floating) { state = reduce(state, IslandStyleChanged{ floating }, Ms{ 0 }); };
-    SettingsProvider settings({ .setFloating = apply });
+    auto apply = [&](IslandStyle floating) { state = reduce(state, IslandStyleChanged{ floating }, Ms{ 0 }); };
+    SettingsProvider settings({ .setIslandStyle = apply });
     settings.start(h);
     openWindow(settings);
     const Segments* style = itemOf<Segments>(windowRow(h, "Island style"));
-    expect(style && style->options == std::vector<std::string>{ "Notch", "Floating" } && style->picked == 0 &&
+    expect(style && style->options == std::vector<std::string>{ "Notch", "Floating", "Hybrid" } && style->picked == 0 &&
            style->actionId == P::kPickStyle, "island style: Notch selected by default");
     settings.onAction(fromWindow(std::string(P::kPickStyle) + "1"));
-    expect(state.floating && h.store[SettingsProvider::kStyleKey] == "floating" &&
+    expect(state.style == IslandStyle::Floating && h.store[SettingsProvider::kStyleKey] == "floating" &&
            itemOf<Segments>(windowRow(h, "Island style"))->picked == 1, "island style: Floating applied and saved");
     settings.stop();
     state = {};
-    SettingsProvider restored({ .setFloating = apply });
+    SettingsProvider restored({ .setIslandStyle = apply });
     restored.start(h);
-    expect(state.floating, "island style: Floating restored on startup");
+    expect(state.style == IslandStyle::Floating, "island style: Floating restored on startup");
+    openWindow(restored);
+    restored.onAction(fromWindow(std::string(P::kPickStyle) + "2"));
+    expect(state.style == IslandStyle::Hybrid && h.store[SettingsProvider::kStyleKey] == "hybrid" &&
+           itemOf<Segments>(windowRow(h, "Island style"))->picked == 2, "hybrid style applied and saved");
+    restored.stop();
+    state = {};
+    restored.start(h);
+    expect(state.style == IslandStyle::Hybrid, "island style: Hybrid restored on startup");
     openWindow(restored);
     restored.onAction(fromWindow(std::string(P::kPickStyle) + "0"));
-    expect(!state.floating && h.store[SettingsProvider::kStyleKey] == "notch", "island style: back to Notch");
+    expect(state.style == IslandStyle::Notch && h.store[SettingsProvider::kStyleKey] == "notch", "island style: back to Notch");
     restored.stop();
 }
 
@@ -82,7 +90,7 @@ void visibilityTests()
     PanelHost h;
     IslandState state;
     SettingsHooks hooks{
-        .setFloating = [&](bool on) { state = reduce(state, IslandStyleChanged{ on }, Ms{ 0 }); },
+        .setIslandStyle = [&](IslandStyle on) { state = reduce(state, IslandStyleChanged{ on }, Ms{ 0 }); },
         .setVisibility = [&](IslandVisibility v) { state = reduce(state, v, Ms{ 0 }); },
         .setOffset = [&](float factor) { state = reduce(state, FloatingOffsetChanged{ factor }, Ms{ 0 }); }
     };

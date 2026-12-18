@@ -297,7 +297,7 @@ struct Runner {
         else if (cmd == "visibility") apply(IslandVisibility{ arg(1) == "on", arg(2) == "on" });
         else if (cmd == "hover-handle") apply(HandleHovered{ arg(1) == "on" });
         else if (cmd == "wave") apply(MusicWaveChanged{ arg(1) == "on" });
-        else if (cmd == "style") apply(IslandStyleChanged{ arg(1) == "floating" });
+        else if (cmd == "style") apply(IslandStyleChanged{ arg(1) == "hybrid" ? IslandStyle::Hybrid : arg(1) == "floating" ? IslandStyle::Floating : IslandStyle::Notch });
         else if (cmd == "tabrow") apply(TabRowPlaced{ arg(1) != "bottom" });
         else if (cmd == "edit") apply(InputFocused{ "p", arg(1), arg(2), arg(3), /* editing */ true, at(4) });
         else if (cmd == "wheel") apply(ListScrolled{ arg(1), arg(2), std::stof(arg(3)), std::stof(arg(4)), std::stof(arg(5)) });

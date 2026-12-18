@@ -59,3 +59,14 @@ hover-handle on
 wait 300           -> handle=off
 hover-handle off
 wait 220           -> handle=line
+
+scenario: hybrid lifts the expanded card and docks the collapsed pill
+style hybrid       -> Idle style=notch inset=0
+start music        -> Compact style=notch inset=0
+click              -> Expanded style=floating inset=10
+outside            -> Compact style=notch inset=0
+alert copied       -> Alert style=notch inset=0
+wait 3000
+start timer        -> Split style=notch inset=0
+click              -> Expanded style=floating inset=10
+outside            -> Split style=notch inset=0

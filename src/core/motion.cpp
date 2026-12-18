@@ -269,7 +269,8 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
     Rect from = interactiveBounds(was), to = interactiveBounds(next);
     SceneMotion motion{ morphMotion(from, to, t), {}, alertPulses(was, next, t) };
     // A floating file-dialog card follows its window's own motion.
-    bool styleChange = was.floatingDesktop != next.floatingDesktop && !was.handle && !next.handle;
+    // Hybrid changes attachment as part of the normal card spring.
+    bool styleChange = was.mode == next.mode && was.floatingDesktop != next.floatingDesktop && !was.handle && !next.handle;
     if (styleChange && !was.lifted && !next.lifted && !t.reducedMotion) {
         motion.morph.duration = t.islandStyleDuration;
         motion.morph.bounce = 0.42f;

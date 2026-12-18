@@ -59,7 +59,7 @@ void runUnitTests()
     expect(widest + 2 * tokens().flareRadius <= tokens().canvas.x, "the widest pill's flared corners fit the canvas");
 
     {
-        IslandState floating = reduce(idle, IslandStyleChanged{ true }, Ms{ 0 });
+        IslandState floating = reduce(idle, IslandStyleChanged{ IslandStyle::Floating }, Ms{ 0 });
         Scene pill = layout(floating, Ms{ 0 });
         expect(pillHitBounds(pill).contains({ pill.offset.x + pill.size.x / 2, 0 }) && pill.offset.y > 0,
                "floating: the top pixel opens the pill without moving its artwork");
@@ -87,7 +87,7 @@ void runUnitTests()
     }
 
     {
-        IslandState floating = reduce(idle, IslandStyleChanged{ true }, Ms{ 0 });
+        IslandState floating = reduce(idle, IslandStyleChanged{ IslandStyle::Floating }, Ms{ 0 });
         Content tall{ .card = CardLayout::Centred };
         tall.expandedCenter.assign(100, row({ Text{ "row" } }));
         floating = reduce(floating, PanelPublished{ { .id = "tall", .content = tall } }, Ms{ 0 });

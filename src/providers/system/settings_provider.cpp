@@ -90,8 +90,9 @@ void SettingsProvider::start(Host& host)
     if (hooks_.setOffset) hooks_.setOffset(float(offset_) / kDefaultOffset);
     musicWave_ = trimmed(host_->load(kMusicWaveKey)) != "off";
     if (hooks_.setMusicWave) hooks_.setMusicWave(musicWave_);
-    floating_ = trimmed(host_->load(kStyleKey)) == "floating";
-    if (hooks_.setFloating) hooks_.setFloating(floating_);
+    auto savedStyle = trimmed(host_->load(kStyleKey));
+    style_ = savedStyle == "hybrid" ? IslandStyle::Hybrid : savedStyle == "floating" ? IslandStyle::Floating : IslandStyle::Notch;
+    if (hooks_.setIslandStyle) hooks_.setIslandStyle(style_);
     tabsOnTop_ = trimmed(host_->load(kTabRowKey)) != "bottom";
     if (hooks_.placeTabRow) hooks_.placeTabRow(tabsOnTop_);
     coverColours_ = trimmed(host_->load(kCoverColoursKey)) == "on";
@@ -287,17 +288,17 @@ void SettingsProvider::onAction(const Action& action)
         if (*at <= 2 && hooks_.setFadeSpeed) pickFade(*at == 0 ? FadeSpeed::Fast : *at == 2 ? FadeSpeed::Slow : FadeSpeed::Medium);
     }
     else if (auto at = choiceIndex(id, settings_action::kPickStyle)) {
-        if (*at > 1) return;
-        floating_ = *at == 1;
-        host_->save(kStyleKey, floating_ ? "floating" : "notch");
-        if (hooks_.setFloating) hooks_.setFloating(floating_);
+        if (*at > 2) return;
+        style_ = *at == 2 ? IslandStyle::Hybrid : *at == 1 ? IslandStyle::Floating : IslandStyle::Notch;
+        host_->save(kStyleKey, style_ == IslandStyle::Hybrid ? "hybrid" : style_ == IslandStyle::Floating ? "floating" : "notch");
+        if (hooks_.setIslandStyle) hooks_.setIslandStyle(style_);
         publish();
     } else if (id == settings_action::kToggleIdleHide) {
         visibility_.idle = !visibility_.idle;
         host_->save(kIdleKey, visibility_.idle ? "on" : "off");
         if (hooks_.setVisibility) hooks_.setVisibility(visibility_);
         publish();
-    } else if (id == settings_action::kSetOffset && floating_ && std::isfinite(action.value)) {
+    } else if (id == settings_action::kSetOffset && style_ != IslandStyle::Notch && std::isfinite(action.value)) {
         int next = kMinOffset + static_cast<int>(std::lround(std::clamp(action.value, 0.0f, 1.0f) * (kMaxOffset - kMinOffset)));
         if (next == offset_) return;
         offset_ = next;
@@ -559,7 +560,7 @@ void SettingsProvider::placeIsland()
 SettingsView SettingsProvider::view() const
 {
     SettingsView v{ .page = page_, .theme = theme_, .shortcuts = shortcuts_, .recording = recording_,
-                    .shortcutNote = shortcutNote_, .version = hooks_.version, .floating = floating_,
+                    .shortcutNote = shortcutNote_, .version = hooks_.version, .style = style_,
                     .hideIdle = visibility_.idle, .offset = offset_, .musicWave = musicWave_, .tabsOnTop = tabsOnTop_, .announced = hooks_.announced };
     if (hooks_.checkForUpdates) v.update = updateNote_;
     v.offer = offer_;

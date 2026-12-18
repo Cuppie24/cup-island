@@ -217,7 +217,7 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     scene.now = now;
     scene.mode = mode(state);
     if (scene.mode == Mode::Alert && state.alert) scene.alertPosted = state.alert->postedAt;
-    scene.floating = scene.floatingDesktop = state.floating;
+    scene.floating = scene.floatingDesktop = floatsOnDesktop(state);
     if ((hideAtRest(state) && !state.peek) || (state.pressedHandle && isLifted(state))) {
         scene.handle = scene.floating = true;
         scene.handleHovered = state.handleHovered;

@@ -271,7 +271,8 @@ struct ListDragStarted { std::string activityId, list; std::size_t row = 0; floa
 struct ListDragMoved { float y = 0; };
 struct ListDragEnded {};                 // dropped (the app sends the move first) or cancelled
 struct StayOpenToggled {};               // Expanded's pin, at the tab row's right end (decision 046)
-struct IslandStyleChanged { bool floating; };
+enum class IslandStyle { Notch, Floating, Hybrid };
+struct IslandStyleChanged { IslandStyle style; };
 struct IslandVisibility { bool manual = false; bool idle = false; };
 struct HandleHovered { bool over; };
 struct FloatingOffsetChanged { float factor; };
@@ -337,7 +338,7 @@ struct IslandState {
     // outside the island or on a card's empty space doesn't close it. Esc
     // and the card going away still do; closing unpins it.
     bool stayOpen = false;
-    bool floating = false; // Settings → Appearance: round and inset from the screen edge
+    IslandStyle style = IslandStyle::Notch;
     bool musicWave = true;
     float floatingOffsetFactor = 1;
     IslandVisibility visibility;

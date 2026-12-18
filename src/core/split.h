@@ -8,6 +8,7 @@
 namespace cup {
 
 // Shared by the resting pill, cards, alerts and the split bubble.
+bool floatsOnDesktop(const IslandState& s);
 float islandTop(const IslandState& s);
 
 // Render-layer coordinates: the pill at the top edge where the island rests

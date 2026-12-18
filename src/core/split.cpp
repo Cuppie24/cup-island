@@ -8,10 +8,15 @@
 
 namespace cup {
 
+bool floatsOnDesktop(const IslandState& s)
+{
+    return s.style == IslandStyle::Floating || (s.style == IslandStyle::Hybrid && mode(s) == Mode::Expanded);
+}
+
 float islandTop(const IslandState& s)
 {
     if (s.pressedHandle) return tokens().handleInset;
-    return s.floating ? tokens().floatingGap * s.floatingOffsetFactor : 0;
+    return floatsOnDesktop(s) ? tokens().floatingGap * s.floatingOffsetFactor : 0;
 }
 
 Rect splitPillFrame(const IslandState& s)
@@ -32,7 +37,7 @@ Rect bubbleHomeFrame(const IslandState& s)
 {
     const Tokens& t = tokens();
     Rect pill = splitPillFrame(s);
-    return { pill.x + pill.width + splitGap(s.floating), pill.y + (pill.height - t.bubbleSize) / 2, t.bubbleSize, t.bubbleSize };
+    return { pill.x + pill.width + splitGap(floatsOnDesktop(s)), pill.y + (pill.height - t.bubbleSize) / 2, t.bubbleSize, t.bubbleSize };
 }
 
 bool bubbleOverPill(const IslandState& s, Vec2 drag)

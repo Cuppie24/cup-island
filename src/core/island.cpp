@@ -193,7 +193,7 @@ void handle(IslandState& s, const HandleHovered& e, Ms now)
 }
 
 void handle(IslandState& s, const MusicWaveChanged& e, Ms) { s.musicWave = e.on; }
-void handle(IslandState& s, const IslandStyleChanged& e, Ms) { s.floating = e.floating; }
+void handle(IslandState& s, const IslandStyleChanged& e, Ms) { s.style = e.style; }
 void handle(IslandState& s, const TabRowPlaced& e, Ms) { s.tabsOnTop = e.top; }
 void handle(IslandState& s, const StayOpenToggled&, Ms now)
 {

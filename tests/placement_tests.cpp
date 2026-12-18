@@ -77,7 +77,7 @@ void runPlacementTests()
     // The line always floats at its own inset, independent of the pill style.
     for (bool floating : { false, true }) {
         auto line = reduce(IslandState{}, ScreenResized{ W, 1080 }, Ms{ 0 });
-        line = reduce(line, IslandStyleChanged{ floating }, Ms{ 0 });
+        line = reduce(line, IslandStyleChanged{ floating ? IslandStyle::Floating : IslandStyle::Notch }, Ms{ 0 });
         line = reduce(line, IslandVisibility{ true, false }, Ms{ 0 });
         line = reduce(line, IslandPressed{ t.handleInset + 2 }, Ms{ 0 });
         line = reduce(line, IslandDragged{ { 120, 200 } }, Ms{ 1 });

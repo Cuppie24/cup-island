@@ -107,7 +107,7 @@ struct SettingsView {
     std::optional<UpdateNote> update;       // nothing: the app can't check, no row
     std::optional<UpdateStatus> offer;      // an update offered (by any check): the updates row says "Update and restart" (decision 091)
     bool opensPages = false;                // the app can open a page in the browser: What's new, Download installer (decision 152)
-    bool floating = false;
+    IslandStyle style = IslandStyle::Notch;
     bool hideIdle = true;
     int offset = 10;
     bool musicWave = true;

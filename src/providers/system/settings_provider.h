@@ -50,7 +50,7 @@ struct SettingsHooks {
     std::function<void(std::function<void(CheckOutcome, const std::string&)>)> checkForUpdates;
     std::function<void()> installUpdate; // installs the offer (decisions 037, 152)
     std::function<void(const std::string&)> openPage; // a page in the browser: What's new (decision 152). Empty: no row
-    std::function<void(bool floating)> setFloating;
+    std::function<void(IslandStyle)> setIslandStyle;
     std::function<void(IslandVisibility)> setVisibility;
     std::function<void(float)> setOffset;
     std::function<void(bool)> setMusicWave;
@@ -126,7 +126,7 @@ public:
     static constexpr const char* kIdleKey = "hideidle";
     static constexpr const char* kOffsetKey = "floatingoffset";
     static constexpr const char* kMusicWaveKey = "musicwave";
-    static constexpr const char* kStyleKey = "islandstyle"; // "notch" (default) or "floating"
+    static constexpr const char* kStyleKey = "islandstyle"; // "notch" (default) or "floating" or "hybrid"
     static constexpr const char* kTabRowKey = "tabrow";       // "top" or "bottom" ("": top)
     static constexpr const char* kCoverColoursKey = "covercolours"; // "on" or "off" ("": on, decision 052)
     static constexpr const char* kFadeKey = "fade";           // "fast", "medium" or "slow" ("": medium, decision 053)
@@ -170,7 +170,7 @@ private:
     bool hotkeysActive_ = true;
     std::string shortcutNote_;
     UpdateNote updateNote_;
-    bool floating_ = false;
+    IslandStyle style_ = IslandStyle::Notch;
     IslandVisibility visibility_{ false, true };
     int offset_ = kDefaultOffset;
     bool musicWave_ = true;
