@@ -69,7 +69,8 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
 {
     auto& player = music[open ? 1 : 0];
     const auto& t = tokens();
-    float tabs = animate("tabsValue", float(state.tabs), 210);
+    // Keep the selector and the card on one clock, even during a collapse.
+    float tabs = animate("tabs", float(state.tabs));
     auto placed = [&](Rect b) { return Rect{centre.x + (b.x - player.size.x / 2) * k, centre.y + b.y * k, b.width * k, b.height * k}; };
     auto fg = alpha(title, reveal);
     Rect elapsed{}, remaining{};
