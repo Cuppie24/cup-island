@@ -221,17 +221,26 @@ void runContentTests()
 
     IslandState quiet = reduce(compactState, MusicWaveChanged{ false }, Ms{ 1 });
     Scene quietPill = layout(quiet, Ms{ 1 });
-    const Placed* title = find(quietPill, "compactCenter/0/0");
-    expect(!find(quietPill, "compactTrailing/0/0") && title && cText && title->frame.width > cText->frame.width,
-           "hiding the wave gives its space to the track");
+    expect(cBars && find(quietPill, "compactTrailing/0/0") && find(quietPill, "compactTrailing/0/0")->item == cBars->item,
+           "the progress setting leaves the pill equalizer alone");
     quiet.activities.front().content.minimal = { row({ Waveform{ false } }) };
     quiet = reduce(quiet, ActivityStarted{ { .id = "other" } }, Ms{ 2 });
     Scene quietSplit = layout(quiet, Ms{ 2 });
     expect(quietSplit.bubble && quietSplit.bubble->elements.size() == 1 &&
-           quietSplit.bubble->elements.front().item == Item{ Icon{ Glyph::Music } }, "a note replaces paused dots in Split");
-    Scene playingSplit = layout(reduce(quiet, MusicWaveChanged{ true }, Ms{ 3 }), Ms{ 3 });
-    expect(playingSplit.bubble && playingSplit.bubble->elements.size() == 1 &&
-           playingSplit.bubble->elements.front().item == Item{ Waveform{ false } }, "the original bubble returns without a media update");
+           quietSplit.bubble->elements.front().item == Item{ Waveform{ false } }, "paused dots stay in Split");
+
+    Content song = media;
+    auto& timeline = std::get<Progress>(song.expandedBottom.front().items[1]);
+    timeline.wavy = true;
+    IslandState musicCard = reduce(expandedWith(song), MusicWaveChanged{ false }, Ms{ 1 });
+    Scene flat = layout(musicCard, Ms{ 2 });
+    Scene restored = layout(reduce(musicCard, MusicWaveChanged{ true }, Ms{ 3 }), Ms{ 3 });
+    auto* plain = find(flat, "expandedBottom/0/1");
+    auto* ripple = find(restored, "expandedBottom/0/1");
+    expect(ripple && ripple->item == Item{ timeline }, "restore the wave without another provider update");
+    timeline.wavy = false;
+    expect(plain && plain->item == Item{ timeline } && ripple && plain->frame == ripple->frame,
+           "turning off the wave keeps playback, seeking and geometry");
 
     expect(!scene.tabs, "no tabs with a single activity");
 

@@ -64,6 +64,7 @@ void SettingsProvider::start(Host& host)
                                .activityId = kPanelId } });
     page_ = SettingsPage::List;
     windowOpen_ = false;
+    beforeReset_.reset();
     seeing_.clear();
     loadSeen(); // first: a first run is told by nothing saved yet, and the lines below save
     // Start with Windows is on until the user turns it off (decision 030):
@@ -219,6 +220,7 @@ void SettingsProvider::stop()
     stopRecording();
     if (windowOpen_) host_->closeWindow(kSettingsWindowId);
     windowOpen_ = false;
+    beforeReset_.reset();
     host_->removePanel(kPanelId);
     host_ = nullptr;
 }
@@ -507,6 +509,7 @@ void SettingsProvider::onWindowClosed(const std::string& windowId)
 {
     if (!host_ || windowId != kSettingsWindowId) return;
     windowOpen_ = false;
+    beforeReset_.reset();
     // What was shown this visit is seen now: next time it's not "New"
     // (decision 048). What wasn't shown (a page not opened) still is.
     bool newlySeen = false;

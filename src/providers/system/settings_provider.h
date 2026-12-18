@@ -96,6 +96,10 @@ public:
     // tokens.json was reloaded: its themes may have changed (one renamed, removed).
     void refresh();
     void toggleHide();
+    // Local settings page. Only named settings and bounded choices cross the boundary.
+    std::string pageState(bool light) const;
+    std::string pageAction(const std::string& message);
+    void setLightWindows(bool light);
     // A key pressed while captureKeys is on: the new keys for the shortcut
     // being changed, or nothing (Esc) to leave it. A chord that can't be bound
     // (no Ctrl/Alt/Win, another command's, taken by another app) changes nothing.
@@ -167,6 +171,7 @@ private:
     std::optional<UpdateStatus> offer_;
     Bindings shortcuts_;
     std::optional<Command> recording_;
+    std::optional<Bindings> beforeReset_;
     bool hotkeysActive_ = true;
     std::string shortcutNote_;
     UpdateNote updateNote_;

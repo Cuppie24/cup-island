@@ -48,7 +48,7 @@ void PillRenderer::syncLiquid()
         return;
     }
     if (!liquid_.running()) {
-        if (liquidFailed_) return;
+        if (!cardOpen_ || liquidFailed_) return; // defer even the D3D device until the first open
         if (!liquid_.start(compositor_, window_)) {
             liquidFailed_ = true;
             return;
@@ -86,15 +86,7 @@ void PillRenderer::placeLiquid(const Scene& scene, const Motion& morph)
     bool pillLeft = attached && !scene.flushLeft, pillRight = attached && !(scene.flushRight && !scene.bubble);
     if (scene.lifted) liquid_.place(0, { scene.offset.x, scene.offset.y, size.x, size.y }, false, false, false, atOnce);
     else liquid_.place(0, { scene.offset.x, scene.offset.y, size.x, size.y }, attached, pillLeft, pillRight, towardSize(morph, size));
-    const BubbleScene* bubble = scene.bubble ? &*scene.bubble : nullptr;
-    if (bubble && bubble->dragCentre) {
-        const Rect& f = bubble->frame;
-        liquid_.place(1, { bubble->dragCentre->x - f.width / 2, bubble->dragCentre->y - f.height / 2, f.width, f.height }, false, false, false, atOnce);
-    } else if (bubble) {
-        liquid_.place(1, bubble->frame, attached, attached, attached && !scene.flushRight, morph);
-    } else {
-        liquid_.place(1, { scene.bubbleTuck.x, scene.bubbleTuck.y, 0, 0 }, attached, false, false, towardSize(morph, {}));
-    }
+    // Split never has a refracting surface (172).
 }
 
 void PillRenderer::refreshAnimations(bool everything)
@@ -141,7 +133,7 @@ std::optional<std::size_t> PillRenderer::caretOnLine(const Placed& field, int di
 void PillRenderer::moveLift(const Scene& scene)
 {
     pill_.lift(scene, {});
-    if (liquid_.running()) placeLiquid(scene, Motion{ Ms{ 0 } });
+    if (cardOpen_) placeLiquid(scene, Motion{ Ms{ 0 } });
 }
 
 void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
@@ -159,9 +151,13 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
     pill_.setFloating(scene, motion.morph);
     pill_.place(scene.size, scene.offset, motion.morph);
     pill_.lift(scene, motion.fling);
-    placeLiquid(scene, motion.morph);
     cardOpen_ = scene.mode == Mode::Expanded;
-    activateLiquid();
+    if (!cardOpen_) activateLiquid(); // stop capture before changing the outline (172)
+    placeLiquid(scene, motion.morph);
+    if (cardOpen_) {
+        if (!liquid_.running()) syncLiquid();
+        else activateLiquid();
+    }
     if (motion.pulse) pill_.pulse();
     if (switchingCard || motion.reveal > Ms{ 0 }) revealAt_ = std::chrono::steady_clock::now() + motion.reveal;
     // A side flush with the screen's edge has no ear: it would hang off the

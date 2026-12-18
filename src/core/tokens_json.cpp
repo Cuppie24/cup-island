@@ -307,6 +307,8 @@ const Field kFields[] = {
     { "glassCardGlowCurve", &Tokens::glassCardGlowCurve },
     { "glassGlowEdgeOpacity", &Tokens::glassGlowEdgeOpacity },
     { "glassRimWidth", &Tokens::glassRimWidth },
+    { "glassLiquidDispersion", &Tokens::glassLiquidDispersion },
+    { "glassLiquidControlOpacity", &Tokens::glassLiquidControlOpacity },
     { "glassLiquidBlur", &Tokens::glassLiquidBlur }, // liquid glass (decision 165)
     { "glassLiquidRim", &Tokens::glassLiquidRim },
     { "glassLiquidBend", &Tokens::glassLiquidBend },
@@ -498,6 +500,7 @@ const Field kFields[] = {
     { "scrollDurationMs", &Tokens::scrollDuration },
     { "windowSidebarDurationMs", &Tokens::windowSidebarDuration },
     { "updateFirstCheckDelayMs", &Tokens::updateFirstCheckDelay, true },
+    { "glassLiquidIntervalMs", &Tokens::glassLiquidInterval },
     { "updateCheckIntervalMs", &Tokens::updateCheckInterval },
     { "updateRetryMs", &Tokens::updateRetry },
     { "searchSetupDelayMs", &Tokens::searchSetupDelay, true },
@@ -688,7 +691,7 @@ Tokens scaleTokens(const Tokens& t, float displayScale)
                n == "primaryHoverOpacity" || n == "playGlyphNudge" || // a share of an opacity, of a width (decisions 066, 071)
                (n.starts_with("glass") && n.ends_with("Opacity")) || // opacities (decisions 089, 090, 096)
                n == "glassGlowCurve" || n == "glassCardGlowCurve" ||  // exponents (decisions 090, 166)
-               n == "glassLiquidDim" || n == "glassLiquidSaturation" || // shares (decision 165)
+               n == "glassLiquidDispersion" || n == "glassLiquidDim" || n == "glassLiquidSaturation" || // shares (decision 165)
                n.starts_with("glassDarken") ||                        // a colour scale and lift (decision 100)
                (n.starts_with("glass") && n.ends_with("Luminosity")) || // shares of an opacity (decision 100)
                n.ends_with("Bounce") || n == "contentArriveScale" || n == "contentRevealAt" || n == "morphSpringSettle" || n == "morphShrinkSettle" || n == "pickerMoveSnap" || n == "alertPulseScale" || // shares (decision 080)

@@ -43,27 +43,19 @@ void LiquidGlass::pass(ID3D11RenderTargetView* target, SIZE size, D3D11_RECT sci
 
 void LiquidGlass::draw()
 {
-    const Tokens& t = look_;
-    auto now = Clock::now();
-    bool moving = false;
-    std::vector<LiquidShape> shapes;
-    for (const Moving& shape : shapes_) {
-        moving = moving || now - shape.started < shape.motion.duration;
-        shapes.push_back(liquidShape(where(shape, now), shape.attached, shape.leftEar, shape.rightEar, t));
-    }
-    // The lip's light stays on while a shape moves. Drawn here, it can sit a
-    // frame or two off the compositor's edge mid-morph, a light band off the
-    // edge on a collapse; switching it off for the morph was tried, and the
-    // user chose the band over the light going out (decision 165).
-    moving_ = moving; // the thread draws the next frames, or sleeps
-    if (!active_) { // collapsed: the frosted glass shows; nothing to draw
+    if (!active_) {
         moving_ = false;
         return;
     }
+    const Tokens& t = look_;
+    auto now = Clock::now();
+    const Moving& body = shapes_[0];
+    moving_ = now - body.started < body.motion.duration;
+    const auto shape = liquidShape(where(body, now), body.attached, body.leftEar, body.rightEar, t);
     if (!capture_.picture()) return; // the first picture hasn't come yet
 
     // Around the shapes, their ears included: all a frame shades.
-    Rect bounds = liquidBounds(shapes, t.flareRadius + 2);
+    Rect bounds = liquidBounds({shape}, t.flareRadius + 2);
     D3D11_RECT scissor{ std::max(0L, static_cast<LONG>(std::floor(bounds.x))), std::max(0L, static_cast<LONG>(std::floor(bounds.y))),
                         std::min(layerSize_.cx, static_cast<LONG>(std::ceil(bounds.x + bounds.width))),
                         std::min(layerSize_.cy, static_cast<LONG>(std::ceil(bounds.y + bounds.height))) };
@@ -89,10 +81,14 @@ void LiquidGlass::draw()
           span(scissor.top, scissor.bottom, shift.y, layerSize_.cy, capture_.size().y, part.top, part.bottom);
 
     LiquidParams p{};
-    if (any) {
+    const auto& cache = cachedRegion_;
+    if (any && (cachedFrame_ != capture_.generation() || blur != cachedBlur_ ||
+                part.left < cache.left || part.top < cache.top || part.right > cache.right || part.bottom > cache.bottom)) {
         UINT left = part.left - static_cast<UINT>(shift.x), top = part.top - static_cast<UINT>(shift.y); // in the layer
         context_->CopySubresourceRegion(desktop_.get(), 0, left, top, 0, capture_.picture(), 0, &part);
-        context_->GenerateMips(view_.get());
+        cachedRegion_ = part;
+        cachedFrame_ = capture_.generation();
+        cachedBlur_ = blur;
 
         // Blurred, a quarter the size: across, then down. Over that part and
         // a little more, so the glass never reads a pixel the blur didn't reach.
@@ -101,10 +97,12 @@ void LiquidGlass::draw()
                             std::min(smallSize_.cx, right / 4 + 3), std::min(smallSize_.cy, bottom / 4 + 3) };
         p.quarter[0] = static_cast<float>(smallSize_.cx);
         p.quarter[1] = static_cast<float>(smallSize_.cy);
-        p.blur[2] = blur / 4; // the Gaussian's sigma, in the quarter picture's pixels
-        p.blur[0] = 1.0f / p.quarter[0], p.blur[1] = 0, p.blur[3] = 2; // across, from the picture's quarter-size copy
+        // Four bilinear reads average each 4x4 block, only over the crop.
+        p.blur[0] = 1.0f / layerSize_.cx;
+        p.blur[1] = 1.0f / layerSize_.cy;
         pass(across_.target.get(), smallSize_, quarter, blur_.get(), view_.get(), p);
-        p.blur[0] = 0, p.blur[1] = 1.0f / p.quarter[1], p.blur[3] = 0; // down
+        p.blur[0] = (blur / 4) / p.quarter[0];
+        p.blur[1] = (blur / 4) / p.quarter[1];
         pass(blurred_.target.get(), smallSize_, quarter, blur_.get(), across_.view.get(), p);
     }
 
@@ -115,19 +113,28 @@ void LiquidGlass::draw()
     if (any) {
         p.screen[0] = static_cast<float>(layerSize_.cx);
         p.screen[1] = static_cast<float>(layerSize_.cy);
-        for (std::size_t i = 0; i < 2; ++i) {
-            const Rect& f = shapes[i].frame;
-            p.shape[i][0] = f.x, p.shape[i][1] = f.y, p.shape[i][2] = f.width, p.shape[i][3] = f.height;
-            p.radius[i] = shapes[i].radius;
-            p.ears[2 * i] = shapes[i].leftEar, p.ears[2 * i + 1] = shapes[i].rightEar;
-            p.tops[i] = shapes[i].top;
-        }
+        const auto& f = shape.frame;
+        p.shape[0][0] = f.x; p.shape[0][1] = f.y; p.shape[0][2] = f.width; p.shape[0][3] = f.height;
+        p.radius[0] = shape.radius;
+        p.ears[0] = shape.leftEar; p.ears[1] = shape.rightEar;
+        p.tops[0] = shape.top;
+        // Clamp to this screen's copied pixels, including at the taskbar
+        // and on monitors with negative origins. Never sample an old crop.
+        p.blur[0] = float(LONG(part.left) - shift.x) + 0.5f;
+        p.blur[1] = float(LONG(part.top) - shift.y) + 0.5f;
+        p.blur[2] = float(LONG(part.right) - shift.x) - 0.5f;
+        p.blur[3] = float(LONG(part.bottom) - shift.y) - 0.5f;
+        p.light[2] = std::clamp(t.glassLiquidDispersion, 0.0f, 0.1f);
         p.lens[1] = std::max(t.glassLiquidRim, 0.0f);
         p.lens[2] = t.glassLiquidBend;
         p.lens[3] = std::clamp(t.glassLiquidDim, 0.0f, 1.0f);
         p.light[0] = std::max(t.glassLiquidSaturation, 0.0f);
         p.light[1] = std::clamp(t.glassLiquidLipOpacity, 0.0f, 1.0f);
+        ID3D11ShaderResourceView* detail = view_.get();
+        context_->PSSetShaderResources(1, 1, &detail);
         pass(target, layerSize_, scissor, pixel_.get(), blurred_.view.get(), p);
+        detail = nullptr;
+        context_->PSSetShaderResources(1, 1, &detail);
     }
     // No waiting for the screen: a frame the compositor doesn't get to is replaced by the next.
     winrt::check_hresult(swapChain_->Present(0, 0));

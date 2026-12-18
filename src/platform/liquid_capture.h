@@ -37,6 +37,7 @@ public:
 
     ID3D11Texture2D* picture() const { return picture_.get(); } // the latest; none until the first frame
     Vec2 size() const { return { static_cast<float>(size_.Width), static_cast<float>(size_.Height) }; }
+    std::uint64_t generation() const { return generation_; }
     POINT origin() const { return origin_; } // the monitor's top left, screen pixels
 
 private:
@@ -45,6 +46,7 @@ private:
     HWND window_ = nullptr;
     bool leftOut_ = false;
     POINT origin_{};
+    std::uint64_t generation_ = 0; // unlike texture pointers, unique across frame-pool reuse
     winrt::Windows::Graphics::SizeInt32 size_{};
     winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice device_{ nullptr };
     winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool pool_{ nullptr };

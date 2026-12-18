@@ -1653,6 +1653,9 @@ int main()
         .placesFile = dataFile(L"windows.txt"),
         // Settings recording a shortcut takes the next key pressed in its window (decision 032).
         .takeKey = [](const WindowKey& window, WPARAM key) { return window.providerId == "system.settings" && app::recordKey(key, true); },
+        .settingsState = [](bool light) { return g_settings->pageState(light); },
+        .settingsAction = [](const std::string& message) { return g_settings->pageAction(message); },
+        .lightWindows = [](bool light) { g_settings->setLightWindows(light); },
     });
     g_providers->onWindowsChanged(app::syncWindows);
     g_providers->onWakesChanged([] { armDeadline(now()); }); // a wake asked outside a dispatch (decision 163)

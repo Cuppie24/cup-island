@@ -141,7 +141,7 @@ bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& composito
     SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     normal_ = frame;
 
-    target_ = createWindowTarget(compositor_, hwnd_);
+    target_ = createWindowTarget(compositor_, hwnd_, false); // Child HWNDs (Settings) paint above the scene.
     root_ = compositor_.CreateContainerVisual();
     target_.Root(root_);
     background_ = colourRect(compositor_, {}, tokens().islandColor);

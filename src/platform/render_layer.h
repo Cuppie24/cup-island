@@ -28,7 +28,7 @@ RenderLayer createRenderLayer(HINSTANCE instance, Vec2 canvas, Rect monitor);
 
 // A Composition target for `window` on `compositor`: the render layer's, and
 // each provider window's (decision 104), all on the island's one Compositor.
-wuc::Desktop::DesktopWindowTarget createWindowTarget(wuc::Compositor const& compositor, HWND window);
+wuc::Desktop::DesktopWindowTarget createWindowTarget(wuc::Compositor const& compositor, HWND window, bool topmost = true);
 
 // A new canvas size or another monitor: resized to span its top again.
 void resizeRenderLayer(RenderLayer& layer, Vec2 canvas, Rect monitor);

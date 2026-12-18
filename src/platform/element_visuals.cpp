@@ -769,6 +769,10 @@ void ElementVisuals::syncFill(View& view, Ms duration)
     // its light goes out (decision 203): the edge is kept, dark, to come back on.
     bool ring = shiny_ && button && liquidRing(*button);
     float shine = button && buttonShines(*button, fill.has_value()) ? liquidShine(tokens()) : 0.0f;
+    // The glass itself bends at the card boundary. Keep the little controls
+    // legible with quieter reflections, retaining the accent on active toggles.
+    if (shine > 0 && tokens().glassStyle == GlassStyle::Liquid && !button->on.value_or(false))
+        shine = tokens().glassLiquidControlOpacity;
     if (!view.buttonFill) {
         if ((!fill && !ring) || !view.glyphHost) return;
         if (view.shineHost && !fill) { // a ring already, still no fill

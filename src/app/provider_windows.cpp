@@ -19,6 +19,8 @@
 #include "platform/displays.h"
 #include "platform/log.h"
 #include "platform/provider_window.h"
+#include "platform/settings_surface.h"
+#include "providers/system/settings_window.h"
 #include "platform/stay_on_top.h"
 #include "platform/text_format.h"
 #include "providers/own_apps.h"
@@ -42,6 +44,7 @@ namespace {
 struct Shown {
     WindowKey key;
     std::unique_ptr<platform::ProviderWindow> window;
+    std::unique_ptr<platform::SettingsSurface> settings;
     std::uint64_t raised = 0; // OpenWindow::raised last acted on
     std::uint64_t focusRequest = 0; // WindowContent::focusRequest last acted on (decision 134)
     std::string page;         // the page laid out: a new one starts at its top
@@ -210,6 +213,20 @@ void relayout(Shown& s)
     // A chip's wheel (decision 213): over its chip, at the option it has picked; a question, or the chip gone or dim, closes it.
     if (s.wheel && !s.drag) s.scene.wheel = placeWheel(s.scene, *s.wheel);
     if (!s.scene.wheel) s.wheel.reset(), s.wheelRest = 0;
+    if (s.settings) {
+        auto data = g_hooks.settingsState(pale(windowColours().islandColor));
+        data.pop_back();
+        data += w->dialog ? ",\"confirm\":true}" : ",\"confirm\":false}";
+        s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));
+        if (s.settings->ready()) {
+            // The browser owns only the client page. The title bar and the
+            // registry still own the actions and confirmation state.
+            s.scene.page.clear();
+            s.scene.sidebarItems.clear();
+            s.scene.nav.clear();
+            s.scene.badges.clear();
+        }
+    }
     s.scroll = s.scene.scroll;
     {
         WindowColours colours;
@@ -774,6 +791,25 @@ void openWindowFor(const OpenWindow& w)
     // once that's committed: shown first, it flashed what was behind it.
     WindowKey key = w.key;
     bool onTop = w.spec.keepOnTop;
+    if (key.providerId == kSettingsPanelId && key.windowId == kSettingsWindowId && g_hooks.settingsState) {
+        s.settings = std::make_unique<platform::SettingsSurface>(
+            s.window->hwnd(), g_hooks.placesFile.parent_path() / L"SettingsView",
+            [key](const std::string& msg) -> std::string {
+                Shown* current = find(key);
+                if (!current || !g_hooks.registry) return {};
+                if (windowQuestion(*current)) {
+                    if (msg == "confirm" || msg == "cancel") answer(*current, msg == "confirm" ? kDialogConfirm : kDialogCancel);
+                    return {};
+                }
+                if (msg == "close") {
+                    PostMessageW(current->window->hwnd(), WM_CLOSE, 0, 0);
+                    return {};
+                }
+                std::string reply = g_hooks.settingsAction(msg);
+                syncWindows();
+                return reply;
+            });
+    }
     auto draw = [key, onTop] {
         guarded("drawing a new window", [&] {
             Shown* shown = find(key);

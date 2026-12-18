@@ -116,9 +116,10 @@ private:
     winrt::com_ptr<ID3D11Buffer> params_;
     winrt::com_ptr<ID3D11SamplerState> sampler_;
     winrt::com_ptr<ID3D11RasterizerState> raster_;
-    // The render layer's part of the desktop's picture, copied from the
-    // capture each frame, with smaller copies of itself (mip levels): what
-    // the shader reads, blurred for free.
+    // Reuse the sampled region on geometry-only frames (decision 229).
+    std::uint64_t cachedFrame_ = 0;
+    D3D11_BOX cachedRegion_{};
+    float cachedBlur_ = 0;
     winrt::com_ptr<ID3D11Texture2D> desktop_;
     winrt::com_ptr<ID3D11ShaderResourceView> view_;
     // ...and that picture blurred, a quarter the size: across into the

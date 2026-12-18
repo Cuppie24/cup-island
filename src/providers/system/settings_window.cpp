@@ -125,7 +125,7 @@ WindowPage appearancePage(const SettingsView& v)
         island.push_back(groupItem(itemText("Floating offset", std::to_string(v.offset) + " px"), { slider }));
     }
     island.push_back(marked(segmentsRow("Tab row", "Pages, Search and Settings", { "Top", "Bottom" }, v.tabsOnTop ? 0u : 1u, P::kPickTabRow), "tabrow", v));
-    island.push_back(marked(toggleRow("Music wave", v.musicWave, P::kToggleMusicWave, "Show playback bars in the small island"), "musicwave", v));
+    island.push_back(marked(toggleRow("Music wave", v.musicWave, P::kToggleMusicWave, "Animate the progress bar on the music card"), "musicwave", v));
     island.push_back(marked(toggleRow("Hide island if no activities", v.hideIdle, P::kToggleIdleHide, "Hover over the line to reveal the island"), "hideidle", v));
     island.push_back(marked(actionRow("Centre island", Glyph::Centre, P::kCentreIsland), "centre", v));
     page.sections.push_back({ .rows = std::move(island) });

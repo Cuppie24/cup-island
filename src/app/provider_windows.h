@@ -32,6 +32,9 @@ struct WindowHooks {
     // A key in a window, before anything else: true if it was taken (Settings
     // recording a shortcut's new keys from its own window, decision 032).
     std::function<bool(const WindowKey& window, WPARAM key)> takeKey;
+    std::function<std::string(bool)> settingsState;
+    std::function<std::string(const std::string&)> settingsAction;
+    std::function<void(bool)> lightWindows;
 };
 
 void setWindowHooks(WindowHooks hooks);

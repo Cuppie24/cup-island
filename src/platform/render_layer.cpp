@@ -11,7 +11,7 @@ constexpr wchar_t kClassName[] = L"CupIslandRenderWindow";
 
 } // namespace
 
-wuc::Desktop::DesktopWindowTarget createWindowTarget(wuc::Compositor const& compositor, HWND window)
+wuc::Desktop::DesktopWindowTarget createWindowTarget(wuc::Compositor const& compositor, HWND window, bool topmost)
 {
     namespace abi = ABI::Windows::UI::Composition::Desktop;
 
@@ -19,7 +19,7 @@ wuc::Desktop::DesktopWindowTarget createWindowTarget(wuc::Compositor const& comp
     wuc::Desktop::DesktopWindowTarget target{ nullptr };
     winrt::check_hresult(interop->CreateDesktopWindowTarget(
         window,
-        /* isTopmost */ true,
+        topmost,
         reinterpret_cast<abi::IDesktopWindowTarget**>(winrt::put_abi(target))));
     return target;
 }

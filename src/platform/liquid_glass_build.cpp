@@ -19,7 +19,7 @@ namespace abi = ABI::Windows::UI::Composition;
 winrt::com_ptr<ID3DBlob> compile(const char* entry, const char* target)
 {
     winrt::com_ptr<ID3DBlob> code, errors;
-    HRESULT result = D3DCompile(kLiquidShader, std::strlen(kLiquidShader), "liquid glass", nullptr, nullptr, entry, target, 0, 0, code.put(), errors.put());
+    HRESULT result = D3DCompile(kLiquidShader, std::strlen(kLiquidShader), "liquid glass", nullptr, nullptr, entry, target, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, code.put(), errors.put());
     if (FAILED(result)) {
         // The compiler's own words: the line and what's wrong with it.
         if (errors) logLine("glass: liquid: shader %s: %.*s", entry, static_cast<int>(errors->GetBufferSize()), static_cast<const char*>(errors->GetBufferPointer()));
@@ -80,13 +80,12 @@ void LiquidGlass::build(wuc::Compositor const& compositor, const char*& step)
     D3D11_TEXTURE2D_DESC picture{};
     picture.Width = chain.Width;
     picture.Height = chain.Height;
-    picture.MipLevels = 0; // all of them
+    picture.MipLevels = 1;
     picture.ArraySize = 1;
     picture.Format = DXGI_FORMAT_B8G8R8A8_UNORM; // the capture's
     picture.SampleDesc.Count = 1;
     picture.Usage = D3D11_USAGE_DEFAULT;
-    picture.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE; // what GenerateMips asks for
-    picture.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+    picture.BindFlags = D3D11_BIND_SHADER_RESOURCE;
     winrt::check_hresult(device_->CreateTexture2D(&picture, nullptr, desktop_.put()));
     winrt::check_hresult(device_->CreateShaderResourceView(desktop_.get(), nullptr, view_.put()));
 
@@ -97,7 +96,7 @@ void LiquidGlass::build(wuc::Compositor const& compositor, const char*& step)
         desc.Width = static_cast<UINT>(smallSize_.cx);
         desc.Height = static_cast<UINT>(smallSize_.cy);
         desc.MipLevels = 1;
-        desc.MiscFlags = 0;
+        desc.BindFlags |= D3D11_BIND_RENDER_TARGET;
         winrt::check_hresult(device_->CreateTexture2D(&desc, nullptr, made->texture.put()));
         winrt::check_hresult(device_->CreateRenderTargetView(made->texture.get(), nullptr, made->target.put()));
         winrt::check_hresult(device_->CreateShaderResourceView(made->texture.get(), nullptr, made->view.put()));

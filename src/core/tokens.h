@@ -449,13 +449,16 @@ struct Tokens {
     // glassLiquidLipOpacity; and the rim's line (glassRimWidth) at
     // glassLiquidHighlightOpacity in place of glassRimColor's own.
     GlassStyle glassStyle = GlassStyle::Frosted; // the user's pick: set by the app from Settings, not by tokens.json
-    float glassLiquidBlur = 9;
-    float glassLiquidRim = 26;
-    float glassLiquidBend = 44;
-    float glassLiquidDim = 0.5f;
-    float glassLiquidSaturation = 1.6f;
+    Ms glassLiquidInterval{ 33 }; // ask Windows for at most ~30 desktop updates/s (morphs remain display-paced)
+    float glassLiquidDispersion = 0.033f;
+    float glassLiquidControlOpacity = 0.28f;
+    float glassLiquidBlur = 4;
+    float glassLiquidRim = 31;
+    float glassLiquidBend = 93;
+    float glassLiquidDim = 0.56f;
+    float glassLiquidSaturation = 1.26f;
     float glassLiquidHighlightOpacity = 0.35f;
-    float glassLiquidLipOpacity = 0.14f;
+    float glassLiquidLipOpacity = 0.28f;
     // What's on glass, frosted or liquid (decision 175), has a shiny edge: a hairline round two of its
     // corners, the top left and the bottom right, this bright at its
     // brightest (liquidShine): a control's, and fainter, a

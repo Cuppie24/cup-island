@@ -1,0 +1,11 @@
+// Read-only WebView resources. No files unpacked into the user profile.
+301 RCDATA "settings/index.html"
+302 RCDATA "settings/settings.css"
+303 RCDATA "settings/settings.js"
+304 RCDATA "settings/preview.js"
+305 RCDATA "settings/palette.js"
+306 RCDATA "settings/mountains.webp"
+307 RCDATA "settings/sun.png"
+308 RCDATA "settings/rag.jpg"
+309 RCDATA "settings/sun.mp3"
+310 RCDATA "settings/rag.mp3"

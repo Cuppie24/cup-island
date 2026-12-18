@@ -1,6 +1,7 @@
 #include "platform/liquid_capture.h"
 
 #include "platform/glass.h"
+#include "core/tokens.h"
 #include "platform/log.h"
 
 #include <windows.graphics.capture.interop.h>
@@ -88,6 +89,16 @@ void LiquidCapture::start(HWND window, ID3D11Device* device, std::mutex& guard, 
     } catch (winrt::hresult_error const& e) {
         logGlassError("liquid: Windows may draw a border round the screen", "IsBorderRequired", e);
     }
+    // A producer-side limit saves monitor copies as well as shader work.
+    // Older SDKs and Windows releases still use event-driven capture.
+#if defined(NTDDI_WIN11_GE)
+    try {
+        if (winrt::Windows::Foundation::Metadata::ApiInformation::IsPropertyPresent(kSession, L"MinUpdateInterval"))
+            session_.MinUpdateInterval(std::chrono::duration_cast<wf::TimeSpan>(tokens().glassLiquidInterval));
+    } catch (winrt::hresult_error const& e) {
+        logGlassError("liquid: using default capture cadence", "MinUpdateInterval", e);
+    }
+#endif
     session_.StartCapture();
 }
 
@@ -137,6 +148,7 @@ void LiquidCapture::take(wgc::Direct3D11CaptureFramePool const& pool)
             if (frame_) frame_.Close(); // back to the pool
             frame_ = latest;
             picture_ = texture;
+            ++generation_;
         }
         if (auto now = latest.ContentSize(); now.Width != size_.Width || now.Height != size_.Height) {
             // Another resolution: the next frames at it. (The render layer is resized too, which restarts all this.)

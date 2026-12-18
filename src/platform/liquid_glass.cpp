@@ -74,6 +74,7 @@ void LiquidGlass::stop()
     if (ticker_.joinable()) ticker_.join(); // not holding lock_: it may be waiting for it
     std::lock_guard<std::mutex> held(lock_);
     capture_.stop();
+    cachedFrame_ = 0;
     view_ = nullptr;
     desktop_ = nullptr;
     across_ = {};
@@ -168,7 +169,7 @@ void LiquidGlass::place(int which, Rect body, bool attached, bool leftEar, bool 
     }
     {
         std::lock_guard<std::mutex> held(lock_);
-        if (!move(which, body, attached, leftEar, rightEar, motion)) return;
+        if (!move(which, body, attached, leftEar, rightEar, motion) || !active_) return;
     }
     render();
 }

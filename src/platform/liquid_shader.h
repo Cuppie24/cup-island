@@ -21,6 +21,7 @@ struct LiquidParams {
 
 inline constexpr char kLiquidShader[] = R"hlsl(
 Texture2D desktop : register(t0);
+Texture2D detail : register(t1);
 SamplerState clamped : register(s0);
 cbuffer Params : register(b0) {
     float4 screen;
@@ -41,100 +42,55 @@ float4 vs(uint id : SV_VertexID) : SV_Position
     return float4(corner * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 
-// Signed distance to a rounded rectangle: negative inside.
-float distanceTo(float2 p, float4 box, float r)
+// Clamp the sharp taps to the capture. At the screen edge reflect the
+// scene back into the lip, instead of stretching the outer pixel into a line.
+float2 scene(float2 pointPx)
 {
-    if (box.z <= 0 || box.w <= 0) return 1e6;
-    float2 extent = box.zw / 2;
-    float2 q = abs(p - (box.xy + extent)) - extent + r;
-    return length(max(q, 0)) + min(max(q.x, q.y), 0) - r;
-}
-
-// A flared top corner (decision 025): beside the body's top, where its side
-// curves out into the screen edge. `corner` is where that side meets the
-// edge, `e` the flare's size, `side` -1 for the left one, 1 for the right.
-// The curve is a circle of radius e about the flare's outer bottom corner,
-// and the flare is what's outside it, down to e below the edge and as far
-// into the body, so the two join as one shape.
-float flareDistance(float2 p, float2 corner, float e, float side)
-{
-    if (e <= 0) return 1e6;
-    float curve = e - length(p - (corner + float2(side * e, e)));
-    return max(curve, max(abs(p.x - corner.x) - e, p.y - (corner.y + e)));
-}
-
-float shapeDistance(float2 p, float4 box, float r, float2 ear, float top)
-{
-    float d = distanceTo(p, box, r);
-    if (box.z <= 0 || box.w <= 0) return d;
-    d = min(d, flareDistance(p, float2(box.x, top), ear.x, -1));
-    return min(d, flareDistance(p, float2(box.x + box.z, top), ear.y, 1));
-}
-
-float nearest(float2 p)
-{
-    return min(shapeDistance(p, shape[0], radius.x, ears.xy, tops.x), shapeDistance(p, shape[1], radius.y, ears.zw, tops.y));
-}
-
-// How much of a rim there is at `p`, 0 to 1: none in a flared corner or
-// beside one, all of it well below. A flare is only a few pixels deep, so
-// all of it is within the rim's reach of an edge: bent and lit to the full,
-// the corners glowed against the body beside them, which has no rim along
-// the screen edge (decision 165). So the rim fades in down the sides, over
-// three flares' height, and a flare itself (outside the body) has none.
-float rimShare(float2 p)
-{
-    float first = shapeDistance(p, shape[0], radius.x, ears.xy, tops.x), second = shapeDistance(p, shape[1], radius.y, ears.zw, tops.y);
-    bool one = first <= second; // the shape this pixel is in, or nearest to
-    float body = one ? distanceTo(p, shape[0], radius.x) : distanceTo(p, shape[1], radius.y);
-    if (body > 0) return 0;
-    float flare = one ? max(ears.x, ears.y) : max(ears.z, ears.w);
-    if (flare <= 0) return 1; // off the screen edge, or flush with its side: a rim all the way
-    return smoothstep(0, 1, (p.y - (one ? tops.x : tops.y)) / (3 * flare));
+    float2 edge = clamp(pointPx, blur.xy, blur.zw);
+    return clamp(2 * edge - pointPx, blur.xy, blur.zw) / screen.xy;
 }
 
 float4 ps(float4 at : SV_Position) : SV_Target
 {
+    // Only the open card refracts. Its rounded rectangle gives both depth
+    // and the analytic normal, no neighbouring distance queries. Composition
+    // clips the exact silhouette, including the two flared ears.
     float2 p = at.xy;
-    float d = nearest(p);
-    // Which way is out: the distance's slope.
-    float2 n = float2(nearest(p + float2(1, 0)) - nearest(p - float2(1, 0)), nearest(p + float2(0, 1)) - nearest(p - float2(0, 1)));
-    n /= max(length(n), 1e-4);
-    // Past the edge counts as on it: the outline is cut by the compositor,
-    // smoothly, a pixel or so either side of where this thinks the edge is.
-    // Anything that changed at the edge here would show through that cut as
-    // a staircase.
-    float inside = max(-d, 0);
-    // The rim: 1 at the edge, 0 where it ends. There the glass shows what's
-    // further out, past its own edge at the edge itself: what lies beside
-    // the island wraps into its lip, as round a real pane's. The bend grows
-    // as a cube: nothing at the rim's inner end, most at the edge, no steps.
-    float t = lens.y > 0 ? saturate(1 - inside / lens.y) * rimShare(p) : 0;
-    float2 from = p + n * lens.z * t * t * t;
-    // The picture is already blurred (blurps, twice): one tap, smooth.
-    float3 c = desktop.SampleLevel(clamped, from / screen.xy, 0).rgb;
+    float2 halfBox = shape[0].zw * 0.5;
+    float2 local = p - shape[0].xy - halfBox;
+    float2 q = abs(local) - halfBox + radius.x;
+    float2 corner = max(q, 0);
+    float len = length(corner);
+    float depth = radius.x - len - min(max(q.x, q.y), 0);
+    float flare = max(ears.x, ears.y);
+    float share = flare > 0 ? smoothstep(0, max(0.001, 3 * flare), p.y - tops.x) : 1;
+    float t = saturate(1 - max(depth, 0) / max(lens.y, 0.001));
+    float bend = t * t * share;
+    float3 c = desktop.SampleLevel(clamped, p / screen.xy, 0).rgb;
+    [branch] if (bend > 0 && lens.y > 0) {
+        float2 axis = q.x > q.y ? float2(1, 0) : float2(0, 1);
+        float2 n = sign(local) * (len > 0 ? corner / max(len, 0.001) : axis);
+        float2 offset = n * lens.z * bend;
+        float2 split = offset * light.z;
+        float2 ray = p + offset;
+        float3 sharp;
+        sharp.r = detail.SampleLevel(clamped, scene(ray + split), 0).r;
+        sharp.g = detail.SampleLevel(clamped, scene(ray), 0).g;
+        sharp.b = detail.SampleLevel(clamped, scene(ray - split), 0).b;
+        c = lerp(c, sharp, smoothstep(0, 0.58, t) * share);
+    }
     float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
-    c = saturate(lerp(grey.xxx, c, light.x)) * lens.w;
-    // The lip gathers light, most along the bottom. Soft, and nothing at the
-    // edge's own pixel: the crisp line there is the compositor's rim.
-    c += light.y * t * t * t * (0.35 + 0.65 * max(n.y, 0));
-    return float4(saturate(c), 1);
+    // Transmit more of the original scene at the edge. No additive white.
+    return float4(saturate(lerp(grey.xxx, c, light.x) * (lens.w + light.y * bend)), 1);
 }
 
-// One way of a Gaussian blur (decision 165), run across and then down, on a
-// picture a quarter the size: 17 taps there are a blur some 10 pixels wide
-// here, and smooth, where reading a smaller copy alone was blocky.
 float4 blurps(float4 at : SV_Position) : SV_Target
 {
     float2 uv = at.xy / quarter.xy;
-    float3 c = 0;
-    float total = 0;
-    for (int i = -8; i <= 8; ++i) {
-        float weight = exp(-(i * i) / (2 * blur.z * blur.z));
-        c += weight * desktop.SampleLevel(clamped, uv + i * blur.xy, blur.w).rgb;
-        total += weight;
-    }
-    return float4(c / total, 1);
+    float2 d = blur.xy;
+    float2 e = float2(d.x, -d.y);
+    return 0.25 * (desktop.SampleLevel(clamped, uv + d, 0) + desktop.SampleLevel(clamped, uv - d, 0)
+                 + desktop.SampleLevel(clamped, uv + e, 0) + desktop.SampleLevel(clamped, uv - e, 0));
 }
 )hlsl";
 
