@@ -91,7 +91,7 @@ void LiquidGlass::build(wuc::Compositor const& compositor, const char*& step)
 
     step = "blur";
     smallSize_ = { (layerSize_.cx + 3) / 4, (layerSize_.cy + 3) / 4 };
-    for (Quarter* made : { &across_, &blurred_ }) {
+    for (Quarter* made : { &downsample_, &across_, &blurred_ }) {
         D3D11_TEXTURE2D_DESC desc = picture;
         desc.Width = static_cast<UINT>(smallSize_.cx);
         desc.Height = static_cast<UINT>(smallSize_.cy);

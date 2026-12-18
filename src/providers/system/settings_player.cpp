@@ -160,7 +160,7 @@ void Scene::updatePlayback(Ms time)
         marks[firstPlayback + 1].text = "-" + formatDuration(Ms{int(duration * 1000)} - elapsed);
         auto& wave = marks[firstPlayback + 3];
         wave.rect.width = seek.width * std::clamp(position / duration, 0.f, 1.f);
-        wave.style = int((time % std::max(Ms{1}, tokens().progressWavePeriod)).count());
+        wave.style = wave.value > 0 ? int((time % std::max(Ms{1}, tokens().progressWavePeriod)).count()) : 0;
         auto& pin = marks[firstPlayback + 4].rect;
         pin.x = seek.x + wave.rect.width - pin.width / 2;
     }

@@ -104,6 +104,7 @@ add_library(cup_providers STATIC
     src/providers/system/settings_page.cpp
     src/providers/system/settings_scene.cpp
     src/providers/system/settings_hero.cpp
+    src/providers/system/settings_lens.cpp
     src/providers/system/settings_player.cpp
     src/providers/system/settings_provider.cpp
     src/providers/system/system_panels.cpp
@@ -253,6 +254,7 @@ if(WIN32)
         assets/settings.rc
         src/platform/settings_surface.cpp
         src/platform/settings_paint.cpp
+        src/platform/settings_layers.cpp
         src/platform/settings_media.cpp
         assets/cup_island.rc
         src/app/file_picker.cpp

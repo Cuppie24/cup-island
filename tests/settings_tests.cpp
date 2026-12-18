@@ -10,6 +10,7 @@
 #include "core/window_layout.h"
 #include "providers/provider_registry.h"
 #include "providers/system/settings_provider.h"
+#include "providers/system/settings_lens.h"
 
 #include <algorithm>
 #include <memory>
@@ -308,6 +309,84 @@ void throughTheRegistry()
     expect(registry.windows().open.empty(), "registry: Settings stopping takes its window");
 }
 
+void settingsFrames()
+{
+    using settings::Part;
+    settings::Scene page;
+    const Vec2 size{806, 510};
+    page.state.glass = 2;
+    page.layout(size, Ms{0});
+    auto snapshot = [&](Part part) {
+        std::vector<settings::Mark> result;
+        for (auto range : page.pixelsFor(part))
+            result.insert(result.end(), range.begin(), range.end());
+        return result;
+    };
+    auto preview = snapshot(Part::Preview);
+    auto rows = snapshot(Part::Content);
+    auto sidebar = snapshot(Part::Sidebar);
+    expect(!preview.empty() && !rows.empty() && !sidebar.empty() && !page.needsFrames(), "Settings sleeps with a static preview");
+    page.wheel(48, Ms{0});
+    page.layout(size, Ms{8});
+    float first = page.scroll;
+    page.layout(size, Ms{16});
+    expect(page.needsFrames() && first > 0 && first < page.scroll && page.scroll < 48, "Settings scroll responds to sub-16 ms ticks");
+    expect(page.slice(Part::Preview).offset == -page.scroll && page.slice(Part::Content).offset == -page.scroll &&
+           page.hit({495,301-page.scroll}) == "play", "Settings hit testing follows the displayed frame");
+    expect(preview == snapshot(Part::Preview) && rows == snapshot(Part::Content) && sidebar == snapshot(Part::Sidebar),
+           "Settings reuses static pixels throughout a scroll");
+    page.wheel(16, Ms{16});
+    page.layout(size, Ms{500});
+    expect(!page.needsFrames() && page.scroll == std::min(page.limit,64.f), "wheel input accumulates and stops");
+    page.wheel(-48, Ms{501});
+    page.scrollTo(0);
+    page.layout(size, Ms{508});
+    expect(!page.needsFrames() && page.scroll == 0, "direct scroll cancels pending wheel motion");
+    page.playing = true;
+    page.layout(size, Ms{510});
+    page.layout(size, Ms{1510});
+    preview = snapshot(Part::Preview);
+    auto band = snapshot(Part::Playback);
+    page.position += 1;
+    page.updatePlayback(Ms{1518});
+    expect(page.needsFrames() && !band.empty() && band != snapshot(Part::Playback) && preview == snapshot(Part::Preview),
+           "playing updates only the progress strip at display cadence");
+    page.state.wave = false;
+    page.layout(size, Ms{1520});
+    page.layout(size, Ms{2520});
+    expect(!page.needsFrames(), "plain playback can sleep between time updates");
+    Tokens saved = tokens(), reduced = saved;
+    reduced.reducedMotion = true;
+    setTokens(reduced);
+    page.wheel(32, Ms{2600});
+    page.state.wave = true;
+    page.layout(size, Ms{2600});
+    expect(page.scroll == 32 && !page.needsFrames(), "reduced motion cancels wheel and wave animation");
+    setTokens(saved);
+}
+
+void previewRefraction()
+{
+    // A bright stripe OUTSIDE the left wall. Its image must be visible
+    // through the curved rim but diffuse away before reaching the text.
+    ImageData stripes{240,160};
+    stripes.bgra.resize(240*160*4, 255);
+    for (int y = 0; y < 160; ++y)
+        for (int x = 0; x < 240; ++x)
+            for (int i = 0; i < 3; ++i)
+                stripes.bgra[(y*240+x)*4+i] = x >= 16 && x < 28 ? 240 : 16;
+    settings::PreviewLens glass;
+    glass.prepare(stripes,240,160);
+    Rect card{48,20,144,120};
+    auto pixels = glass.liquid(card,24,0,1).bgra;
+    auto value = [&](int x) { return pixels[(80*240+x)*4]; };
+    expect(value(50) > value(88) + 35 && value(80) == value(120), "Liquid refracts outside detail only near the wall");
+    auto moved = glass.liquid({24,0,180,130},24,8,1).bgra;
+    expect(pixels != moved && pixels == glass.liquid(card,24,0,1).bgra, "moving the preview does not leave stale refraction behind");
+    const auto& wide = glass.liquid({-32,0,360,180},24,8,1);
+    expect(wide.bgra.size() == pixels.size(), "overshooting the preview stays within the wallpaper");
+}
+
 void nativeScene()
 {
     using settings::Kind;
@@ -443,6 +522,8 @@ void runSettingsTests()
     widgetAndThemes();
     interactiveSettings();
     nativeScene();
+    settingsFrames();
+    previewRefraction();
     updatesAndVersion();
     startupAndDisplays();
     throughTheRegistry();

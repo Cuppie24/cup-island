@@ -4,6 +4,7 @@
 #include <array>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,25 @@ struct Mark {
     std::string text;
     int style = 0;
     float value = 0;
+    bool operator==(const Mark&) const = default;
+};
+
+// Marks stay in content coordinates. Moving a layer (scrolling or a page
+// arriving) only changes its offset, so its pixels can be kept.
+enum class Part : std::size_t
+{
+    Sidebar,
+    Content,
+    Preview,
+    Playback,
+    Thumb,
+    Overlay,
+    Count
+};
+struct Slice {
+    Rect frame;
+    std::size_t first = 0, last = 0;
+    float offset = 0;
 };
 struct Target {
     Rect rect;
@@ -64,8 +84,14 @@ struct Scene {
     std::string query, hover, pressed, focus, toast;
     Ms now{}, toastUntil{};
     std::map<std::string, Tween> tweens;
+    Color background;
+    std::array<Slice, static_cast<std::size_t>(Part::Count)> slices{};
+    Slice& slice(Part part) { return slices[static_cast<std::size_t>(part)]; }
+    const Slice& slice(Part part) const { return slices[static_cast<std::size_t>(part)]; }
+    std::array<std::span<const Mark>, 2> pixelsFor(Part part) const;
     std::vector<Mark> marks;
     std::vector<Target> targets;
+    float previewScale = 1;
     Rect preview{}, slider{}, seek{}, thumb{}, playback{};
     std::size_t firstPlayback = 0, lastPlayback = 0;
     void updatePlayback(Ms time);
@@ -75,6 +101,9 @@ struct Scene {
     void hero(Rect r);
     std::string hit(Vec2 p) const;
     void navigate(int index);
+    void wheel(float delta, Ms time);
+    void scrollTo(float y);
+    bool needsFrames() const;
     void expand(bool expanded);
     void target(Rect r, const std::string& id);
     void box(Rect r, Color c, float radius = 0);
@@ -82,6 +111,8 @@ struct Scene {
     void icon(Rect r, int glyph, Color c, float size = 16);
 
   private:
+    Tween scrolling;
+    bool scrollFrame(Ms time);
     std::array<cup::Scene, 3> music;
     int layoutKey = -1;
     float mediaScale = 1;

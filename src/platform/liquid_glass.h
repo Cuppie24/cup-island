@@ -122,19 +122,19 @@ private:
     float cachedBlur_ = 0;
     winrt::com_ptr<ID3D11Texture2D> desktop_;
     winrt::com_ptr<ID3D11ShaderResourceView> view_;
-    // Two quarter-size targets. Downsample into across_, blur horizontally
-    // into blurred_, then vertically back into across_ for the lens.
+    // Keep the quarter-resolution downsample for the lip. The centre uses
+    // its two-pass Gaussian. No extra capture or filtering pass.
     struct Quarter {
         winrt::com_ptr<ID3D11Texture2D> texture;
         winrt::com_ptr<ID3D11RenderTargetView> target;
         winrt::com_ptr<ID3D11ShaderResourceView> view;
     };
-    Quarter across_, blurred_;
+    Quarter downsample_, across_, blurred_;
     SIZE smallSize_{};
     winrt::com_ptr<ID3D11PixelShader> blur_;
     // One pass: `shader` over `scissor` of `target` (as large as `size`), reading `source`.
     void pass(ID3D11RenderTargetView* target, SIZE size, D3D11_RECT scissor, ID3D11PixelShader* shader, ID3D11ShaderResourceView* source,
-              const LiquidParams& params);
+              const LiquidParams& params, ID3D11ShaderResourceView* detail = nullptr);
 };
 
 } // namespace cup::platform

@@ -77,6 +77,7 @@ void LiquidGlass::stop()
     cachedFrame_ = 0;
     view_ = nullptr;
     desktop_ = nullptr;
+    downsample_ = {};
     across_ = {};
     blurred_ = {};
     blur_ = nullptr;

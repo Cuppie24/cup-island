@@ -8,7 +8,7 @@ namespace cup::platform {
 class SettingsMedia {
   public:
     void sync(settings::Scene& page, bool seek = false);
-    void tick(settings::Scene& page);
+    void tick(settings::Scene& page, Ms now);
     void stop() noexcept;
     ~SettingsMedia() { stop(); }
 
@@ -17,5 +17,7 @@ class SettingsMedia {
     int track_ = -1;
     float requested_ = -1;
     bool started_ = false;
+    Ms sampled_{};
+    float position_ = 0;
 };
 } // namespace cup::platform

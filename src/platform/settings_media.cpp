@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "platform/settings_media.h"
 #include "platform/settings_paint.h"
 
@@ -56,6 +57,7 @@ void SettingsMedia::stop() noexcept
 
 void SettingsMedia::sync(settings::Scene& page, bool seek)
 {
+    sampled_ = {};
     if (!page.playing && !player_) return;
     if (!player_) {
         player_ = winrt::Windows::Media::Playback::MediaPlayer{};
@@ -81,9 +83,15 @@ void SettingsMedia::sync(settings::Scene& page, bool seek)
     else player_.Pause();
 }
 
-void SettingsMedia::tick(settings::Scene& page)
+void SettingsMedia::tick(settings::Scene& page, Ms now)
 {
     if (!player_ || !page.playing) return;
+    // Avoid synchronous media session calls at the display's refresh rate.
+    if (sampled_.count() && now - sampled_ < Ms{125}) {
+        page.position = std::min(page.duration, position_ + float((now - sampled_).count()) / 1000);
+        return;
+    }
+    sampled_ = {};
     using winrt::Windows::Media::Playback::MediaPlaybackState;
     auto session = player_.PlaybackSession();
     auto state = session.PlaybackState();
@@ -94,6 +102,8 @@ void SettingsMedia::tick(settings::Scene& page)
             requested_ = -1;
         }
         else page.position = float(session.Position().count() / 10000000.);
+        sampled_ = now;
+        position_ = page.position;
     }
     else if (started_ && (state == MediaPlaybackState::Paused || state == MediaPlaybackState::None)) {
         // Two tracks. Shuffle can repeat the same track. Regular playback

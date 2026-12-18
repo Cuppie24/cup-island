@@ -68,10 +68,56 @@ std::string Scene::hit(Vec2 p) const
         if (i->rect.contains(p)) return i->action;
     return {};
 }
+std::array<std::span<const Mark>, 2> Scene::pixelsFor(Part part) const
+{
+    auto range = std::span<const Mark>{marks};
+    const auto& group = slice(part);
+    const auto& band = slice(Part::Playback);
+    if (part == Part::Preview && band.last > band.first)
+        return {range.subspan(group.first, band.first - group.first), range.subspan(band.last, group.last - band.last)};
+    return {range.subspan(group.first, group.last - group.first), std::span<const Mark>{}};
+}
+
+bool Scene::needsFrames() const
+{
+    const auto& strip = slice(Part::Playback);
+    float y = strip.frame.y + strip.offset;
+    bool visible = strip.frame.width > 0 && y < slice(Part::Sidebar).frame.height && y + strip.frame.height > 0;
+    return moving || (playing && visible && !tokens().reducedMotion && (state.wave || !open));
+}
+
+void Scene::scrollTo(float y)
+{
+    scroll = std::clamp(y, 0.f, limit);
+    scrolling = {};
+}
+
+bool Scene::scrollFrame(Ms time)
+{
+    if (!scrolling.duration.count()) return false;
+    if (time >= scrolling.began + scrolling.duration || tokens().reducedMotion) {
+        scrollTo(scrolling.to);
+        return false;
+    }
+    float left = 1 - std::clamp(float((time - scrolling.began).count()) / scrolling.duration.count(), 0.f, 1.f);
+    scroll = std::lerp(scrolling.to, scrolling.from, left * left * left);
+    return true;
+}
+
+void Scene::wheel(float delta, Ms time)
+{
+    if (state.confirm || !delta) return;
+    bool active = scrollFrame(time);
+    float target = std::clamp((active ? scrolling.to : scroll) + delta, 0.f, limit);
+    if (active && target == scrolling.to) return;
+    if (target == scroll || tokens().reducedMotion || tokens().scrollDuration <= Ms{0}) return scrollTo(target);
+    scrolling = {scroll, target, time, tokens().scrollDuration};
+}
+
 void Scene::navigate(int index)
 {
     page = index;
-    scroll = 0;
+    scrollTo(0);
     searching = false;
     query.clear();
     hover.clear();
@@ -83,7 +129,8 @@ void Scene::navigate(int index)
 void Scene::layout(Vec2 size, Ms time)
 {
     now = time;
-    moving = false;
+    moving = scrollFrame(time);
+    slices = {};
     marks.clear();
     targets.clear();
     slider = seek = preview = thumb = playback = {};
@@ -98,7 +145,7 @@ void Scene::layout(Vec2 size, Ms time)
     Color blue{49, 99, 249}, white{};
     const float h = size.y, bar = size.x < 740 ? 166.f : 191.f;
     const float x = bar + 29, w = size.x - x - 36, end = x + w;
-    box({0, 0, size.x, h}, paper);
+    background = paper;
     box({0, 0, bar, h}, side);
     box({bar, 0, 1, h}, edge);
     box({17, 30, 36, 20}, blue, 10);
@@ -138,7 +185,10 @@ void Scene::layout(Vec2 size, Ms time)
     icon(mode, 0xe706, alpha(ink, 1 - light), 17);
     target(mode, "window");
 
-    float y = 19 - scroll + 10 * (1 - animate("arrival", 1));
+    slice(Part::Sidebar) = {{0, 0, bar + 1, h}, 0, marks.size()};
+    const auto content = marks.size(), pageTargets = targets.size();
+    float arrival = 10 * (1 - animate("arrival", 1));
+    float y = 19;
     text({x, y, w, 36}, query.empty() ? pages[page] : "Search results", ink, 24, 1);
     y += 49;
     auto heading = [&](std::string title) {
@@ -238,8 +288,6 @@ void Scene::layout(Vec2 size, Ms time)
     }
     else if (page == 1 || page == 2) {
         preview = {x, y, w, std::min(w * 9 / 16, 325.f)};
-        target(preview, "collapse");
-        hero(preview);
         y += preview.height + 12;
         if (page == 1) {
             heading("Island colours");
@@ -336,23 +384,38 @@ void Scene::layout(Vec2 size, Ms time)
         item(0xe81c, "Release history", "View past versions on GitHub", 130);
         button("All releases", "releases", 115);
     }
-    limit = std::max(0.f, y + scroll + 22 - h);
-    if (scroll > limit + .1f) {
-        scroll = limit;
-        layout(size, time);
-        return;
+    limit = std::max(0.f, y + 22 - h);
+    if (scroll > limit || scrolling.to > limit) scrollTo(std::min(scroll, limit));
+    const float offset = arrival - scroll;
+    slice(Part::Content) = {{bar + 1, 0, size.x - bar - 1, h + limit}, content, marks.size(), offset};
+
+    if (preview.width > 0) {
+        // A hover in the sidebar must not pull playback into a full page redraw.
+        const bool otherMotion = moving;
+        moving = false;
+        auto first = marks.size(), beforePlayer = targets.size();
+        target(preview, "collapse");
+        hero(preview);
+        slice(Part::Preview) = {preview, first, marks.size(), offset};
+        if (!playing || moving || s.confirm) playback = {};
+        if (playback.width > 0) slice(Part::Playback) = {playback, firstPlayback, lastPlayback, offset};
+        moving |= otherMotion;
+        // Keep keyboard traversal in visual order.
+        std::rotate(targets.begin() + pageTargets, targets.begin() + beforePlayer, targets.end());
     }
+    for (auto i = pageTargets; i < targets.size(); ++i) targets[i].rect.y += offset;
     if (limit > 0) {
         thumb = {size.x - 7, 5 + scroll * (h - 10) / (h + limit), 4, (h - 10) * h / (h + limit)};
-        box(thumb, alpha(sub, .36f), 2);
-        target({size.x - 14, thumb.y, 14, thumb.height}, "scroll");
+        Rect barPixels{thumb.x, 0, thumb.width, thumb.height};
+        box(barPixels, alpha(sub, .36f), 2);
+        slice(Part::Thumb) = {barPixels, marks.size() - 1, marks.size(), thumb.y};
+        targets.push_back({{size.x - 14, thumb.y, 14, thumb.height}, "scroll"});
     }
+    auto overlay = marks.size();
     if (now < toastUntil) {
         box({x + w / 2 - 124, h - 62, 248, 42}, ink, 13);
         text({x + w / 2 - 124, h - 62, 248, 42}, toast, paper, 14, 3);
     }
-    // When settled the playback marks live on their own small surface.
-    if (!playing || moving || s.confirm || now < toastUntil || playback.y < 0 || playback.y + playback.height > h) playback = {};
     if (s.confirm) {
         targets.clear();
         box({0, 0, size.x, h}, {0, 0, 0, 110});
@@ -370,5 +433,6 @@ void Scene::layout(Vec2 size, Ms time)
             target(r, i ? "confirm" : "cancel");
         }
     }
+    if (overlay < marks.size()) slice(Part::Overlay) = {{0, 0, size.x, h}, overlay, marks.size()};
 }
 } // namespace cup::settings

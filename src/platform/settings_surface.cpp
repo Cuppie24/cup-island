@@ -1,6 +1,7 @@
 #include "platform/settings_surface.h"
 #include "platform/settings_media.h"
-#include "platform/settings_paint.h"
+#include "platform/settings_layers.h"
+#include "platform/interaction_layer.h"
 #include "platform/watchdog.h"
 #include "core/cover_palette.h"
 #include "providers/system/settings_window.h"
@@ -21,13 +22,7 @@ constexpr UINT_PTR settingsId = 0x435550;
 
 struct SettingsSurface::Page {
     HWND window;
-    GraphicsDevice& device;
-    wuc::Compositor compositor;
-    wuc::SpriteVisual visual, progress;
-    wuc::CompositionDrawingSurface band{nullptr};
-    Vec2 bandSize{};
-    wuc::CompositionDrawingSurface surface{nullptr};
-    SettingsPaint paint;
+    SettingsLayers layers;
     SettingsMedia media;
     settings::Scene ui;
     Action act;
@@ -36,27 +31,33 @@ struct SettingsSurface::Page {
     float scale = 1, dragY = 0, dragStart = 0;
     bool shown = true, tracking = false, captured = false, initialized = false;
     UINT timer = 0;
-    std::uint64_t generation = 0;
+    bool dirty = false;
+    std::optional<Vec2> pendingDrag;
 
     Page(HWND parent, GraphicsDevice& graphics, wuc::Compositor const& c, wuc::ContainerVisual const& root, Action action)
-        : window(parent), device(graphics), compositor(c), visual(c.CreateSpriteVisual()), progress(c.CreateSpriteVisual()), paint(graphics),
-          act(std::move(action))
+        : window(parent), layers(graphics, c, root), act(std::move(action))
     {
-        root.Children().InsertAtTop(visual);
-        root.Children().InsertAtTop(progress);
         winrt::check_bool(SetWindowSubclass(window, handle, settingsId, reinterpret_cast<DWORD_PTR>(this)));
     }
     ~Page()
     {
+        requestSettingsFrames(window, false);
         KillTimer(window, settingsId);
         RemoveWindowSubclass(window, handle, settingsId);
     }
-    void schedule(UINT interval)
+    void schedule(bool frames, UINT interval = 0)
     {
+        requestSettingsFrames(window, frames);
+        if (frames) interval = 0;
         if (timer == interval) return;
         if (interval) SetTimer(window, settingsId, interval, nullptr);
         else KillTimer(window, settingsId);
         timer = interval;
+    }
+    void invalidate()
+    {
+        dirty = true;
+        if (shown) schedule(true);
     }
     void resize(int title, SettingsState state)
     {
@@ -65,8 +66,7 @@ struct SettingsSurface::Page {
         Vec2 extent{float(rect.right), float(rect.bottom - title)};
         if (extent.x <= 0 || extent.y <= 0) return;
         float dpi = std::min(GetDpiForWindow(window) / 96.f, extent.x / 695.f);
-        if (surface && initialized && title == top && pixels == extent && scale == dpi && state == ui.state && generation == device.generation())
-            return;
+        if (initialized && title == top && pixels == extent && scale == dpi && state == ui.state && layers.current()) return;
         if (state.confirm != ui.state.confirm) {
             ui.focus = state.confirm ? "cancel" : "";
             ui.searching = false;
@@ -74,14 +74,9 @@ struct SettingsSurface::Page {
         ui.state = std::move(state);
         scale = dpi;
         top = title;
-        if (!surface || pixels != extent) {
-            pixels = extent;
-            surface = device.createSurface(pixels);
-            visual.Brush(compositor.CreateSurfaceBrush(surface));
-        }
+        pixels = extent;
         size = {pixels.x / scale, pixels.y / scale};
-        visual.Size(toFloat2(pixels));
-        visual.Offset({0, float(top), 0});
+        layers.resize(top, pixels, scale);
         if (!initialized) {
             initialized = true;
             act("page:1");
@@ -105,40 +100,23 @@ struct SettingsSurface::Page {
             notify("Playback unavailable");
         }
     }
-    bool paintPlayback()
-    {
-        Rect strip = ui.playback;
-        Vec2 extent{std::ceil(strip.width * scale), std::ceil(strip.height * scale)};
-        if (!band || extent != bandSize) {
-            band = device.createSurface(extent);
-            bandSize = extent;
-            progress.Size(toFloat2(extent));
-            progress.Brush(compositor.CreateSurfaceBrush(band));
-        }
-        progress.Offset({strip.x * scale, top + strip.y * scale, 0});
-        return device.draw(band, [&](ID2D1DeviceContext* dc) { paint.draw(dc, ui, scale, {strip.x, strip.y}, true); }, false, true);
-    }
     void render()
     {
-        if (!surface || !shown) return;
-        if (ui.page == 2 && ui.state.cover && !ui.tints[ui.track]) ui.tints[ui.track] = coverTint(paint.image(307 + ui.track));
+        if (!initialized || !shown) return;
+        if (ui.page == 2 && ui.state.cover && !ui.tints[ui.track]) ui.tints[ui.track] = coverTint(layers.image(307 + ui.track));
         ui.layout(size, currentTime());
-        generation = device.generation();
-        if (!device.draw(surface, [&](ID2D1DeviceContext* dc) { paint.draw(dc, ui, scale); }, false, true)) {
-            schedule(32);
+        dirty = !layers.draw(ui);
+        if (dirty) {
+            schedule(false, 100); // retry device recovery
             return;
         }
-        progress.IsVisible(ui.playback.width > 0);
-        if (ui.playback.width > 0 && !paintPlayback()) {
-            schedule(32);
-            return;
-        }
+        // The only timed wakeups at rest are for a toast or slow time readout.
         auto remaining = (ui.toastUntil - ui.now).count();
-        bool animating = ui.playing && ui.playback.width > 0 && !tokens().reducedMotion && (ui.state.wave || !ui.open);
-        schedule(ui.moving ? 16 : animating ? 33 : remaining > 0 ? UINT(std::min<int64_t>(remaining + 1, 250)) : ui.playing ? 250 : 0);
+        schedule(ui.needsFrames(), remaining > 0 ? UINT(std::min<int64_t>(remaining + 1, 250)) : ui.playing ? 250 : 0);
     }
     void navigate(int page)
     {
+        ui.now = currentTime();
         ui.navigate(page);
         if (page != 1 && page != 2 && ui.playing) {
             ui.playing = false;
@@ -157,7 +135,7 @@ struct SettingsSurface::Page {
             }
             if (id == "clear") ui.query.clear();
             ui.searching = true;
-            ui.scroll = 0;
+            ui.scrollTo(0);
         }
         else if (id.starts_with("page:")) navigate(id.back() - '0');
         else if (id == "hidekeys") {
@@ -203,7 +181,7 @@ struct SettingsSurface::Page {
             audio(true);
         }
         else if (ui.pressed == "scroll") {
-            ui.scroll = std::clamp(dragStart + (point.y - dragY) * ui.limit / std::max(1.f, size.y - 10 - ui.thumb.height), 0.f, ui.limit);
+            ui.scrollTo(dragStart + (point.y - dragY) * ui.limit / std::max(1.f, size.y - 10 - ui.thumb.height));
         }
     }
     bool key(WPARAM key)
@@ -228,7 +206,7 @@ struct SettingsSurface::Page {
             ui.searching = ui.focus == "search";
             if (next.rect.x > 155 && !ui.state.confirm) {
                 auto r = next.rect;
-                ui.scroll = std::clamp(ui.scroll + std::min(0.f, r.y - 6) + std::max(0.f, r.y + r.height + 6 - size.y), 0.f, ui.limit);
+                ui.scrollTo(ui.scroll + std::min(0.f, r.y - 6) + std::max(0.f, r.y + r.height + 6 - size.y));
             }
         }
         else if (key == 'F' && GetKeyState(VK_CONTROL) < 0 && !ui.state.confirm) activate("search");
@@ -251,7 +229,7 @@ struct SettingsSurface::Page {
         }
         else if (!ui.state.confirm && (key == VK_UP || key == VK_DOWN || key == VK_PRIOR || key == VK_NEXT)) {
             float by = (key == VK_DOWN || key == VK_UP) ? 50.f : size.y * .8f;
-            ui.scroll = std::clamp(ui.scroll + (key == VK_UP || key == VK_PRIOR ? -by : by), 0.f, ui.limit);
+            ui.wheel(key == VK_UP || key == VK_PRIOR ? -by : by, currentTime());
         }
         else return ui.state.confirm || ui.searching;
         render();
@@ -261,11 +239,17 @@ struct SettingsSurface::Page {
     {
         if (!initialized) return false;
         Vec2 point{GET_X_LPARAM(lp) / scale, (GET_Y_LPARAM(lp) - top) / scale};
-        if (msg == WM_TIMER && wp == settingsId) {
+        if (msg == kSettingsFrame || (msg == WM_TIMER && wp == settingsId)) {
+            if (!shown || (msg == WM_TIMER && !timer)) return true;
+            if (pendingDrag) {
+                drag(*pendingDrag);
+                pendingDrag.reset();
+            }
+            const auto now = currentTime();
             auto previousTrack = ui.track;
             if (ui.playing && ui.pressed != "seek") {
                 try {
-                    media.tick(ui);
+                    media.tick(ui, now);
                 }
                 catch (const winrt::hresult_error&) {
                     media.stop();
@@ -273,9 +257,10 @@ struct SettingsSurface::Page {
                     notify("Playback unavailable");
                 }
             }
-            if (ui.playing && ui.track == previousTrack && ui.playback.width > 0 && generation == device.generation()) {
-                ui.updatePlayback(currentTime());
-                if (paintPlayback()) return true;
+            const bool dismiss = ui.now < ui.toastUntil && now >= ui.toastUntil;
+            if (!dirty && !ui.moving && !dismiss && ui.playing && ui.track == previousTrack && ui.playback.width > 0 && layers.current()) {
+                ui.updatePlayback(now);
+                if (layers.draw(ui, true)) return true;
             }
             render();
         }
@@ -287,8 +272,8 @@ struct SettingsSurface::Page {
             auto hit = ui.hit(point);
             bool change = hit != ui.hover;
             ui.hover = hit;
-            if (captured) drag(point);
-            if (change || captured) render();
+            if (captured && (ui.pressed == "gap" || ui.pressed == "seek" || ui.pressed == "scroll")) pendingDrag = point;
+            if (change || pendingDrag) invalidate();
             if (!hit.empty()) SetCursor(LoadCursorW(nullptr, MAKEINTRESOURCEW(hit == "search" ? 32513 : 32649)));
             return captured;
         }
@@ -296,7 +281,7 @@ struct SettingsSurface::Page {
             tracking = false;
             if (!ui.hover.empty()) {
                 ui.hover.clear();
-                render();
+                invalidate();
             }
             return false;
         }
@@ -307,11 +292,14 @@ struct SettingsSurface::Page {
             ui.pressed = ui.hit(point);
             ui.searching = ui.pressed == "search";
             dragY = point.y;
+            ui.scrollTo(ui.scroll); // freeze the wheel motion at the hit point
             dragStart = ui.scroll;
             drag(point);
             render();
         }
         else if (msg == WM_LBUTTONUP && captured) {
+            if (pendingDrag) drag(point);
+            pendingDrag.reset();
             auto id = std::exchange(ui.pressed, {});
             captured = false;
             ReleaseCapture();
@@ -320,20 +308,21 @@ struct SettingsSurface::Page {
         }
         else if (msg == WM_CAPTURECHANGED && captured) {
             captured = false;
+            pendingDrag.reset();
             ui.pressed.clear();
             render();
         }
         else if (msg == WM_MOUSEWHEEL) {
             if (!ui.state.confirm) {
-                ui.scroll = std::clamp(ui.scroll - GET_WHEEL_DELTA_WPARAM(wp) * 64.f / WHEEL_DELTA, 0.f, ui.limit);
-                render();
+                ui.wheel(-GET_WHEEL_DELTA_WPARAM(wp) * 64.f / WHEEL_DELTA, currentTime());
+                invalidate();
             }
         }
         else if (msg == WM_KEYDOWN) return key(wp);
         else if (msg == WM_CHAR && ui.searching && !ui.state.confirm) {
             if (wp >= 32 && wp < 127 && ui.query.size() < 56) {
                 ui.query += char(wp);
-                ui.scroll = 0;
+                ui.scrollTo(0);
                 render();
             }
         }
@@ -362,7 +351,8 @@ void SettingsSurface::visible(bool shown)
     page_->shown = shown;
     if (shown) page_->render();
     else {
-        page_->schedule(0);
+        page_->schedule(false);
+        page_->pendingDrag.reset();
         page_->ui.playing = false;
         page_->media.stop();
     }

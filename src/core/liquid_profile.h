@@ -27,6 +27,13 @@ LiquidEdge liquidEdge(float x, float y, float w, float h, float r, float topY, f
     } \
     return edge; \
 } \
+float liquidSlope(float depth, float rim) { \
+    float t = min(1.0f, max(0.0f, 1.0f - depth / max(0.001f, rim))); \
+    return t*t*(2.0f-t); \
+} \
+float liquidClarity(float slope) { \
+    return 0.92f * slope * (2.0f - slope); \
+} \
 float liquidSpecular(LiquidEdge edge) { \
     float l = edge.nx * 0.62f + edge.ny * 0.7846f; \
     float d = max(0.0f, 1.0f - edge.depth / 1.5f); \

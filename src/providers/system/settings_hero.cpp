@@ -28,6 +28,7 @@ void Scene::hero(Rect r)
     prepareMusic();
     auto& player = music[open ? 1 : 0];
     float k = std::min({480.f / music[1].size.x, (r.width - 14) / music[1].size.x, (r.height - 12) / (music[1].size.y + 20 * mediaScale)});
+    previewScale = k;
     Rect goal{-player.size.x / 2, floating ? float(s.gap) * mediaScale : 0, player.size.x, player.size.y};
     if (to.width == 0 || t.reducedMotion) {
         from = to = goal;

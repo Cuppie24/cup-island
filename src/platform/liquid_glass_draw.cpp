@@ -19,7 +19,7 @@ using Clock = std::chrono::steady_clock;
 } // namespace
 
 void LiquidGlass::pass(ID3D11RenderTargetView* target, SIZE size, D3D11_RECT scissor, ID3D11PixelShader* shader, ID3D11ShaderResourceView* source,
-                       const LiquidParams& params)
+                       const LiquidParams& params, ID3D11ShaderResourceView* detail)
 {
     context_->UpdateSubresource(params_.get(), 0, nullptr, &params, 0, 0);
     context_->OMSetRenderTargets(1, &target, nullptr);
@@ -33,12 +33,13 @@ void LiquidGlass::pass(ID3D11RenderTargetView* target, SIZE size, D3D11_RECT sci
     context_->PSSetShader(shader, nullptr, 0);
     ID3D11Buffer* buffer = params_.get();
     context_->PSSetConstantBuffers(0, 1, &buffer);
-    context_->PSSetShaderResources(0, 1, &source);
+    ID3D11ShaderResourceView* inputs[]{source, detail};
+    context_->PSSetShaderResources(0, 2, inputs);
     ID3D11SamplerState* sampler = sampler_.get();
     context_->PSSetSamplers(0, 1, &sampler);
     context_->Draw(3, 0);
-    ID3D11ShaderResourceView* none = nullptr;
-    context_->PSSetShaderResources(0, 1, &none); // unbound: the next pass may draw into it
+    ID3D11ShaderResourceView* none[2]{};
+    context_->PSSetShaderResources(0, 2, none); // unbound: the next pass may draw into it
 }
 
 void LiquidGlass::draw()
@@ -105,7 +106,7 @@ void LiquidGlass::draw()
         p.screen[1] = (top + .5f) * p.blur[1];
         p.screen[2] = (right - .5f) * p.blur[0];
         p.screen[3] = (bottom - .5f) * p.blur[1];
-        pass(across_.target.get(), smallSize_, quarter, blur_.get(), view_.get(), p);
+        pass(downsample_.target.get(), smallSize_, quarter, blur_.get(), view_.get(), p);
         p.quarter[2] = 1;
         p.screen[0] = (quarter.left + .5f) / p.quarter[0];
         p.screen[1] = (quarter.top + .5f) / p.quarter[1];
@@ -117,10 +118,10 @@ void LiquidGlass::draw()
         std::copy_n(kernel.offsets, 4, p.offsets);
         p.blur[0] = 1.f / p.quarter[0];
         p.blur[1] = 0;
-        pass(blurred_.target.get(), smallSize_, quarter, blur_.get(), across_.view.get(), p);
+        pass(across_.target.get(), smallSize_, quarter, blur_.get(), downsample_.view.get(), p);
         p.blur[0] = 0;
         p.blur[1] = 1.f / p.quarter[1];
-        pass(across_.target.get(), smallSize_, quarter, blur_.get(), blurred_.view.get(), p);
+        pass(blurred_.target.get(), smallSize_, quarter, blur_.get(), across_.view.get(), p);
     }
 
     ID3D11RenderTargetView* target = target_.get();
@@ -147,7 +148,7 @@ void LiquidGlass::draw()
         p.lens[3] = std::clamp(t.glassLiquidDim, 0.0f, 1.0f);
         p.light[0] = std::max(t.glassLiquidSaturation, 0.0f);
         p.light[1] = std::clamp(t.glassLiquidLipOpacity, 0.0f, 1.0f);
-        pass(target, layerSize_, scissor, pixel_.get(), across_.view.get(), p);
+        pass(target, layerSize_, scissor, pixel_.get(), blurred_.view.get(), p, downsample_.view.get());
     }
     // No waiting for the screen: a frame the compositor doesn't get to is replaced by the next.
     winrt::check_hresult(swapChain_->Present(0, 0));

@@ -47,7 +47,8 @@ struct MorphFollower {
     bool clockPending = false;         // start the clock on the next compositor tick
     std::atomic<bool> active{ false }; // the only field the tick thread reads
 };
-HANDLE g_morphStartedEvent{};
+HANDLE g_frameRequested{};
+std::atomic<HWND> g_settingsFrames{nullptr};
 
 // One interaction window: the island's, and the file dialog's island's
 // (decision 181). Each follows its own island's morph.
@@ -125,6 +126,9 @@ void tickMorph(Layer& layer)
 void onCompositorTick()
 {
     for (int i = 0; i < g_layerCount; ++i) tickMorph(g_layers[i]);
+    // Same UI thread. Resolve the target here so a tick posted before
+    // Settings closed never carries a dangling window or page pointer.
+    if (HWND window = g_settingsFrames.load()) SendMessageW(window, kSettingsFrame, 0, 0);
 }
 
 // Blocks until the next composed frame. Windows 11 has a compositor clock
@@ -172,14 +176,14 @@ void waitForNextFrame(WaitForCompositorClock compositorClock)
 // the time, not the count).
 std::atomic<bool> g_tickPosted{ false };
 
-// Wakes once per composed frame while a morph runs (the render layer's own
-// cadence, not an independent timer) and sleeps otherwise: idle costs nothing.
+// Wakes once per composed frame while either client needs it.
+// There is still just one pending UI message, even when both animate.
 void compositorTickThread()
 {
     WaitForCompositorClock compositorClock = findCompositorClock();
     for (;;) {
-        WaitForSingleObject(g_morphStartedEvent, INFINITE);
-        while (anyMorphActive()) {
+        WaitForSingleObject(g_frameRequested, INFINITE);
+        while (anyMorphActive() || g_settingsFrames.load()) {
             waitForNextFrame(compositorClock);
             if (g_tickPosted.exchange(true)) continue; // the last one isn't handled yet
             if (!PostMessageW(g_hwnd, WM_APP_COMPOSITOR_TICK, 0, 0)) {
@@ -434,7 +438,7 @@ HWND createInteractionLayer(HINSTANCE instance, int renderLeft, int renderTop, V
     RegisterSuspendResumeNotification(g_hwnd, DEVICE_NOTIFY_WINDOW_HANDLE);                // Windows 8+
     RegisterPowerSettingNotification(g_hwnd, &kConsoleDisplayState, DEVICE_NOTIFY_WINDOW_HANDLE); // Windows 8+
 
-    g_morphStartedEvent = CreateEventW(nullptr, /* manualReset */ FALSE, /* initialState */ FALSE, nullptr);
+    g_frameRequested = CreateEventW(nullptr, /* manualReset */ FALSE, /* initialState */ FALSE, nullptr);
     std::thread(compositorTickThread).detach();
     return g_hwnd;
 }
@@ -447,6 +451,15 @@ void setRenderOrigin(HWND window, int renderLeft, int renderTop, std::optional<V
     layer->renderTop = renderTop;
     if (offset) layer->morph.active = false; // it's put there, not on its way
     snap(*layer, layer->morph.size, offset.value_or(layer->morph.offset));
+}
+
+void requestSettingsFrames(HWND window, bool active)
+{
+    if (active) {
+        if (g_settingsFrames.exchange(window) != window) SetEvent(g_frameRequested);
+    } else if (g_settingsFrames.load() == window) {
+        g_settingsFrames = nullptr;
+    }
 }
 
 void followMorph(HWND window, Vec2 toSize, Vec2 toOffset, const SceneMotion& motion)
@@ -464,7 +477,7 @@ void followMorph(HWND window, Vec2 toSize, Vec2 toOffset, const SceneMotion& mot
     morph.fling = motion.fling;
     morph.clockPending = true;
     morph.active = true;
-    SetEvent(g_morphStartedEvent);
+    SetEvent(g_frameRequested);
 }
 
 void setTextCursor(bool text)

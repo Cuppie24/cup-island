@@ -26,6 +26,7 @@ struct LiquidParams {
 
 inline constexpr char kLiquidShader[] = R"hlsl(
 Texture2D desktop : register(t0);
+Texture2D detail : register(t1);
 
 SamplerState clamped : register(s0);
 cbuffer Params : register(b0) {
@@ -64,14 +65,21 @@ float4 ps(float4 at : SV_Position) : SV_Target
     float ear = local.x < shape[0].z * .5 ? ears.x : ears.y;
     LiquidEdge edge = liquidEdge(local.x, local.y, shape[0].z, shape[0].w,
                                  radius.x, p.y - tops.x, ear);
-    float t = saturate(1 - edge.depth / max(lens.y, .001));
-    float2 offset = float2(edge.nx, edge.ny) * lens.z * t * t;
+    float slope = liquidSlope(edge.depth, lens.y);
+    float2 offset = float2(edge.nx, edge.ny) * lens.z * slope;
     float2 ray = p + offset;
-    float3 c = desktop.SampleLevel(clamped, scene(ray), 0).rgb;
-    [branch] if (t > 0 && light.z > 0) {
-        float2 split = offset * light.z;
-        c.r = desktop.SampleLevel(clamped, scene(ray + split), 0).r;
-        c.b = desktop.SampleLevel(clamped, scene(ray - split), 0).b;
+    float2 uv = scene(ray);
+    float3 c = desktop.SampleLevel(clamped, uv, 0).rgb;
+    // A clear curved rim around a diffuse core. Even at the lip each
+    // sample is a filtered 4x4 block, never full-resolution desktop text.
+    [branch] if (slope > 0) {
+        float3 rim = detail.SampleLevel(clamped, uv, 0).rgb;
+        if (light.z > 0) {
+            float2 split = offset * light.z;
+            rim.r = detail.SampleLevel(clamped, scene(ray + split), 0).r;
+            rim.b = detail.SampleLevel(clamped, scene(ray - split), 0).b;
+        }
+        c = lerp(c, rim, liquidClarity(slope));
     }
     float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
     float3 tint = saturate(lerp(grey.xxx, c, light.x));

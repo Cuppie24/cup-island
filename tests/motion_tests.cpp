@@ -420,6 +420,10 @@ void runMotionTests()
     expect(near(flush.depth,0) && near(flush.nx,-1) && near(floating.ny,-1),
            "liquid: a missing ear and floating top have distinct normals");
     Tokens glass;
+    float mid = lens.liquidSlope(glass.glassLiquidRim / 2, glass.glassLiquidRim);
+    expect(lens.liquidSlope(0, glass.glassLiquidRim) == 1 && mid * glass.glassLiquidBend > 10 &&
+           lens.liquidClarity(mid) > .5f && lens.liquidSlope(glass.glassLiquidRim, glass.glassLiquidRim) == 0 &&
+           lens.liquidClarity(0) == 0, "Liquid bends the outer scene while the centre remains diffuse");
     float maxWhite = lens.liquidTransmit(1,glass.glassLiquidDim)+glass.glassLiquidLipOpacity;
     expect(maxWhite<.35f && lens.liquidTransmit(.25f,glass.glassLiquidDim)==glass.glassLiquidDim,
            "liquid: white behind the brightest lip stays below 35%, shadows retain their colour");
