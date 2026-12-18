@@ -148,3 +148,30 @@ move 80 180                         -> lifted=yes inset=180
 let-go                              -> lifted=no inset=0 handle=off
 wait 600                            -> handle=off
 wait 220                            -> handle=line
+
+scenario: dragging a hidden line cancels dwell and lands as a line
+screen 1000
+visibility off on                   -> handle=line
+hover-handle on                     -> handle=wide
+wait 340
+hold
+move 7
+wait 500                            -> lifted=no handle=wide
+move 8                              -> lifted=yes handle=line inset=5
+move 120 150                        -> lifted=yes handle=line inset=155
+wait 600                            -> lifted=yes handle=line
+move 120 20                         -> lifted=yes inset=5
+let-go                              -> lifted=no handle=line spot=free
+wait 1000                           -> handle=line
+hover-handle on
+wait 350                            -> handle=off
+
+scenario: a manually hidden split island moves by its line without exposing activities
+screen 1000
+start music
+start timer
+visibility on off                   -> Split handle=line
+hold
+move -200                           -> lifted=yes handle=line
+let-go                              -> lifted=no handle=line spot=free
+click                               -> Expanded

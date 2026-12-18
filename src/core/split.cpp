@@ -10,6 +10,7 @@ namespace cup {
 
 float islandTop(const IslandState& s)
 {
+    if (s.pressedHandle) return tokens().handleInset;
     return s.floating ? tokens().floatingGap * s.floatingOffsetFactor : 0;
 }
 

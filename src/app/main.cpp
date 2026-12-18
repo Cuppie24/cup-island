@@ -676,7 +676,7 @@ void onPressDown(app::Surface& s, Vec2 canvasPoint)
     Vec2 local = toLocal(s, canvasPoint);
     bool background = inCollapseZone(s.scene, local) ||
         (!tabUnder(s, local) && !hitTest(s.scene, local) && !onDisabledControl(s.scene, local) && !listAt(s.scene, local));
-    if (g_seat == Seat::Island && !onBubble(s, canvasPoint) && !s.scene.handle &&
+    if (g_seat == Seat::Island && !onBubble(s, canvasPoint) &&
         (s.scene.mode != Mode::Expanded || (background && !g_state.card.dialog))) {
         dispatch(IslandPressed{ canvasPoint.y }, "press");
         if (g_state.islandPressed) s.pointer.islandPress = canvasPoint;

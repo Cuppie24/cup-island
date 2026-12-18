@@ -311,6 +311,7 @@ struct IslandState {
     Spot spot;                         // where the island rests along the top edge (decision 026)
     float screenHeight = 0;
     bool islandPressed = false;
+    bool pressedHandle = false; // keep a dragged line thin even while the island is lifted
     bool detached = false;
     float grabY = 0;                   // pointer relative to the pill's top
     float pullBase = 0;                // pull already made at a monitor crossing

@@ -188,7 +188,7 @@ void handle(IslandState& s, const HandleHovered& e, Ms now)
 {
     if (!hideAtRest(s) || s.handleHovered == e.over) return;
     s.handleHovered = e.over;
-    if (e.over == s.peek) s.handleDue.reset();
+    if (s.pressedHandle || e.over == s.peek) s.handleDue.reset();
     else s.handleDue = now + (e.over ? tokens().handleRevealDelay : tokens().handleHideDelay);
 }
 
@@ -260,10 +260,13 @@ void handle(IslandState& s, const IslandPressed& e, Ms) { pressIsland(s, e.point
 void handle(IslandState& s, const IslandDragged& e, Ms) { dragIsland(s, e.drag); }
 void handle(IslandState& s, const IslandReleased&, Ms now)
 {
+    bool fromHandle = s.pressedHandle;
     bool carried = isLifted(s);
     releaseIsland(s);
     s.lastPointerAt = now;
-    if (carried && hideAtRest(s)) {
+    if (fromHandle && s.handleHovered && hideAtRest(s))
+        s.handleDue = now + tokens().handleRevealDelay;
+    if (carried && !fromHandle && hideAtRest(s)) {
         // Finish landing as a pill before folding back into the line.
         s.peek = true;
         s.handleHovered = false;

@@ -11,7 +11,8 @@ namespace cup {
 void pressIsland(IslandState& s, float pointerY)
 {
     if (!canLift(mode(s)) || s.bubbleDrag || s.lift) return;
-    if (hideAtRest(s) && !s.peek) return;
+    s.pressedHandle = hideAtRest(s) && !s.peek;
+    if (s.pressedHandle) s.handleDue.reset(); // the hover timer must not open a pill under a held pointer
     s.pressedExpanded = isExpanded(s);
     s.islandPressed = true;
     s.grabY = pointerY - islandTop(s);
@@ -48,6 +49,7 @@ void releaseIsland(IslandState& s)
         s.lift.reset();
     }
     s.islandPressed = false;
+    s.pressedHandle = false;
     s.detached = false;
     s.pressDrag = {};
 }

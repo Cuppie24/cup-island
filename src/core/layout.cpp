@@ -218,13 +218,14 @@ Scene layout(const IslandState& state, Ms now, const MeasureText& measure)
     scene.mode = mode(state);
     if (scene.mode == Mode::Alert && state.alert) scene.alertPosted = state.alert->postedAt;
     scene.floating = scene.floatingDesktop = state.floating;
-    if (hideAtRest(state) && !state.peek) {
+    if ((hideAtRest(state) && !state.peek) || (state.pressedHandle && isLifted(state))) {
         scene.handle = scene.floating = true;
         scene.handleHovered = state.handleHovered;
         scene.size = state.handleHovered ? tokens().handleHoverSize : tokens().handleSize;
         float centre = placementOf(state, scene.mode).pillX + pillWidth(state, scene.mode) / 2;
         scene.offset = { centre - scene.size.x / 2, tokens().handleInset };
-        scene.bubbleTuck = { centre, scene.offset.y };
+        if (isLifted(state)) placeLift(state, scene);
+        scene.bubbleTuck = { scene.offset.x + scene.size.x / 2, scene.offset.y };
         return scene;
     }
     float top = islandTop(state);
@@ -365,7 +366,7 @@ Scene standingOn(Scene scene, float floor)
 
 Rect pillHitBounds(const Scene& scene)
 {
-    if (scene.handle) return { scene.offset.x, 0, scene.size.x, 2 * scene.offset.y + scene.size.y };
+    if (scene.handle && !scene.lifted) return { scene.offset.x, 0, scene.size.x, 2 * scene.offset.y + scene.size.y };
     float top = scene.floatingDesktop && !scene.lifted && scene.mode != Mode::Hidden ? 0 : scene.offset.y;
     return { scene.offset.x, top, scene.size.x, scene.size.y + (scene.offset.y - top) };
 }

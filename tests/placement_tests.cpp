@@ -74,6 +74,28 @@ void runPlacementTests()
            "lifted: below the edge, the bubble tucked into the pill");
     expect(lifted.offset.x == splitRight.offset.x, "lifting doesn't move it sideways");
 
+    // The line always floats at its own inset, independent of the pill style.
+    for (bool floating : { false, true }) {
+        auto line = reduce(IslandState{}, ScreenResized{ W, 1080 }, Ms{ 0 });
+        line = reduce(line, IslandStyleChanged{ floating }, Ms{ 0 });
+        line = reduce(line, IslandVisibility{ true, false }, Ms{ 0 });
+        line = reduce(line, IslandPressed{ t.handleInset + 2 }, Ms{ 0 });
+        line = reduce(line, IslandDragged{ { 120, 200 } }, Ms{ 1 });
+        auto carried = layout(line, Ms{ 1 });
+        expect(carried.handle && carried.detached && carried.offset.y == t.handleInset + 200 &&
+               carried.offset.x + carried.size.x / 2 == 620, "line tracks both axes from its own starting point");
+        expect(pillHitBounds(carried).height == carried.size.y, "detached line has no hit area trailing to the top");
+        line = reduce(line, IslandCarried{ 1500, 600, 800, 650 }, Ms{ 2 });
+        expect(layout(line, Ms{ 2 }).offset.y == 648, "line keeps the grab point across monitors");
+        line = reduce(line, IslandReleased{}, Ms{ 3 });
+        auto rest = layout(line, Ms{ 3 });
+        expect(rest.handle && rest.offset.y == t.handleInset && rest.offset.x + rest.size.x / 2 == 600,
+               "line lands at the saved horizontal position");
+        line = reduce(line, IslandVisibility{ false, false }, Ms{ 4 });
+        auto shown = layout(line, Ms{ 4 });
+        expect(!shown.handle && shown.offset.x + shown.size.x / 2 == 600, "the pill shares the line's saved position");
+    }
+
     s = reduce(IslandState{}, ScreenResized{ W, 1080 }, Ms{ 0 });
     s = reduce(s, IslandPressed{ 8 }, Ms{ 0 });
     float previous = 0, step = 1;
