@@ -229,7 +229,7 @@ void handleAndDragTests()
                 expect(x >= y && x <= 1.15f * y, "width and height travel together");
             peakX = std::max(peakX, x);
         }
-        expect(near(lastY, 1) && peakX > 1.03f, "horizontal shrink overshoots by at least three percent");
+        expect(near(lastY, 1) && peakX > 1, "horizontal shrink still rebounds");
     }
     for (auto source : { card, pill }) {
         Motion hide = sceneMotion(source, line, {}, t).morph;
@@ -256,8 +256,17 @@ void handleAndDragTests()
         float rate = float(original.duration.count()) / float(close.duration.count());
         expect(close.duration > original.duration && close.duration <= t.morphShrinkMax &&
                near(verticalProgress(close, 0.33f * rate), verticalProgress(original, 0.33f)) &&
-               near(morphProgress(close, 0.5f * rate), morphProgress(original, 0.5f)),
-               "only the return gets extra time, preserving the squeeze");
+               near(verticalProgress(close, 0.5f * rate), 1),
+               "only the return gets extra time, preserving the inward timing");
+        float peak = 1;
+        for (int i = 0; i <= kSpringKeyframes; ++i)
+            peak = std::max(peak, morphProgress(close, float(i) / kSpringKeyframes));
+        float compression = (peak - 1) * (card.size.x - target.size.x) / target.size.x;
+        float limit = target.handle ? 0.07f : 0.10f;
+        expect(compression <= limit + 0.0001f && compression > limit - 0.02f,
+               "actual keyframes retain the rebound within the resting width limit");
+        if (target.mode == Mode::Compact)
+            expect(close.reboundScale == 1, "a natural spring below the cap is unchanged");
         float previous = morphProgress(close, 0.5f);
         for (int i = kSpringKeyframes / 2 + 1; i <= kSpringKeyframes; ++i) {
             float x = morphProgress(close, float(i) / kSpringKeyframes);

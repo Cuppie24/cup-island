@@ -25,6 +25,7 @@ struct Motion {
     MorphCurve curve = MorphCurve::Spring;
     Ms heightDuration{ 0 }; // vertical clock before the horizontal return is extended
     bool shrinking = false; // on collapse only the horizontal axis springs past its target
+    float reboundScale = 1; // horizontal travel beyond the height curve
     bool operator==(const Motion&) const = default;
 };
 

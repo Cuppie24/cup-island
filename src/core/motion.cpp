@@ -87,21 +87,31 @@ float verticalProgress(const Motion& m, float t)
     return cubicBezierEase({ { 0.22f, 1.16f }, { 0.35f, 1 } }, at);
 }
 
+static float horizontalSpring(const Motion& m, float t)
+{
+    if (!m.shrinking || m.heightDuration <= Ms{ 0 }) return springProgress(m, t);
+    // Keep the inward stroke on its original clock. Only the return
+    // gets extra time, with zero velocity and acceleration at rest.
+    float rate = float(m.duration.count()) / float(m.heightDuration.count());
+    float peak = firstPeak(m);
+    if (t * rate <= peak) return springProgress(m, t * rate);
+    if (t >= 1) return 1;
+    float remaining = (1 - t) / (1 - peak / rate);
+    float ease = remaining * remaining * remaining * (4 - 3 * remaining);
+    return 1 + (springProgress(m, peak) - 1) * ease;
+}
+
 float morphProgress(const Motion& m, float t)
 {
     if (m.curve == MorphCurve::Handle)
         return m.bounce > 0 ? springProgress(m, t) : cubicBezierEase({ { 0.22f, 1.24f }, { 0.35f, 1 } }, t);
     if (m.curve == MorphCurve::Spring) {
-        if (!m.shrinking || m.heightDuration <= Ms{ 0 }) return springProgress(m, t);
-        // Keep the inward stroke on its original clock. Only the return
-        // gets extra time, with zero velocity and acceleration at rest.
-        float rate = float(m.duration.count()) / float(m.heightDuration.count());
-        float peak = firstPeak(m);
-        if (t * rate <= peak) return springProgress(m, t * rate);
-        if (t >= 1) return 1;
-        float remaining = (1 - t) / (1 - peak / rate);
-        float ease = remaining * remaining * remaining * (4 - 3 * remaining);
-        return 1 + (springProgress(m, peak) - 1) * ease;
+        float x = horizontalSpring(m, t);
+        // Height stops at the target. Scale only the extra horizontal
+        // travel so the inward stroke and the return keep their timing.
+        if (m.shrinking && m.reboundScale < 1)
+            return std::lerp(verticalProgress(m, t), x, m.reboundScale);
+        return x;
     }
     float u = std::clamp(t, 0.0f, 1.0f);
     if (m.curve == MorphCurve::Anticipate) {
@@ -278,10 +288,18 @@ SceneMotion sceneMotion(const Scene& was, const Scene& next, Vec2 pointer, const
         motion.reveal = next.handle ? Ms{ 0 } : t.handleContentDelay;
     }
     if (was.mode == Mode::Expanded && compact(next.mode) && motion.morph.shrinking &&
-        motion.morph.curve == MorphCurve::Spring && motion.morph.duration < t.morphShrinkMax && firstPeak(motion.morph) < 1) {
+        motion.morph.curve == MorphCurve::Spring) {
         auto& close = motion.morph;
-        close.heightDuration = close.duration;
-        close.duration += std::min(close.duration / 8, t.morphShrinkMax - close.duration);
+        float peak = firstPeak(close);
+        if (close.duration < t.morphShrinkMax && peak < 1) {
+            close.heightDuration = close.duration;
+            close.duration += std::min(close.duration / 8, t.morphShrinkMax - close.duration);
+        }
+        // Match the normalized spring's peak to the visible pill width.
+        float squeeze = (springProgress(close, peak) - 1) * (was.size.x - next.size.x);
+        float limit = next.handle ? t.handleCompressionLimit : t.pillCompressionLimit;
+        if (squeeze > 0 && next.size.x > 0)
+            close.reboundScale = std::clamp(limit * next.size.x / squeeze, 0.0f, 1.0f);
     }
     auto carried = [](const Scene& s) { return s.bubble && s.bubble->dragCentre; };
     if (was.detached && !next.lifted) {

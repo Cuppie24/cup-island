@@ -494,6 +494,8 @@ struct Tokens {
     Ms morphShrinkReference{ 390 };
     Ms morphShrinkMax{ 480 };
     float morphShrinkBounce = 0.42f;
+    float pillCompressionLimit = 0.10f; // fraction of resting width on card collapse
+    float handleCompressionLimit = 0.07f;
     float morphShrinkSettle = 4.53f; // first rebound halfway through the collapse
     float morphReferenceDistance = 500;
     float morphSpringSettle = 7; // how front-loaded the spring is: 8.5 felt rushed on big morphs, 6 slow on all

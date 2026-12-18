@@ -342,6 +342,8 @@ const Field kFields[] = {
     { "morphShrinkReferenceMs", &Tokens::morphShrinkReference },
     { "morphShrinkMaxMs", &Tokens::morphShrinkMax },
     { "morphShrinkBounce", &Tokens::morphShrinkBounce },
+    { "pillCompressionLimit", &Tokens::pillCompressionLimit },
+    { "handleCompressionLimit", &Tokens::handleCompressionLimit },
     { "morphShrinkSettle", &Tokens::morphShrinkSettle },
     { "morphReferenceDistance", &Tokens::morphReferenceDistance },
     { "morphSpringSettle", &Tokens::morphSpringSettle },
