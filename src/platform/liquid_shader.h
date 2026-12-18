@@ -12,10 +12,10 @@ struct LiquidParams {
     float shape[2][4]; // each shape's x, y, width, height (render-layer pixels); no width: none
     float radius[4];   // each shape's corner radius
     float lens[4];     // unused, rim, bend (pixels); dim
-    float light[4];    // saturation, the lip's light
+    float light[4];    // saturation, transmission at the lip, dispersion
     float ears[4];     // each shape's flared top corners: its left one's size, its right one's (0: none)
     float tops[4];     // each shape's real top (its frame's is carried past the screen edge)
-    float blur[4];     // a blur pass: one tap's step (in the source's 0..1), the Gaussian's sigma (taps), the source's mip level
+    float blur[4];     // blur tap step (UV), then the sampled crop bounds (pixels)
     float quarter[4];  // a blur pass: its target's size
 };
 

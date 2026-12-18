@@ -81,6 +81,7 @@ inline constexpr const char* kWindowClose = "window.close";
 enum class WindowPart {
     None,     // nothing that reacts: the page's or sidebar's empty space
     Caption,  // the title bar's empty part: it drags the window
+    Theme,
     Minimize,
     Maximize, // maximizes it, or restores it
     Close,

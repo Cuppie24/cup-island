@@ -31,6 +31,42 @@ struct Switching {
     bool was_;
 };
 
+// Windows 11 24H2 can describe the changes in a complete capture. Keep
+// full frames so that a drag into a previously unseen region is correct.
+// These templates also compile against SDKs predating the two properties.
+template<class Session>
+bool enableDamageReports(const Session& session)
+{
+    if constexpr (requires { session.DirtyRegionMode(); }) {
+        try {
+            if (winrt::Windows::Foundation::Metadata::ApiInformation::IsPropertyPresent(kSession, L"DirtyRegionMode")) {
+                using Mode = decltype(session.DirtyRegionMode());
+                session.DirtyRegionMode(Mode::ReportOnly);
+                return true;
+            }
+        } catch (winrt::hresult_error const&) {}
+    }
+    return false;
+}
+
+template<class Frame>
+bool touchesSample(const Frame& frame, D3D11_BOX box)
+{
+    if constexpr (requires { frame.DirtyRegions(); }) {
+        if (box.right == 0) return true;
+        try {
+            auto regions = frame.DirtyRegions();
+            if (!regions || !regions.Size() || regions.Size() > 32) return true;
+            for (auto r : regions) {
+                if (r.X < LONG(box.right) && r.Y < LONG(box.bottom) &&
+                    r.X + r.Width > LONG(box.left) && r.Y + r.Height > LONG(box.top)) return true;
+            }
+            return false;
+        } catch (winrt::hresult_error const&) {}
+    }
+    return true;
+}
+
 } // namespace
 
 bool liquidCaptureOffered()
@@ -99,6 +135,7 @@ void LiquidCapture::start(HWND window, ID3D11Device* device, std::mutex& guard, 
         logGlassError("liquid: using default capture cadence", "MinUpdateInterval", e);
     }
 #endif
+    reportsDamage_ = enableDamageReports(session_);
     session_.StartCapture();
 }
 
@@ -119,6 +156,7 @@ void LiquidCapture::stop()
     pool_ = nullptr;
     device_ = nullptr;
     picture_ = nullptr;
+    sampled_ = {};
     if (leftOut_ && !SetWindowDisplayAffinity(window_, WDA_NONE))
         logLine("glass: liquid: the island stays out of screenshots (error %lu)", GetLastError());
     leftOut_ = false;
@@ -135,11 +173,14 @@ void LiquidCapture::take(wgc::Direct3D11CaptureFramePool const& pool)
     }
     try {
         wgc::Direct3D11CaptureFrame latest{ nullptr };
+        bool skipped = false;
         while (auto next = pool.TryGetNextFrame()) { // only the newest matters
-            if (latest) latest.Close();
+            if (latest) { latest.Close(); skipped = true; }
             latest = next;
         }
         if (!latest) return;
+        auto now = latest.ContentSize();
+        bool resized = now.Width != size_.Width || now.Height != size_.Height;
         auto access = latest.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
         winrt::com_ptr<ID3D11Texture2D> texture;
         winrt::check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D), texture.put_void()));
@@ -148,11 +189,15 @@ void LiquidCapture::take(wgc::Direct3D11CaptureFramePool const& pool)
             if (frame_) frame_.Close(); // back to the pool
             frame_ = latest;
             picture_ = texture;
+            // Keep the newest full picture even when nothing near the
+            // island changed. A later move may sample beyond this crop.
+            // Missing intermediate damage needs a conservative refresh.
+            if (reportsDamage_ && !skipped && !resized && !touchesSample(latest, sampled_)) return;
             ++generation_;
+            if (resized) size_ = now;
         }
-        if (auto now = latest.ContentSize(); now.Width != size_.Width || now.Height != size_.Height) {
+        if (resized) {
             // Another resolution: the next frames at it. (The render layer is resized too, which restarts all this.)
-            size_ = now;
             pool.Recreate(device_, wgd::DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, size_);
         }
     } catch (winrt::hresult_error const& e) {

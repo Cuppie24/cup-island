@@ -33,6 +33,7 @@ struct ProviderWindowCallbacks {
     std::function<void(WPARAM key)> onKeyDown;
     std::function<void(wchar_t character)> onChar; // typed text (WM_CHAR), for a focused field (decision 105)
     std::function<void()> onCloseRequested;  // Alt+F4, the taskbar's Close: the app decides
+    std::function<void(bool)> onVisibility;
     std::function<void(Vec2 size)> onResized; // the client area's new size: lay it out again now
     std::function<void()> onMoved;           // the user let go after moving or resizing it
     std::function<bool(Vec2 point)> isCaption; // the title bar's empty part: it drags the window

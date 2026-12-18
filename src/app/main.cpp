@@ -121,7 +121,6 @@ IslandTint g_tint; // the playing cover's colour on the island (decision 051)
 bool g_coverColours = false; // ...if Settings has it on (decisions 052, 055)
 bool g_compactColours = true; // ...in the small island too, or only open (decision 192)
 bool g_glassPicked = false;  // Settings' Glass (decision 089): drawn only while Windows' transparency effects are on too
-bool g_appGlassPicked = false; // ...and the windows' own Glass (decisions 104, 226): whatever the island's is
 WindowThemeMode g_windowTheme = WindowThemeMode::Manual; // Settings' app theme (decisions 150, 226)...
 std::string g_windowThemeName;                            // ...and Manual's theme
 PillRenderer g_renderer;
@@ -1335,11 +1334,6 @@ void applyGlass(const char* reason)
     bool transparency = transparencyOn();
     if (g_glassPicked && !transparency) logLine("glass: picked, but Windows' transparency effects are off: solid");
     if (app::setGlass(g_glassPicked && transparency)) tokensChanged(oldCanvas, reason);
-    // The windows' own pick (decision 226): their tokens first, so the
-    // background painted as Mica comes or goes is already the right one.
-    bool windowsChanged = app::setWindowGlass(g_appGlassPicked && transparency);
-    app::setWindowsGlass(g_appGlassPicked && transparency); // decision 104
-    if (windowsChanged) app::refreshWindows();
 }
 
 // The Settings card picked a theme: recolour everything (decision 022).
@@ -1725,17 +1719,6 @@ int main()
             if (app::setTransparency(level)) tokensChanged(oldCanvas, "glass transparency");
         })
                                              : nullptr,
-        // Providers' windows as glass, their own pick (decisions 104, 226): where the island's Glass row is, so not on Windows 10 either.
-        .setAppGlass = g_render.backdrop ? std::function<void(bool)>([](bool on) {
-            g_appGlassPicked = on;
-            applyGlass(on ? "app glass on" : "app glass off");
-        })
-                                         : nullptr,
-        // ...and how see-through theirs is (decision 226).
-        .setAppTransparency = g_render.backdrop ? std::function<void(Transparency)>([](Transparency level) {
-            if (app::setWindowTransparency(level)) app::refreshWindows();
-        })
-                                                : nullptr,
         .applyWindowTheme = [](WindowThemeMode mode, const std::string& manual) {
             g_windowTheme = mode;
             g_windowThemeName = manual;

@@ -7,7 +7,7 @@ int main()
 {
     using cup::platform::kLiquidShader;
     constexpr struct { const char* entry; const char* target; } shaders[] = {
-        {"vs", "vs_5_0"}, {"ps", "ps_5_0"}, {"blurps", "ps_5_0"}
+        {"vs", "vs_4_0"}, {"ps", "ps_4_0"}, {"blurps", "ps_4_0"}
     };
     for (const auto& shader : shaders) {
         ID3DBlob *code = nullptr, *errors = nullptr;

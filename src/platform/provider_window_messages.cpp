@@ -86,6 +86,7 @@ LRESULT ProviderWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
     }
     case WM_SIZE:
         rememberNormal();
+        if (root_) call(callbacks_.onVisibility, wParam != SIZE_MINIMIZED);
         if (root_ && wParam != SIZE_MINIMIZED) // not while CreateWindowEx is still building it
             call(callbacks_.onResized, Vec2{ static_cast<float>(LOWORD(lParam)), static_cast<float>(HIWORD(lParam)) });
         return 0;

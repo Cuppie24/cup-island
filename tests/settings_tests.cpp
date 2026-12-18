@@ -307,11 +307,56 @@ void throughTheRegistry()
     expect(registry.windows().open.empty(), "registry: Settings stopping takes its window");
 }
 
+void interactiveSettings()
+{
+    PanelHost host;
+    bool recording = false, wave = true;
+    GlassStyle glass = GlassStyle::Frosted;
+    FadeSpeed speed = FadeSpeed::Medium;
+    SettingsProvider settings({ .captureKeys = [&](bool active) { recording = active; },
+                                .setMusicWave = [&](bool on) { wave = on; },
+                                .setFadeSpeed = [&](FadeSpeed s) { speed = s; },
+                                .setGlass = [](bool) {},
+                                .setGlassStyle = [&](GlassStyle style) { glass = style; } });
+    settings.start(host);
+    settings.pageAction("wave:0");
+    expect(wave, "settings page: ignore actions while closed");
+    settings.onAction({ "system.settings", SettingsProvider::kPanelId, P::kOpenWindow, 0 });
+    settings.pageAction("style:2");
+    settings.pageAction("gap:18");
+    settings.pageAction("gap:22");
+    settings.pageAction("gap:4px");
+    settings.pageAction("style:-1");
+    settings.pageAction("fade:0");
+    settings.pageAction("wave:0");
+    auto state = settings.pageState(true);
+    expect(state.find("\"style\":2") != std::string::npos && state.find("\"gap\":18") != std::string::npos &&
+           state.find("\"window\":1") != std::string::npos && speed == FadeSpeed::Slow && !wave,
+           "settings page: valid choices round-trip through the provider, malformed ones are ignored");
+    settings.pageAction("glass:2");
+    expect(glass == GlassStyle::Frosted && !host.questions.empty(), "settings page: Liquid needs confirmation");
+    settings.onAction(fromWindow(P::kConfirmLiquid));
+    expect(glass == GlassStyle::Liquid, "settings page: confirmed Liquid");
+    settings.pageAction("edit:1");
+    expect(recording, "settings page: record keys");
+    settings.pageAction("key:Ctrl+Alt+J");
+    expect(!recording && settings.pageState(false).find("Ctrl+Alt+J") != std::string::npos, "settings page: key saved");
+    settings.pageAction("resetkeys");
+    expect(settings.pageState(false).find("Ctrl+Alt+J") == std::string::npos, "settings page: restore defaults");
+    settings.pageAction("undokeys");
+    expect(settings.pageState(false).find("Ctrl+Alt+J") != std::string::npos, "settings page: undo restores the saved keys");
+    settings.onWindowClosed(kSettingsWindowId);
+    settings.pageAction("wave:1");
+    expect(!wave, "settings page: stale messages ignored");
+    settings.stop();
+}
+
 } // namespace
 
 void runSettingsTests()
 {
     widgetAndThemes();
+    interactiveSettings();
     updatesAndVersion();
     startupAndDisplays();
     throughTheRegistry();

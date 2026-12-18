@@ -188,6 +188,23 @@ void relayout(Shown& s)
     }
     Ms now = g_hooks.now();
     bool maximized = s.window->maximized();
+    if (s.settings && s.settings->available()) {
+        // Only lay out native chrome. Drawing the old settings list while the
+        // page starts causes a flash and paints rows no one can interact with.
+        OpenWindow shell;
+        shell.key = w->key;
+        shell.spec = w->spec;
+        shell.content.title = w->content.title;
+        s.scene = windowLayout(shell, s.window->clientSize(), 0, now, g_hooks.measure);
+        auto data = g_hooks.settingsState(pale(windowColours().islandColor));
+        data.pop_back();
+        data += w->dialog ? ",\"confirm\":true}" : ",\"confirm\":false}";
+        s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));
+        WindowColours colours;
+        s.window->draw(s.scene, now);
+        showHover(s);
+        return;
+    }
     WindowScene shown = s.drag ? s.scene : WindowScene{}; // what the pointer is over now
     s.scene = windowLayout(*w, s.window->clientSize(), s.scroll, now, g_hooks.measure, &s.typing, maximized);
     if (dropGoneField(s.typing, s.scene)) // the field with the keys went: laid out without it
@@ -213,19 +230,15 @@ void relayout(Shown& s)
     // A chip's wheel (decision 213): over its chip, at the option it has picked; a question, or the chip gone or dim, closes it.
     if (s.wheel && !s.drag) s.scene.wheel = placeWheel(s.scene, *s.wheel);
     if (!s.scene.wheel) s.wheel.reset(), s.wheelRest = 0;
-    if (s.settings) {
-        auto data = g_hooks.settingsState(pale(windowColours().islandColor));
-        data.pop_back();
-        data += w->dialog ? ",\"confirm\":true}" : ",\"confirm\":false}";
-        s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));
-        if (s.settings->ready()) {
-            // The browser owns only the client page. The title bar and the
-            // registry still own the actions and confirmation state.
-            s.scene.page.clear();
-            s.scene.sidebarItems.clear();
-            s.scene.nav.clear();
-            s.scene.badges.clear();
-        }
+    if (!s.settings && g_hooks.lightWindows && !s.scene.chrome.empty()) {
+        // Other app windows share the same preference as the Settings sidebar.
+        Placed theme = s.scene.chrome.front();
+        theme.key = "chrome/theme/0";
+        theme.frame.x -= theme.frame.width;
+        theme.hitFrame = theme.frame;
+        theme.item = Button{ .glyph = pale(windowColours().islandColor) ? Glyph::Moon : Glyph::Sun,
+                             .actionId = "window.theme", .compact = true };
+        s.scene.chrome.push_back(std::move(theme));
     }
     s.scroll = s.scene.scroll;
     {
@@ -397,6 +410,9 @@ void act(Shown& s, const WindowHit& hit)
         break;
     case WindowPart::Page: registry.windowPageShown(s.key, hit.page); break;
     case WindowPart::Close: registry.windowClosed(s.key); break;
+    case WindowPart::Theme:
+        if (g_hooks.lightWindows) g_hooks.lightWindows(!pale(windowColours().islandColor));
+        break;
     case WindowPart::Minimize: s.window->minimize(); break;
     case WindowPart::Maximize: s.window->toggleMaximized(); break;
     case WindowPart::Caption:
@@ -734,6 +750,9 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
         if (Shown* s = find(id); s && typingChar(s->typing, s->scene, ch, *g_hooks.registry)) relayout(*s);
     };
     c.onCloseRequested = [id] { g_hooks.registry->windowClosed(id); };
+    c.onVisibility = [id](bool visible) {
+        if (Shown* s = find(id); s && s->settings) s->settings->visible(visible);
+    };
     c.onResized = [id](Vec2) {
         if (Shown* s = find(id)) {
             relayout(*s);
@@ -808,7 +827,7 @@ void openWindowFor(const OpenWindow& w)
                 std::string reply = g_hooks.settingsAction(msg);
                 syncWindows();
                 return reply;
-            });
+            }, syncWindows);
     }
     auto draw = [key, onTop] {
         guarded("drawing a new window", [&] {

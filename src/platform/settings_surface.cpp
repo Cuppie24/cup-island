@@ -5,6 +5,7 @@
 #include <wrl.h>
 #include <WebView2.h>
 #include <string_view>
+#include <cwchar>
 #include <utility>
 
 namespace cup::platform {
@@ -37,6 +38,7 @@ HRESULT serve(ICoreWebView2Environment* env, ICoreWebView2WebResourceRequestedEv
         winrt::check_hresult(args->get_Request(&request));
         winrt::check_hresult(request->get_Uri(&uri.value));
         ComPtr<IStream> stream;
+        bool partial = false;
         std::wstring headers = L"Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Type: ";
         for (auto& file : files) {
             if (std::wstring(home) + file.path != uri.value) continue;
@@ -44,12 +46,38 @@ HRESULT serve(ICoreWebView2Environment* env, ICoreWebView2WebResourceRequestedEv
             if (!resource) break;
             auto bytes = static_cast<const BYTE*>(LockResource(LoadResource(nullptr, resource)));
             if (!bytes) break;
-            stream.Attach(SHCreateMemStream(bytes, SizeofResource(nullptr, resource)));
+            const DWORD size = SizeofResource(nullptr, resource);
+            DWORD begin = 0, end = size;
             headers += file.type;
+            // Chromium seeks by byte range, including the preview's initial position.
+            if (std::wstring_view(file.type) == L"audio/mpeg") {
+                headers += L"\r\nAccept-Ranges: bytes";
+                ComPtr<ICoreWebView2HttpRequestHeaders> fields;
+                Text range;
+                if (SUCCEEDED(request->get_Headers(&fields)) && SUCCEEDED(fields->GetHeader(L"Range", &range.value)) &&
+                    range.value && std::wstring_view(range.value).starts_with(L"bytes=")) {
+                    auto start = range.value + 6;
+                    wchar_t* sep = nullptr;
+                    auto first = std::wcstoul(start, &sep, 10);
+                    if (sep != start && *sep == L'-' && first < size) {
+                        auto last = sep[1] ? std::wcstoul(sep + 1, nullptr, 10) : size - 1;
+                        if (last >= first) {
+                            begin = first;
+                            if (last < size) end = last + 1;
+                            partial = true;
+                            headers += L"\r\nContent-Range: bytes " + std::to_wstring(begin) + L"-" +
+                                       std::to_wstring(end - 1) + L"/" + std::to_wstring(size);
+                        }
+                    }
+                }
+            }
+            headers += L"\r\nContent-Length: " + std::to_wstring(end - begin);
+            stream.Attach(SHCreateMemStream(bytes + begin, end - begin));
             break;
         }
         ComPtr<ICoreWebView2WebResourceResponse> response;
-        winrt::check_hresult(env->CreateWebResourceResponse(stream.Get(), stream ? 200 : 404, stream ? L"OK" : L"Not Found",
+        winrt::check_hresult(env->CreateWebResourceResponse(stream.Get(), !stream ? 404 : partial ? 206 : 200,
+                                                           !stream ? L"Not Found" : partial ? L"Partial Content" : L"OK",
                                                            stream ? headers.c_str() : L"", &response));
         return args->put_Response(response.Get());
     } catch (...) { return E_FAIL; }
@@ -59,6 +87,10 @@ HRESULT serve(ICoreWebView2Environment* env, ICoreWebView2WebResourceRequestedEv
 struct SettingsSurface::Page : std::enable_shared_from_this<Page> {
     HWND parent{};
     Action act;
+    std::function<void()> fallback;
+    winrt::Windows::System::DispatcherQueueTimer timeout{ nullptr };
+    bool failed = false;
+    bool painted = false;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> browser;
     std::string state;
@@ -70,9 +102,12 @@ struct SettingsSurface::Page : std::enable_shared_from_this<Page> {
 
     void fail(HRESULT error)
     {
+        if (failed) return;
+        failed = true;
         logLine("Settings: using the native list (WebView2 0x%08lx)", error);
         loaded = false;
         if (controller) controller->put_IsVisible(FALSE);
+        fallback();
     }
 
     void send()
@@ -87,13 +122,17 @@ struct SettingsSurface::Page : std::enable_shared_from_this<Page> {
             if (FAILED(args->get_Source(&from.value)) || !from.local() ||
                 FAILED(args->TryGetWebMessageAsString(&message.value)) || !message.value) return S_OK;
             auto text = winrt::to_string(winrt::hstring(message.value));
+            if (failed) return S_OK;
             if (text == "ready") {
                 loaded = true;
                 send();
+            } else if (loaded && text == "painted") {
+                painted = true;
+                timeout.Stop();
                 controller->put_IsVisible(shown);
                 if (shown && GetForegroundWindow() == parent)
                     controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
-            } else if (loaded) {
+            } else if (painted) {
                 auto note = act(text);
                 if (!note.empty()) browser->PostWebMessageAsString(winrt::to_hstring(note).c_str());
             }
@@ -144,15 +183,22 @@ struct SettingsSurface::Page : std::enable_shared_from_this<Page> {
     void start(const std::filesystem::path& profile)
     {
         auto weak = weak_from_this();
+        timeout = winrt::Windows::System::DispatcherQueue::GetForCurrentThread().CreateTimer();
+        timeout.IsRepeating(false);
+        timeout.Interval(std::chrono::seconds(5));
+        timeout.Tick([weak](auto&&, auto&&) {
+            if (auto page = weak.lock(); page && !page->painted) page->fail(HRESULT_FROM_WIN32(ERROR_TIMEOUT));
+        });
+        timeout.Start();
         auto created = Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
             [weak](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
                 auto self = weak.lock();
-                if (!self) return S_OK;
+                if (!self || self->failed) return S_OK;
                 if (FAILED(result) || !env) { self->fail(result); return S_OK; }
                 auto ready = Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
                     [weak, environment = ComPtr<ICoreWebView2Environment>(env)](HRESULT hr, ICoreWebView2Controller* child) -> HRESULT {
                         auto page = weak.lock();
-                        if (!page) return S_OK;
+                        if (!page || page->failed) return S_OK;
                         if (FAILED(hr) || !child) { page->fail(hr); return S_OK; }
                         try { page->attach(environment.Get(), child); }
                         catch (...) { page->fail(winrt::to_hresult()); }
@@ -167,18 +213,22 @@ struct SettingsSurface::Page : std::enable_shared_from_this<Page> {
     }
 };
 
-SettingsSurface::SettingsSurface(HWND parent, const std::filesystem::path& profile, Action act) : page_(std::make_shared<Page>())
+SettingsSurface::SettingsSurface(HWND parent, const std::filesystem::path& profile, Action act, std::function<void()> fallback)
+    : page_(std::make_shared<Page>())
 {
     page_->parent = parent;
     page_->act = std::move(act);
-    page_->start(profile);
+    page_->fallback = std::move(fallback);
+    try { page_->start(profile); }
+    catch (...) { page_->fail(winrt::to_hresult()); }
 }
 SettingsSurface::~SettingsSurface() = default;
-bool SettingsSurface::ready() const { return page_->loaded; }
+bool SettingsSurface::available() const { return !page_->failed; }
 void SettingsSurface::visible(bool shown)
 {
+    if (page_->shown == shown || page_->failed) return;
     page_->shown = shown;
-    if (page_->loaded) page_->controller->put_IsVisible(shown);
+    if (page_->painted) page_->controller->put_IsVisible(shown);
 }
 void SettingsSurface::sync(int top, std::string state)
 {

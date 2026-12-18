@@ -87,10 +87,11 @@ void LiquidGlass::draw()
         UINT left = part.left - static_cast<UINT>(shift.x), top = part.top - static_cast<UINT>(shift.y); // in the layer
         context_->CopySubresourceRegion(desktop_.get(), 0, left, top, 0, capture_.picture(), 0, &part);
         cachedRegion_ = part;
+        capture_.sampled(part);
         cachedFrame_ = capture_.generation();
         cachedBlur_ = blur;
 
-        // Blurred, a quarter the size: across, then down. Over that part and
+        // Downsample first, then blur at quarter resolution. Over that part and
         // a little more, so the glass never reads a pixel the blur didn't reach.
         LONG right = static_cast<LONG>(left + (part.right - part.left)), bottom = static_cast<LONG>(top + (part.bottom - part.top));
         D3D11_RECT quarter{ std::max(0L, static_cast<LONG>(left) / 4 - 2), std::max(0L, static_cast<LONG>(top) / 4 - 2),

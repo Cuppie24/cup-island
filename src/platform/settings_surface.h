@@ -11,13 +11,13 @@ namespace cup::platform {
 class SettingsSurface {
 public:
     using Action = std::function<std::string(const std::string&)>;
-    SettingsSurface(HWND parent, const std::filesystem::path& profile, Action act);
+    SettingsSurface(HWND parent, const std::filesystem::path& profile, Action act, std::function<void()> fallback);
     ~SettingsSurface();
     SettingsSurface(const SettingsSurface&) = delete;
     SettingsSurface& operator=(const SettingsSurface&) = delete;
     void sync(int top, std::string state);
     void visible(bool shown);
-    bool ready() const;
+    bool available() const;
 private:
     struct Page;
     std::shared_ptr<Page> page_;

@@ -243,7 +243,8 @@ WindowHit windowHitTest(const WindowScene& s, Vec2 point)
     for (const Placed& p : s.chrome) {
         auto* button = std::get_if<Button>(&p.item); // the title beside them is only text
         if (!button || !p.hitFrame.contains(point)) continue;
-        WindowPart part = button->actionId == kWindowClose ? WindowPart::Close : button->actionId == kWindowMaximize ? WindowPart::Maximize : WindowPart::Minimize;
+        WindowPart part = button->actionId == "window.theme" ? WindowPart::Theme :
+                          button->actionId == kWindowClose ? WindowPart::Close : button->actionId == kWindowMaximize ? WindowPart::Maximize : WindowPart::Minimize;
         return { part, Hit{ {}, p.key }, {} };
     }
     // A collapsible sidebar's toggle (decision 202): before the title bar, whose bottom its heading reaches into.

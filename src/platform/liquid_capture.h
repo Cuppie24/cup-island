@@ -38,6 +38,8 @@ public:
     ID3D11Texture2D* picture() const { return picture_.get(); } // the latest; none until the first frame
     Vec2 size() const { return { static_cast<float>(size_.Width), static_cast<float>(size_.Height) }; }
     std::uint64_t generation() const { return generation_; }
+    // Under guard, the screen pixels the renderer has already sampled.
+    void sampled(D3D11_BOX region) { sampled_ = region; }
     POINT origin() const { return origin_; } // the monitor's top left, screen pixels
 
 private:
@@ -45,6 +47,8 @@ private:
 
     HWND window_ = nullptr;
     bool leftOut_ = false;
+    bool reportsDamage_ = false;
+    D3D11_BOX sampled_{};
     POINT origin_{};
     std::uint64_t generation_ = 0; // unlike texture pointers, unique across frame-pool reuse
     winrt::Windows::Graphics::SizeInt32 size_{};
