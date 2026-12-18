@@ -428,9 +428,20 @@ void runMotionTests()
     float fringe = lens.liquidSpecular({-.5f, .62f, .7846f});
     expect(fringe <= 1 && near(fringe, lens.liquidSpecular({0, .62f, .7846f})),
            "liquid: partial edge pixels cannot amplify the reflection");
-    float maxWhite = lens.liquidTransmit(1,glass.glassLiquidDim)+glass.glassLiquidLipOpacity;
-    expect(maxWhite<.35f && lens.liquidTransmit(.25f,glass.glassLiquidDim)==glass.glassLiquidDim,
-           "liquid: white behind the brightest lip stays below 35%, shadows retain their colour");
+    float previous = 0;
+    bool readable = true;
+    for (int step = 0; step <= 255; ++step) {
+        float grey = step / 255.f;
+        float base = grey * lens.liquidTransmit(grey, glass.glassLiquidDim);
+        float highlight = lens.liquidHighlight(base, glass.glassLiquidLipOpacity);
+        readable &= base >= previous && base + highlight < .35f;
+        previous = base;
+    }
+    expect(readable && previous > .30f, "liquid: the centre brightens monotonically and the brightest lip stays below 35%");
+    expect(lens.liquidTransmit(.25f, glass.glassLiquidDim) >= .75f &&
+           lens.liquidHighlight(.20f, glass.glassLiquidLipOpacity) == glass.glassLiquidLipOpacity &&
+           lens.liquidHighlight(previous, glass.glassLiquidLipOpacity) < glass.glassLiquidLipOpacity,
+           "liquid: let darker scenes through with their full reflection and soften it on white");
 
     liquidShapeTests();
     springTests();

@@ -32,10 +32,12 @@ Bgr sample(const ImageData& src, float x, float y, int w, int h)
 void shade(uint8_t* out, Bgr rgb, float spec, const Tokens& t)
 {
     float lum = rgb.b * .0722f + rgb.g * .7152f + rgb.r * .2126f;
-    float transmit = profile::Lens{}.liquidTransmit(lum, t.glassLiquidDim);
+    profile::Lens lens;
+    float transmit = lens.liquidTransmit(lum, t.glassLiquidDim);
+    float highlight = lens.liquidHighlight(lum * transmit, t.glassLiquidLipOpacity);
     auto channel = [&](float c) {
         float col = std::clamp(lum + (c - lum) * t.glassLiquidSaturation, 0.f, 1.f);
-        return uint8_t(255 * std::clamp(col * transmit + spec, 0.f, 1.f));
+        return uint8_t(255 * std::clamp(col * transmit + highlight * spec, 0.f, 1.f));
     };
     out[0] = channel(rgb.b);
     out[1] = channel(rgb.g);
@@ -123,7 +125,7 @@ const ImageData& PreviewLens::liquid(Rect r, float radius, float ear, float scal
             c.b += (d.b - c.b) * clarity;
             c.g += (d.g - c.g) * clarity;
             c.r += (d.r - c.r) * clarity;
-            shade(&output_.bgra[4 * (y * w + x)], c, t.glassLiquidLipOpacity * lens.liquidSpecular(edge), t);
+            shade(&output_.bgra[4 * (y * w + x)], c, lens.liquidSpecular(edge), t);
         }
     }
     return output_;

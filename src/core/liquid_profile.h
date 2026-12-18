@@ -5,6 +5,8 @@
 
 // Shared by the pixel shader and the native Settings preview. Only scalar
 // arithmetic here so the same definition compiles as both C++ and HLSL.
+// Let darker colours through, compress bright backgrounds and use only
+// the remaining brightness below the readability limit for reflections.
 #define CUP_LIQUID_PROFILE \
 struct LiquidEdge { float depth, nx, ny; }; \
 LiquidEdge liquidEdge(float x, float y, float w, float h, float r, float topY, float ear) { \
@@ -40,7 +42,10 @@ float liquidSpecular(LiquidEdge edge) { \
     return l*l*l*l*d; \
 } \
 float liquidTransmit(float luminance, float dim) { \
-    return dim / (1.0f + max(0.0f, luminance - 0.40f) * 2.05f); \
+    return dim / (1.0f + max(0.0f, luminance - 0.375f) * 2.4f); \
+} \
+float liquidHighlight(float transmitted, float opacity) { \
+    return min(opacity, max(0.0f, 0.345f - transmitted)); \
 }
 namespace cup {
 namespace profile {

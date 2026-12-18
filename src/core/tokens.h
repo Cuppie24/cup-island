@@ -455,7 +455,7 @@ struct Tokens {
     float glassLiquidBlur = 8;
     float glassLiquidRim = 20;
     float glassLiquidBend = 34;
-    float glassLiquidDim = 0.64f;
+    float glassLiquidDim = 0.80f;
     float glassLiquidSaturation = 1.26f;
     float glassLiquidHighlightOpacity = 0.35f;
     float glassLiquidLipOpacity = 0.06f;

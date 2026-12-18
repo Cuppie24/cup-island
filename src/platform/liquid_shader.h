@@ -83,7 +83,9 @@ float4 ps(float4 at : SV_Position) : SV_Target
     }
     float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
     float3 tint = saturate(lerp(grey.xxx, c, light.x));
-    return float4(tint * liquidTransmit(grey, lens.w) + light.y * liquidSpecular(edge), 1);
+    float transmit = liquidTransmit(grey, lens.w);
+    float highlight = liquidHighlight(grey * transmit, light.y);
+    return float4(tint * transmit + highlight * liquidSpecular(edge), 1);
 }
 
 float4 tap(float2 uv) {
