@@ -15,6 +15,10 @@ constexpr const char* terms[] = {"Island style, notch, floating, hybrid, offset,
                                  "Global shortcuts, keys, hotkeys, keyboard, toggle island hiding",
                                  "Startup, start with Windows, diagnostic logs, support",
                                  "Version, check for updates, release history, download"};
+bool playerPage(int index)
+{
+    return index == 1 || index == 2; // Appearance and Music share one player.
+}
 std::string lower(std::string s)
 {
     for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
@@ -116,15 +120,27 @@ void Scene::wheel(float delta, Ms time)
 
 void Scene::navigate(int index)
 {
+    searching = false;
+    if (index == page && query.empty()) return;
+
+    const bool keepPlayer = preview.width > 0 && playerPage(index) && query.empty();
+    constexpr Ms duration{185};
+    tweens["arrival"] = {10, 0, now, duration};
+    if (!keepPlayer) {
+        open = true;
+        from = to = {};
+        tweens["playerArrival"] = tweens["arrival"];
+    }
+    else if (scroll > 0) {
+        // Return from the visible position, even halfway through a wheel scroll.
+        tweens["playerArrival"] = {slice(Part::Preview).offset, 0, now, duration};
+    }
+    // Otherwise leave even an in-flight entrance or morph on its original clock.
     page = index;
     scrollTo(0);
-    searching = false;
     query.clear();
     hover.clear();
     focus.clear();
-    open = true;
-    from = to = {};
-    tweens["arrival"] = {0, 1, now, Ms{185}};
 }
 void Scene::layout(Vec2 size, Ms time)
 {
@@ -187,7 +203,6 @@ void Scene::layout(Vec2 size, Ms time)
 
     slice(Part::Sidebar) = {{0, 0, bar + 1, h}, 0, marks.size()};
     const auto content = marks.size(), pageTargets = targets.size();
-    float arrival = 10 * (1 - animate("arrival", 1));
     float y = 19;
     text({x, y, w, 36}, query.empty() ? pages[page] : "Search results", ink, 24, 1);
     y += 49;
@@ -286,7 +301,7 @@ void Scene::layout(Vec2 size, Ms time)
         item(0xe765, "Hide shortcut", "Toggle hiding from anywhere", 150);
         button(s.keys.size() > 3 ? s.keys[3] : "Set shortcut", "hidekeys", 141);
     }
-    else if (page == 1 || page == 2) {
+    else if (playerPage(page)) {
         preview = {x, y, w, std::min(w * 9 / 16, 325.f)};
         y += preview.height + 12;
         if (page == 1) {
@@ -386,8 +401,12 @@ void Scene::layout(Vec2 size, Ms time)
     }
     limit = std::max(0.f, y + 22 - h);
     if (scroll > limit || scrolling.to > limit) scrollTo(std::min(scroll, limit));
-    const float offset = arrival - scroll;
+    // Only the new heading and controls enter again. During a return from
+    // scroll, keep them alongside the player so they cannot slide over it.
+    const float playerArrival = preview.width > 0 ? animate("playerArrival", 0) : 0.f;
+    const float offset = animate("arrival", 0) + std::min(0.f, playerArrival) - scroll;
     slice(Part::Content) = {{bar + 1, 0, size.x - bar - 1, h + limit}, content, marks.size(), offset};
+    for (auto i = pageTargets; i < targets.size(); ++i) targets[i].rect.y += offset;
 
     if (preview.width > 0) {
         // A hover in the sidebar must not pull playback into a full page redraw.
@@ -396,14 +415,15 @@ void Scene::layout(Vec2 size, Ms time)
         auto first = marks.size(), beforePlayer = targets.size();
         target(preview, "collapse");
         hero(preview);
-        slice(Part::Preview) = {preview, first, marks.size(), offset};
+        const float playerOffset = playerArrival - scroll;
+        slice(Part::Preview) = {preview, first, marks.size(), playerOffset};
         if (!playing || moving || s.confirm) playback = {};
-        if (playback.width > 0) slice(Part::Playback) = {playback, firstPlayback, lastPlayback, offset};
+        if (playback.width > 0) slice(Part::Playback) = {playback, firstPlayback, lastPlayback, playerOffset};
+        for (auto i = beforePlayer; i < targets.size(); ++i) targets[i].rect.y += playerOffset;
         moving |= otherMotion;
         // Keep keyboard traversal in visual order.
         std::rotate(targets.begin() + pageTargets, targets.begin() + beforePlayer, targets.end());
     }
-    for (auto i = pageTargets; i < targets.size(); ++i) targets[i].rect.y += offset;
     if (limit > 0) {
         thumb = {size.x - 7, 5 + scroll * (h - 10) / (h + limit), 4, (h - 10) * h / (h + limit)};
         Rect barPixels{thumb.x, 0, thumb.width, thumb.height};

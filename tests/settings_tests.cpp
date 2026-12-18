@@ -351,6 +351,11 @@ void settingsFrames()
     page.updatePlayback(Ms{1518});
     expect(page.needsFrames() && !band.empty() && band != snapshot(Part::Playback) && preview == snapshot(Part::Preview),
            "playing updates only the progress strip at display cadence");
+    page.navigate(2);
+    page.layout(size, Ms{1518});
+    expect(page.slice(Part::Content).offset > 0 && page.slice(Part::Preview).offset == 0 &&
+           page.slice(Part::Playback).offset == 0 && preview == snapshot(Part::Preview) && page.hit({495,301}) == "play",
+           "Appearance to Music moves only the new content, keeping the playing preview and its controls in place");
     page.state.wave = false;
     page.layout(size, Ms{1520});
     page.layout(size, Ms{2520});
@@ -363,6 +368,62 @@ void settingsFrames()
     page.layout(size, Ms{2600});
     expect(page.scroll == 32 && !page.needsFrames(), "reduced motion cancels wheel and wave animation");
     setTokens(saved);
+}
+
+void sharedSettingsPreview()
+{
+    using settings::Part;
+    settings::Scene page;
+    const Vec2 size{806,510};
+    page.state.style = 2;
+    page.state.glass = 2;
+    auto offset = [&] { return page.slice(Part::Preview).offset; };
+    page.layout(size, Ms{0});
+    page.navigate(0);
+    page.layout(size, Ms{500});
+    page.navigate(2);
+    page.layout(size, Ms{555});
+    float entering = offset();
+    expect(page.open && entering > 0 && entering == page.slice(Part::Content).offset, "fresh Music visit brings in the expanded player");
+    page.navigate(1);
+    page.layout(size, Ms{555});
+    expect(offset() == entering && page.slice(Part::Content).offset > entering, "switching mid-entrance keeps the original preview timeline");
+    page.layout(size, Ms{700});
+    expect(offset() == 0 && page.moving, "the shared preview settles while the new page finishes entering");
+    page.layout(size, Ms{900});
+    page.navigate(1);
+    page.layout(size, Ms{901});
+    expect(!page.needsFrames(), "selecting the current page does not replay the entrance");
+
+    page.scrollTo(60);
+    page.layout(size, Ms{1000});
+    float scrolled = offset();
+    page.navigate(2);
+    page.layout(size, Ms{1000});
+    expect(scrolled < 0 && offset() == scrolled, "switching from a scrolled page starts at the visible preview position");
+    page.layout(size, Ms{1080});
+    expect(offset() > scrolled && offset() < 0 && page.hit({495,301+offset()}) == "play",
+           "the player returns to the top with its click targets");
+    page.layout(size, Ms{1300});
+    expect(offset() == 0 && !page.needsFrames(), "return from scroll settles without a second entrance");
+
+    page.expand(false);
+    page.layout(size, Ms{1400});
+    auto uninterrupted = page;
+    page.layout(size, Ms{1440});
+    page.navigate(1);
+    for (int ms : {1440, 1460, 1510, 1700, 2400}) {
+        page.layout(size, Ms{ms});
+        uninterrupted.layout(size, Ms{ms});
+        auto a = page.pixelsFor(Part::Preview)[0], b = uninterrupted.pixelsFor(Part::Preview)[0];
+        expect(!page.open && offset() == 0 && !a.empty() && std::equal(a.begin(), a.end(), b.begin(), b.end()),
+               "changing pages during a collapse preserves every preview frame");
+    }
+    page.query = "music";
+    page.layout(size, Ms{2500});
+    page.navigate(2);
+    page.layout(size, Ms{2500});
+    expect(page.open && offset() > 0 && page.query.empty(), "a search result opens a fresh preview");
 }
 
 void previewRefraction()
@@ -435,9 +496,12 @@ void nativeScene()
     expect(page.playback.width < 30 && page.lastPlayback-page.firstPlayback==tokens().waveformBarCount, "native Settings: only pill bars need playback frames");
     page.updatePlayback(Ms{1700});
     page.navigate(2);
-    page.layout(viewport, Ms{2000});
-    page.layout(viewport, Ms{3100});
-    expect(page.open && action("wave:0") && action("fade:0") && action("play"), "native Settings: Music opens expanded");
+    page.layout(viewport, Ms{1750});
+    expect(!page.open && page.playing && !action("play") && page.playback.width > 0,
+           "native Settings: Music keeps a deliberately collapsed shared pill playing");
+    page.expand(true);
+    for (int ms = 1750; ms <= 3100; ms += 16) page.layout(viewport, Ms{ms});
+    expect(page.open && action("wave:0") && action("fade:0") && action("play"), "native Settings: Music controls remain available after expanding");
     expect(page.playback.height > 27 && page.playback.height <= 28 && page.lastPlayback-page.firstPlayback==5, "native Settings: update just the playhead strip");
     page.position = 42;
     page.updatePlayback(Ms{3200});
@@ -523,6 +587,7 @@ void runSettingsTests()
     interactiveSettings();
     nativeScene();
     settingsFrames();
+    sharedSettingsPreview();
     previewRefraction();
     updatesAndVersion();
     startupAndDisplays();
