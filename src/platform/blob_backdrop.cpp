@@ -184,11 +184,11 @@ void Blob::fadeGlow(Ms duration)
     // The desktop pill catches light on opposite corners. Only a file
     // picker needs a continuous outline against the dialog (decision 181).
     Color top = clear(t.glassRimColor), bottom = top;
-    if (t.glass && !floating_) bottom = look.edge.a > 0 ? look.edge : glassRimAt(t, true);
+    if (!liquidShown_ && t.glass && !floating_) bottom = look.edge.a > 0 ? look.edge : glassRimAt(t, true);
     if (t.glass && !handle_ && floating_ && !floatingDesktop_) top = bottom = t.pickerOutlineColor;
     fadeColor(rimTop_, top, duration);
     fadeColor(rimBottom_, bottom, duration);
-    fadeShine(floatingShine_, t.glass && !handle_ && floatingDesktop_ ? t.glassLiquidHighlightOpacity : 0.0f, duration);
+    fadeShine(floatingShine_, !liquidShown_ && t.glass && !handle_ && floatingDesktop_ ? t.glassLiquidHighlightOpacity : 0.0f, duration);
 }
 
 void Blob::setCard(bool on)

@@ -102,6 +102,8 @@ add_library(cup_providers STATIC
     src/providers/pomodoro/todo_list.cpp
     src/providers/system/settings_window.cpp
     src/providers/system/settings_page.cpp
+    src/providers/system/settings_scene.cpp
+    src/providers/system/settings_hero.cpp
     src/providers/system/settings_provider.cpp
     src/providers/system/system_panels.cpp
     src/providers/system/window_theme.cpp
@@ -202,6 +204,7 @@ if(CUP_BUILD_TESTS)
     if(WIN32)
         add_executable(liquid_shader_test tests/liquid_shader_test.cpp)
         target_link_libraries(liquid_shader_test PRIVATE d3dcompiler)
+        target_include_directories(liquid_shader_test PRIVATE src)
         add_test(NAME liquid_shader COMMAND liquid_shader_test)
     endif()
 endif()
@@ -242,21 +245,14 @@ if(WIN32)
     configure_file(src/app/cup_version.h.in "${CMAKE_BINARY_DIR}/generated/cup_version.h" @ONLY)
     message(STATUS "Cup Island version: ${CUP_APP_VERSION}")
 
-    # SDK only. The WebView2 runtime is optional and only opened by Settings.
-    set(wv_root "${CMAKE_BINARY_DIR}/webview2")
-    if(NOT EXISTS "${wv_root}/build/native/include/WebView2.h")
-        file(DOWNLOAD
-            "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg"
-            "${wv_root}.zip" TLS_VERIFY ON
-            EXPECTED_HASH SHA256=ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74)
-        file(ARCHIVE_EXTRACT INPUT "${wv_root}.zip" DESTINATION "${wv_root}")
-    endif()
     file(GLOB settings_files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/assets/settings/*")
     set_source_files_properties(assets/settings.rc PROPERTIES OBJECT_DEPENDS "${settings_files}")
 
     add_executable(CupIsland
         assets/settings.rc
         src/platform/settings_surface.cpp
+        src/platform/settings_paint.cpp
+        src/platform/settings_media.cpp
         assets/cup_island.rc
         src/app/file_picker.cpp
         src/app/keyboard_input.cpp
@@ -345,8 +341,8 @@ if(WIN32)
     set_source_files_properties(assets/cup_island.rc PROPERTIES OBJECT_DEPENDS
         "${CMAKE_SOURCE_DIR}/assets/cup_island.ico;${CMAKE_SOURCE_DIR}/assets/productivity.ico;${CMAKE_SOURCE_DIR}/assets/grab.cur;${CMAKE_SOURCE_DIR}/assets/grabbing.cur")
     target_include_directories(CupIsland PRIVATE "${CMAKE_BINARY_DIR}/generated") # cup_version.h, for the code and the .rc
-    target_include_directories(CupIsland PRIVATE "${wv_root}/build/native/include" "${CMAKE_SOURCE_DIR}/assets")
-    target_link_libraries(CupIsland PRIVATE "${wv_root}/build/native/x64/WebView2LoaderStatic.lib" Shlwapi Version
+    target_include_directories(CupIsland PRIVATE "${CMAKE_SOURCE_DIR}/assets")
+    target_link_libraries(CupIsland PRIVATE Windowscodecs Comctl32 Shlwapi Version
         cup_providers WindowsApp CoreMessaging User32 Advapi32 Ole32 OleAut32 Dbghelp d3d11 d3dcompiler d2d1 dxguid dwrite dxgi dwmapi shell32 Shcore wevtapi)
     # Release: a GUI app, no console window (quit from the tray icon). Debug keeps
     # the console for the log. mainCRTStartup lets main() stay the entry point.

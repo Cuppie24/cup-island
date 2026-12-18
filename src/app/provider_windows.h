@@ -5,6 +5,7 @@
 // a key or the wheel means is core's (windowHitTest) and the registry's.
 
 #include "core/layout.h"
+#include "providers/system/settings_scene.h"
 #include "core/open_windows.h"
 #include "platform/graphics_device.h"
 #include "platform/win.h"
@@ -32,7 +33,7 @@ struct WindowHooks {
     // A key in a window, before anything else: true if it was taken (Settings
     // recording a shortcut's new keys from its own window, decision 032).
     std::function<bool(const WindowKey& window, WPARAM key)> takeKey;
-    std::function<std::string(bool)> settingsState;
+    std::function<SettingsState(bool)> settingsState;
     std::function<std::string(const std::string&)> settingsAction;
     std::function<void(bool)> lightWindows;
 };

@@ -330,8 +330,7 @@ void interactiveSettings()
     settings.pageAction("fade:0");
     settings.pageAction("wave:0");
     auto state = settings.pageState(true);
-    expect(state.find("\"style\":2") != std::string::npos && state.find("\"gap\":18") != std::string::npos &&
-           state.find("\"window\":1") != std::string::npos && speed == FadeSpeed::Slow && !wave,
+    expect(state.style == 2 && state.gap == 18 && state.light && speed == FadeSpeed::Slow && !wave,
            "settings page: valid choices round-trip through the provider, malformed ones are ignored");
     settings.pageAction("glass:2");
     expect(glass == GlassStyle::Frosted && !host.questions.empty(), "settings page: Liquid needs confirmation");
@@ -340,11 +339,11 @@ void interactiveSettings()
     settings.pageAction("edit:1");
     expect(recording, "settings page: record keys");
     settings.pageAction("key:Ctrl+Alt+J");
-    expect(!recording && settings.pageState(false).find("Ctrl+Alt+J") != std::string::npos, "settings page: key saved");
+    expect(!recording && settings.pageState(false).keys.at(1) == "Ctrl+Alt+J", "settings page: key saved");
     settings.pageAction("resetkeys");
-    expect(settings.pageState(false).find("Ctrl+Alt+J") == std::string::npos, "settings page: restore defaults");
+    expect(settings.pageState(false).keys.at(1) != "Ctrl+Alt+J", "settings page: restore defaults");
     settings.pageAction("undokeys");
-    expect(settings.pageState(false).find("Ctrl+Alt+J") != std::string::npos, "settings page: undo restores the saved keys");
+    expect(settings.pageState(false).keys.at(1) == "Ctrl+Alt+J", "settings page: undo restores the saved keys");
     settings.onWindowClosed(kSettingsWindowId);
     settings.pageAction("wave:1");
     expect(!wave, "settings page: stale messages ignored");

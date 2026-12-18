@@ -1,25 +1,22 @@
 #pragma once
-// Optional child surface for the host's Settings window. The normal window
-// remains usable if the WebView2 runtime is missing (decision 104).
-#include "platform/win.h"
-#include <filesystem>
+// Native client of a provider window. Shares the island's graphics device.
+#include "platform/graphics_device.h"
+#include "providers/system/settings_scene.h"
 #include <functional>
 #include <memory>
-#include <string>
 
 namespace cup::platform {
 class SettingsSurface {
 public:
     using Action = std::function<std::string(const std::string&)>;
-    SettingsSurface(HWND parent, const std::filesystem::path& profile, Action act, std::function<void()> fallback);
+    SettingsSurface(HWND parent, GraphicsDevice& device, wuc::Compositor const& compositor, wuc::ContainerVisual const& root, Action act);
     ~SettingsSurface();
     SettingsSurface(const SettingsSurface&) = delete;
     SettingsSurface& operator=(const SettingsSurface&) = delete;
-    void sync(int top, std::string state);
+    void sync(int top, SettingsState state);
     void visible(bool shown);
-    bool available() const;
 private:
     struct Page;
-    std::shared_ptr<Page> page_;
+    std::unique_ptr<Page> page_;
 };
-}
+} // namespace cup::platform

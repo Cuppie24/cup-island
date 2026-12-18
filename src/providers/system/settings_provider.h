@@ -10,6 +10,7 @@
 // so this stays pure and is tested on Linux. The window itself: settings_window.h.
 
 #include "core/provider.h"
+#include "providers/system/settings_scene.h"
 #include "core/shortcuts.h"
 #include "providers/system/settings_window.h"
 
@@ -97,7 +98,7 @@ public:
     void refresh();
     void toggleHide();
     // Local settings page. Only named settings and bounded choices cross the boundary.
-    std::string pageState(bool light) const;
+    SettingsState pageState(bool light) const;
     std::string pageAction(const std::string& message);
     void setLightWindows(bool light);
     // A key pressed while captureKeys is on: the new keys for the shortcut

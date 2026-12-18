@@ -4,6 +4,10 @@
 // shape it is, and from that where in the desktop's picture to look. Its
 // numbers were tuned on a copy of it run in a browser (decision 165).
 
+#include "core/liquid_profile.h"
+
+#define CUP_HLSL_EXPAND(...) #__VA_ARGS__
+#define CUP_HLSL(...) CUP_HLSL_EXPAND(__VA_ARGS__)
 namespace cup::platform {
 
 // Mirrors the shader's Params, register for register.
@@ -21,7 +25,7 @@ struct LiquidParams {
 
 inline constexpr char kLiquidShader[] = R"hlsl(
 Texture2D desktop : register(t0);
-Texture2D detail : register(t1);
+
 SamplerState clamped : register(s0);
 cbuffer Params : register(b0) {
     float4 screen;
@@ -42,7 +46,7 @@ float4 vs(uint id : SV_VertexID) : SV_Position
     return float4(corner * float2(2, -2) + float2(-1, 1), 0, 1);
 }
 
-// Clamp the sharp taps to the capture. At the screen edge reflect the
+// Clamp the filtered taps to the capture. At the screen edge reflect the
 // scene back into the lip, instead of stretching the outer pixel into a line.
 float2 scene(float2 pointPx)
 {
@@ -50,48 +54,48 @@ float2 scene(float2 pointPx)
     return clamp(2 * edge - pointPx, blur.xy, blur.zw) / screen.xy;
 }
 
+)hlsl" CUP_HLSL(CUP_LIQUID_PROFILE) R"hlsl(
+
 float4 ps(float4 at : SV_Position) : SV_Target
 {
-    // Only the open card refracts. Its rounded rectangle gives both depth
-    // and the analytic normal, no neighbouring distance queries. Composition
-    // clips the exact silhouette, including the two flared ears.
-    float2 p = at.xy;
-    float2 halfBox = shape[0].zw * 0.5;
-    float2 local = p - shape[0].xy - halfBox;
-    float2 q = abs(local) - halfBox + radius.x;
-    float2 corner = max(q, 0);
-    float len = length(corner);
-    float depth = radius.x - len - min(max(q.x, q.y), 0);
-    float flare = max(ears.x, ears.y);
-    float share = flare > 0 ? smoothstep(0, max(0.001, 3 * flare), p.y - tops.x) : 1;
-    float t = saturate(1 - max(depth, 0) / max(lens.y, 0.001));
-    float bend = t * t * share;
-    float3 c = desktop.SampleLevel(clamped, p / screen.xy, 0).rgb;
-    [branch] if (bend > 0 && lens.y > 0) {
-        float2 axis = q.x > q.y ? float2(1, 0) : float2(0, 1);
-        float2 n = sign(local) * (len > 0 ? corner / max(len, 0.001) : axis);
-        float2 offset = n * lens.z * bend;
+    float2 p = at.xy, local = p - shape[0].xy;
+    float ear = local.x < shape[0].z * .5 ? ears.x : ears.y;
+    LiquidEdge edge = liquidEdge(local.x, local.y, shape[0].z, shape[0].w,
+                                 radius.x, p.y - tops.x, ear);
+    float t = saturate(1 - edge.depth / max(lens.y, .001));
+    float2 offset = float2(edge.nx, edge.ny) * lens.z * t * t;
+    float2 ray = p + offset;
+    float3 c = desktop.SampleLevel(clamped, scene(ray), 0).rgb;
+    [branch] if (t > 0 && light.z > 0) {
         float2 split = offset * light.z;
-        float2 ray = p + offset;
-        float3 sharp;
-        sharp.r = detail.SampleLevel(clamped, scene(ray + split), 0).r;
-        sharp.g = detail.SampleLevel(clamped, scene(ray), 0).g;
-        sharp.b = detail.SampleLevel(clamped, scene(ray - split), 0).b;
-        c = lerp(c, sharp, smoothstep(0, 0.58, t) * share);
+        c.r = desktop.SampleLevel(clamped, scene(ray + split), 0).r;
+        c.b = desktop.SampleLevel(clamped, scene(ray - split), 0).b;
     }
     float grey = dot(c, float3(0.2126, 0.7152, 0.0722));
-    // Transmit more of the original scene at the edge. No additive white.
-    return float4(saturate(lerp(grey.xxx, c, light.x) * (lens.w + light.y * bend)), 1);
+    float3 tint = saturate(lerp(grey.xxx, c, light.x));
+    return float4(tint * liquidTransmit(grey, lens.w) + light.y * liquidSpecular(edge), 1);
+}
+
+float4 tap(float2 uv) {
+    return desktop.SampleLevel(clamped, clamp(uv, screen.xy, screen.zw), 0);
 }
 
 float4 blurps(float4 at : SV_Position) : SV_Target
 {
     float2 uv = at.xy / quarter.xy;
     float2 d = blur.xy;
+    if (quarter.z > 0) {
+        // A normalized 9-tap Gaussian in five bilinear reads. At quarter
+        // resolution this includes the centre as well as both neighbours.
+        float2 a = d * 1.384615, b = d * 3.230769;
+        return .227027 * tap(uv) + .316216 * (tap(uv+a) + tap(uv-a))
+                                 + .0702705 * (tap(uv+b) + tap(uv-b));
+    }
     float2 e = float2(d.x, -d.y);
-    return 0.25 * (desktop.SampleLevel(clamped, uv + d, 0) + desktop.SampleLevel(clamped, uv - d, 0)
-                 + desktop.SampleLevel(clamped, uv + e, 0) + desktop.SampleLevel(clamped, uv - e, 0));
+    return 0.25 * (tap(uv+d) + tap(uv-d) + tap(uv+e) + tap(uv-e));
 }
 )hlsl";
+#undef CUP_HLSL
+#undef CUP_HLSL_EXPAND
 
 } // namespace cup::platform

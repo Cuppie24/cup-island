@@ -55,6 +55,7 @@ void Blob::showLiquid(bool on)
     // A quick crossfade with the frosted glass under it: the two differ in
     // blur and brightness, and a cut between them showed.
     Ms duration = tokens().hoverFadeDuration;
+    fadeGlow(duration); // the shader owns the liquid edge
     if (liquidGlass_) fadeTo(compositor_, liquidGlass_, on ? 1.0f : 0.0f, duration);
     logLine("glass: a shape shows %s", on ? "liquid glass" : "the frosted glass");
     if (glassLook_ == Look::Plain) applyGlass(duration); // the tint over a plain blur is stronger than over liquid glass

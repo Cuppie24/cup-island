@@ -48,7 +48,7 @@ enum class FadeSpeed { Fast, Medium, Slow };
 enum class Transparency { Low, Medium, High };
 
 // Which glass (decision 165): Frosted is Windows' blurred desktop (decision
-// 089); Liquid bends a sharp picture of it along the island's edge.
+// 089); Liquid bends a filtered picture of it along the island's edge.
 enum class GlassStyle { Frosted, Liquid };
 
 struct Tokens {
@@ -452,13 +452,13 @@ struct Tokens {
     Ms glassLiquidInterval{ 33 }; // ask Windows for at most ~30 desktop updates/s (morphs remain display-paced)
     float glassLiquidDispersion = 0.033f;
     float glassLiquidControlOpacity = 0.28f;
-    float glassLiquidBlur = 4;
-    float glassLiquidRim = 31;
-    float glassLiquidBend = 93;
-    float glassLiquidDim = 0.56f;
+    float glassLiquidBlur = 7;
+    float glassLiquidRim = 14;
+    float glassLiquidBend = 26;
+    float glassLiquidDim = 0.55f;
     float glassLiquidSaturation = 1.26f;
     float glassLiquidHighlightOpacity = 0.35f;
-    float glassLiquidLipOpacity = 0.28f;
+    float glassLiquidLipOpacity = 0.06f;
     // What's on glass, frosted or liquid (decision 175), has a shiny edge: a hairline round two of its
     // corners, the top left and the bottom right, this bright at its
     // brightest (liquidShine): a control's, and fainter, a

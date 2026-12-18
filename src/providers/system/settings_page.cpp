@@ -1,5 +1,5 @@
 #include "providers/system/settings_provider.h"
-#include "indexer/json.h"
+
 
 #include <algorithm>
 #include <charconv>
@@ -8,21 +8,11 @@ namespace cup {
 namespace {
 namespace P = settings_action;
 
-std::string quote(const std::string& s)
+std::vector<std::string> keys(const Bindings& bindings)
 {
-    std::string out;
-    indexer::appendJsonString(out, s);
+    std::vector<std::string> out;
+    for (const Binding& b : bindings) out.push_back(chordText(b.chord));
     return out;
-}
-
-std::string keys(const Bindings& bindings)
-{
-    std::string out = "[";
-    for (const Binding& b : bindings) {
-        if (out.size() > 1) out += ",";
-        out += quote(chordText(b.chord));
-    }
-    return out + "]";
 }
 
 std::string status(const UpdateNote& note)
@@ -40,47 +30,42 @@ std::string status(const UpdateNote& note)
 } // namespace
 
 // The provider owns the preferences, including any changes from outside the page.
-std::string SettingsProvider::pageState(bool light) const
+SettingsState SettingsProvider::pageState(bool light) const
 {
-    std::string json = "{";
-    auto field = [&](const char* name, std::string value) {
-        if (json.size() > 1) json += ',';
-        json += quote(name) + ":" + value;
-    };
-    auto flag = [&](const char* name, bool value) { field(name, value ? "true" : "false"); };
-    field("style", std::to_string(static_cast<int>(style_)));
-    field("gap", std::to_string(offset_));
-    field("tabs", tabsOnTop_ ? "0" : "1");
-    field("themeName", quote(theme_));
-    field("glass", !hooks_.setGlass || !glass_ ? "0" : liquid_ ? "2" : "1");
-    field("glassMax", !hooks_.setGlass ? "0" : hooks_.setGlassStyle ? "2" : "1");
-    field("opacity", std::to_string(static_cast<int>(transparency_)));
-    field("fade", std::to_string(2 - static_cast<int>(fadeSpeed_)));
-    field("window", light ? "1" : "2");
-    flag("idle", visibility_.idle);
-    flag("wave", musicWave_);
-    flag("cover", coverColours_);
-    flag("compact", compactColours_);
-    flag("start", hooks_.startsWithWindows && hooks_.startsWithWindows());
-    field("keys", keys(shortcuts_));
-    field("defaults", keys(defaultBindings()));
-    int record = -1;
+    SettingsState s;
+    s.style = static_cast<int>(style_);
+    s.gap = offset_;
+    s.tabs = tabsOnTop_ ? 0 : 1;
+    s.themeName = theme_;
+    s.glass = !hooks_.setGlass || !glass_ ? 0 : liquid_ ? 2 : 1;
+    s.glassMax = !hooks_.setGlass ? 0 : hooks_.setGlassStyle ? 2 : 1;
+    s.opacity = static_cast<int>(transparency_);
+    s.fade = 2 - static_cast<int>(fadeSpeed_);
+    s.light = light;
+    s.idle = visibility_.idle;
+    s.wave = musicWave_;
+    s.cover = coverColours_;
+    s.compact = compactColours_;
+    s.start = hooks_.startsWithWindows && hooks_.startsWithWindows();
+    s.keys = keys(shortcuts_);
+    s.defaults = keys(defaultBindings());
     for (std::size_t i = 0; i < commands().size(); ++i)
-        if (recording_ == commands()[i].command) record = static_cast<int>(i);
-    field("record", std::to_string(record));
-    field("note", quote(recording_ ? "" : shortcutNote_));
-    flag("undo", beforeReset_.has_value());
-    field("version", quote(hooks_.version));
-    field("status", quote(status(updateNote_)));
-    flag("checking", updateNote_.checking);
-    flag("canCheck", static_cast<bool>(hooks_.checkForUpdates));
-    flag("notes", hooks_.openPage && (!hooks_.version.empty() || (offer_ && !offer_->page.empty())));
-    field("offer", quote(offer_ ? offer_->version : ""));
-    flag("installing", offer_ && offer_->stage == UpdateStage::Installing);
-    flag("mandatory", offer_ && offer_->mandatory);
-    flag("download", offer_ && offer_->stage == UpdateStage::Failed && !offer_->download.empty());
-    field("problem", quote(offer_ ? offer_->problem : ""));
-    return json + "}";
+        if (recording_ == commands()[i].command) s.record = static_cast<int>(i);
+    s.note = recording_ ? "" : shortcutNote_;
+    s.undo = beforeReset_.has_value();
+    s.version = hooks_.version;
+    s.status = status(updateNote_);
+    s.checking = updateNote_.checking;
+    s.canCheck = static_cast<bool>(hooks_.checkForUpdates);
+    s.notes = hooks_.openPage && (!hooks_.version.empty() || (offer_ && !offer_->page.empty()));
+    if (offer_) {
+        s.offer = offer_->version;
+        s.installing = offer_->stage == UpdateStage::Installing;
+        s.mandatory = offer_->mandatory;
+        s.download = offer_->stage == UpdateStage::Failed && !offer_->download.empty();
+        s.problem = offer_->problem;
+    }
+    return s;
 }
 
 void SettingsProvider::setLightWindows(bool light)

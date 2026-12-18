@@ -95,6 +95,7 @@ public:
     enum class Grab { None, Open, Closed };
     void setGrabCursor(Grab grab);
 
+    wuc::ContainerVisual root() const { return root_; }
     HWND hwnd() const { return hwnd_; }
     Rect frame() const { return normal_; } // where it is on screen, px (its restored place when maximized or minimized)
     Vec2 clientSize() const;

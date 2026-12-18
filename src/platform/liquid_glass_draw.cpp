@@ -101,10 +101,23 @@ void LiquidGlass::draw()
         // Four bilinear reads average each 4x4 block, only over the crop.
         p.blur[0] = 1.0f / layerSize_.cx;
         p.blur[1] = 1.0f / layerSize_.cy;
+        p.screen[0] = (left + .5f) * p.blur[0];
+        p.screen[1] = (top + .5f) * p.blur[1];
+        p.screen[2] = (right - .5f) * p.blur[0];
+        p.screen[3] = (bottom - .5f) * p.blur[1];
         pass(across_.target.get(), smallSize_, quarter, blur_.get(), view_.get(), p);
-        p.blur[0] = (blur / 4) / p.quarter[0];
-        p.blur[1] = (blur / 4) / p.quarter[1];
+        p.quarter[2] = 1;
+        p.screen[0] = (quarter.left + .5f) / p.quarter[0];
+        p.screen[1] = (quarter.top + .5f) / p.quarter[1];
+        p.screen[2] = (quarter.right - .5f) / p.quarter[0];
+        p.screen[3] = (quarter.bottom - .5f) / p.quarter[1];
+        const float step = blur / (4 * 1.69f);
+        p.blur[0] = step / p.quarter[0];
+        p.blur[1] = 0;
         pass(blurred_.target.get(), smallSize_, quarter, blur_.get(), across_.view.get(), p);
+        p.blur[0] = 0;
+        p.blur[1] = step / p.quarter[1];
+        pass(across_.target.get(), smallSize_, quarter, blur_.get(), blurred_.view.get(), p);
     }
 
     ID3D11RenderTargetView* target = target_.get();
@@ -131,11 +144,7 @@ void LiquidGlass::draw()
         p.lens[3] = std::clamp(t.glassLiquidDim, 0.0f, 1.0f);
         p.light[0] = std::max(t.glassLiquidSaturation, 0.0f);
         p.light[1] = std::clamp(t.glassLiquidLipOpacity, 0.0f, 1.0f);
-        ID3D11ShaderResourceView* detail = view_.get();
-        context_->PSSetShaderResources(1, 1, &detail);
-        pass(target, layerSize_, scissor, pixel_.get(), blurred_.view.get(), p);
-        detail = nullptr;
-        context_->PSSetShaderResources(1, 1, &detail);
+        pass(target, layerSize_, scissor, pixel_.get(), across_.view.get(), p);
     }
     // No waiting for the screen: a frame the compositor doesn't get to is replaced by the next.
     winrt::check_hresult(swapChain_->Present(0, 0));

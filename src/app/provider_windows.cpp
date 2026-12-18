@@ -188,7 +188,7 @@ void relayout(Shown& s)
     }
     Ms now = g_hooks.now();
     bool maximized = s.window->maximized();
-    if (s.settings && s.settings->available()) {
+    if (s.settings) {
         // Only lay out native chrome. Drawing the old settings list while the
         // page starts causes a flash and paints rows no one can interact with.
         OpenWindow shell;
@@ -197,8 +197,7 @@ void relayout(Shown& s)
         shell.content.title = w->content.title;
         s.scene = windowLayout(shell, s.window->clientSize(), 0, now, g_hooks.measure);
         auto data = g_hooks.settingsState(pale(windowColours().islandColor));
-        data.pop_back();
-        data += w->dialog ? ",\"confirm\":true}" : ",\"confirm\":false}";
+        data.confirm = bool(w->dialog);
         s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));
         WindowColours colours;
         s.window->draw(s.scene, now);
@@ -812,7 +811,7 @@ void openWindowFor(const OpenWindow& w)
     bool onTop = w.spec.keepOnTop;
     if (key.providerId == kSettingsPanelId && key.windowId == kSettingsWindowId && g_hooks.settingsState) {
         s.settings = std::make_unique<platform::SettingsSurface>(
-            s.window->hwnd(), g_hooks.placesFile.parent_path() / L"SettingsView",
+            s.window->hwnd(), *g_hooks.device, g_hooks.compositor, s.window->root(),
             [key](const std::string& msg) -> std::string {
                 Shown* current = find(key);
                 if (!current || !g_hooks.registry) return {};
@@ -827,7 +826,7 @@ void openWindowFor(const OpenWindow& w)
                 std::string reply = g_hooks.settingsAction(msg);
                 syncWindows();
                 return reply;
-            }, syncWindows);
+            });
     }
     auto draw = [key, onTop] {
         guarded("drawing a new window", [&] {
