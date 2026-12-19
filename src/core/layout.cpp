@@ -359,20 +359,20 @@ Scene standingOn(Scene scene, float floor)
 
 Rect pillHitBounds(const Scene& scene)
 {
-    if (scene.handle && !scene.lifted) return { scene.offset.x, 0, scene.size.x, 2 * scene.offset.y + scene.size.y };
-    float top = scene.floatingDesktop && !scene.lifted && scene.mode != Mode::Hidden ? 0 : scene.offset.y;
-    return { scene.offset.x, top, scene.size.x, scene.size.y + (scene.offset.y - top) };
+    Rect bounds{ scene.offset.x, scene.offset.y, scene.size.x, scene.size.y };
+    if (scene.lifted) return bounds;
+    if (scene.handle) bounds.height += scene.offset.y; // Extra grab area below the thin handle.
+    // Only the docked handle and an open floating card use the gap above.
+    if ((scene.handle && !scene.floatingDesktop) || (scene.floatingDesktop && scene.collapseZone)) {
+        bounds.height += bounds.y;
+        bounds.y = 0;
+    }
+    return bounds;
 }
 
 Rect bubbleHitBounds(const Scene& scene)
 {
-    if (!scene.bubble) return {};
-    Rect frame = scene.bubble->frame;
-    if (scene.floatingDesktop) {
-        frame.height += frame.y;
-        frame.y = 0;
-    }
-    return frame;
+    return scene.bubble ? scene.bubble->frame : Rect{};
 }
 
 Rect interactiveBounds(const Scene& scene)

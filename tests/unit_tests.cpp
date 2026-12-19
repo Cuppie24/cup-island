@@ -61,8 +61,14 @@ void runUnitTests()
     {
         IslandState floating = reduce(idle, IslandStyleChanged{ IslandStyle::Floating }, Ms{ 0 });
         Scene pill = layout(floating, Ms{ 0 });
-        expect(pillHitBounds(pill).contains({ pill.offset.x + pill.size.x / 2, 0 }) && pill.offset.y > 0,
-               "floating: the top pixel opens the pill without moving its artwork");
+        expect(pillHitBounds(scene).contains({ scene.offset.x + scene.size.x / 2, 0 }), "notch: the top pixel opens the pill");
+        float centreX = pill.offset.x + pill.size.x / 2;
+        expect(pill.offset.y > 0 && interactiveBounds(pill).y == pill.offset.y &&
+               !pillHitBounds(pill).contains({ centreX, pill.offset.y - 1 }) &&
+               pillHitBounds(pill).contains({ centreX, pill.offset.y }),
+               "floating: clicks pass through the gap right up to the pill");
+        Scene line = layout(reduce(floating, IslandVisibility{ true, false }, Ms{ 0 }), Ms{ 0 });
+        expect(line.handle && interactiveBounds(line).y == line.offset.y, "floating: the gap above the hidden pill's handle is clear");
         IslandState hidden = floating;
         hidden.hidden = true;
         expect(interactiveBounds(layout(hidden, Ms{ 0 })).height == 0, "hidden: no invisible target at the top");
@@ -73,13 +79,13 @@ void runUnitTests()
                split.bubble->frame.x == split.offset.x + split.size.x + tokens().bubbleGap,
                "floating: the bubble lines up beside the pill without flares");
         Rect hit = pillHitBounds(split);
-        expect(interactiveBounds(split).y == 0 && hit.contains({ split.offset.x, 0 }) &&
-               hit.height == split.size.y + split.offset.y && !hit.contains({ split.offset.x - 1, 0 }),
-               "floating: input reaches the edge only over the island and stops at its bottom");
-        expect(split.bubble && bubbleHitBounds(split).contains({ split.bubble->frame.x, 0 }),
-               "floating: the bubble has its own target at the edge");
+        expect(interactiveBounds(split).y == split.offset.y && hit.y == split.offset.y && hit.height == split.size.y,
+               "floating: the split pill leaves the gap clear");
+        expect(split.bubble && bubbleHitBounds(split) == split.bubble->frame,
+               "floating: only the bubble itself is a target");
         Scene opened = layout(reduce(floating, PillClicked{}, Ms{ 0 }), Ms{ 0 });
-        expect(inCollapseZone(opened, { 5, -opened.offset.y }) && !inCollapseZone(opened, { 5, tokens().collapseZoneHeight }),
+        expect(interactiveBounds(opened).y == 0 && inCollapseZone(opened, { 5, -opened.offset.y }) &&
+               !inCollapseZone(opened, { 5, tokens().collapseZoneHeight }),
                "floating: the gap closes the card without extending down over its controls");
         Scene dialog = hangingFrom(scene, 200);
         dialog.floating = true;
