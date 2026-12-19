@@ -300,9 +300,9 @@ void updateHover(app::Surface& s)
 {
     tellHover(s);
     std::optional<Vec2> at = hoverPoint(s);
-    // The top band (decision 108): it glows, and what's under it doesn't light up: a click there closes.
+    // The top band takes clicks in every style, but only a Notch card glows (decision 108).
     bool onTop = at && !s.pointer.scrub && inCollapseZone(s.scene, *at);
-    s.renderer->setTopGlow(onTop);
+    s.renderer->setTopGlow(onTop && !s.scene.floating);
     std::string key;
     if (s.pointer.scrub) {
         key = s.pointer.scrub->key; // stays lit while dragged, even off the bar
