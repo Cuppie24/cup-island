@@ -50,7 +50,7 @@ log, plus a `.dmp` file if the island froze or crashed, is in
 (sizes, durations, easing curves, colours) and save. Changes apply instantly. See
 ARCHITECTURE.md → Tuning.
 
-**Island style:** In Settings → Appearance, choose **Notch** (default) to keep the island attached to the top edge, or **Floating** to leave a gap above the pill, expanded cards and notifications. In Floating mode, click the gap at the top of the screen to open the pill or collapse the expanded island.
+**Island style:** In Settings → Appearance, choose **Notch** (default) to keep the island attached to the top edge, or **Floating** to leave a gap above the pill, expanded cards and notifications. In Floating mode, clicks above the collapsed island pass through to the window underneath. When the island is expanded, clicking the gap still collapses it.
 
 **Themes:** **Settings** → the arrows beside the theme name. Dark:
 Midnight (plain black), Grape, Lagoon, Ember, Lime, Bubblegum, Sapphire.

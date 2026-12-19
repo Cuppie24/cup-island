@@ -210,7 +210,7 @@ Scene hangingFrom(Scene scene, float top);
 
 // What the interaction layer must cover: the pill, plus the bubble at rest in Split, plus a row's open menu (decision 086).
 Rect interactiveBounds(const Scene& scene);
-// Screen-facing hit targets include the gap. Content keeps its own origin.
+// Canvas coordinates. The gap above a collapsed floating island is click-through.
 Rect pillHitBounds(const Scene& scene);
 Rect bubbleHitBounds(const Scene& scene);
 
