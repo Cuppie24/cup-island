@@ -17,7 +17,9 @@ island, where it hangs from the screen's edge.
   to be easy to hit (decision 047); in the band the band takes the press
   instead (`inCollapseZone`, checked before tabs and buttons). A press there
   squashes the island like any closing click; let go off it, nothing happens.
-- **It glows under the pointer** (`platform/top_glow`): a gradient down
+- **Only Notch cards glow under the pointer.** Floating and Hybrid cards
+  keep the same click behavior without the glow. On Notch cards,
+  `platform/top_glow` draws a gradient down
   from the top edge, `collapseGlowHeight` (28) tall, the theme's text colour
   at `collapseGlowOpacity` (0.12) fading to clear: light on a dark island, a
   shade on a light one. Nothing under the band lights up meanwhile. It
