@@ -11,6 +11,9 @@
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
 #include <cmath>
+#include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.Graphics.Imaging.h>
+
 #include <cstdio>
 #include <fstream>
 #include <stdexcept>
@@ -18,6 +21,35 @@
 namespace {
 using namespace cup;
 using namespace cup::platform;
+
+template <class T> auto waitFor(T const& op)
+{
+    while (op.Status() == wf::AsyncStatus::Started) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    return op.GetResults();
+}
+void capture(graphite::Window& win, const std::string& id, graphite::Element node = nullptr)
+{
+    using namespace winrt::Windows::Graphics::Imaging;
+    using namespace winrt::Windows::Storage::Streams;
+    graphite::media::Imaging::RenderTargetBitmap target;
+    waitFor(target.RenderAsync(node ? node : win.stage.as<graphite::Element>()));
+    auto pixels = waitFor(target.GetPixelsAsync());
+    InMemoryRandomAccessStream stream;
+    auto encoder = waitFor(BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream));
+    encoder.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, target.PixelWidth(), target.PixelHeight(), 96, 96,
+                         winrt::array_view<const uint8_t>(pixels.data(), pixels.data() + pixels.Length()));
+    waitFor(encoder.FlushAsync());
+    stream.Seek(0);
+    auto buf = waitFor(stream.ReadAsync(Buffer(uint32_t(stream.Size())), uint32_t(stream.Size()), InputStreamOptions::None));
+    std::ofstream(id + ".png", std::ios::binary).write(reinterpret_cast<char*>(buf.data()), buf.Length());
+}
 
 void checkLabels(graphite::x::DependencyObject const& node)
 {
@@ -228,8 +260,55 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         menu.ShowAt(window.mode);
         auto choices = menu.Content().as<graphite::Stack>();
         settle(window, [&] { return choices.ActualHeight() > 0; });
+        if (!system) {
+            auto dropdown = choices.as<graphite::Element>();
+            for (int i = 0; i < 10; ++i) {
+                auto parent = graphite::media::VisualTreeHelper::GetParent(dropdown);
+                if (!parent) break;
+                if (auto presenter = parent.try_as<graphite::ui::FlyoutPresenter>()) {
+                    dropdown = presenter;
+                    break;
+                }
+                if (auto element = parent.try_as<graphite::Element>()) dropdown = element;
+                else break;
+            }
+            capture(window, light ? "light-menu" : "dark-menu", dropdown);
+            auto point = choices.TransformToVisual(nullptr).TransformPoint({0, 0});
+            auto button = window.mode.TransformToVisual(nullptr).TransformPoint({0, 0});
+            std::ofstream("motion.txt", std::ios::app) << "Dropdown top: " << point.Y << " Theme button bottom: "
+                                                        << button.Y + window.mode.ActualHeight() << std::endl;
+        }
         menu.Hide();
     }
+    auto pause = [&](unsigned ms) { auto due = GetTickCount64() + ms; settle(window, [&] { return GetTickCount64() > due; }); };
+    window.navigate(2, true);
+    sync();
+    waitForLayout();
+    pause(500);
+    capture(window, light ? "light-controls" : "dark-controls");
+    auto r = host.clientSize();
+    float width = 0;
+    for (auto const& mark : window.scene.marks)
+        if (mark.kind == settings::Kind::Lens) width = mark.rect.width * window.dpi;
+    std::ofstream("motion.txt", std::ios::app) << "Window " << r.x << " x " << r.y << ", preview " << width
+                                               << ", desktop " << tokens().expandedSize.x << std::endl;
+    auto at = window.music.TransformToVisual(nullptr).TransformPoint({float(window.music.ActualWidth() / 2), float(window.music.ActualHeight()/2)});
+    POINT pt{window.viewport.X + LONG(at.X * window.dpi), window.viewport.Y + LONG(at.Y * window.dpi)};
+    ClientToScreen(host.hwnd(), &pt);
+    SetForegroundWindow(host.hwnd());
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, (pt.x * 65536 + 32768) / GetSystemMetrics(SM_CXSCREEN),
+                (pt.y * 65536 + 32768) / GetSystemMetrics(SM_CYSCREEN), 0, 0);
+    pause(120);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    pause(120);
+    std::ofstream("motion.txt", std::ios::app) << "Pressed " << window.music.IsPressed() << std::endl;
+    capture(window, light ? "light-pressed" : "dark-pressed");
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    pause(120);
+    if (window.scene.session) window.run("session");
+    window.navigate(3, false);
+    sync();
+    waitForLayout();
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {
         light = !light;
