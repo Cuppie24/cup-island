@@ -52,7 +52,15 @@ void SettingsMedia::stop() noexcept
     }
     player_ = nullptr;
     track_ = -1;
+    requested_ = -1;
     started_ = false;
+}
+
+void SettingsMedia::setLevel(float volume, bool muted)
+{
+    if (!player_) return;
+    player_.Volume(std::clamp(volume, 0.f, 1.f));
+    player_.IsMuted(muted);
 }
 
 void SettingsMedia::sync(settings::Scene& page, bool seek)
@@ -62,9 +70,9 @@ void SettingsMedia::sync(settings::Scene& page, bool seek)
     if (!player_) {
         player_ = winrt::Windows::Media::Playback::MediaPlayer{};
         player_.AutoPlay(false);
-        player_.Volume(.45);
         player_.CommandManager().IsEnabled(false);
     }
+    setLevel(page.volume, page.muted);
     if (track_ != page.track) {
         auto stream = resourceStream(309 + page.track);
         using winrt::Windows::Storage::Streams::IRandomAccessStream;
@@ -76,7 +84,6 @@ void SettingsMedia::sync(settings::Scene& page, bool seek)
         started_ = false;
         seek = true;
     }
-    player_.IsMuted(page.muted);
     player_.IsLoopingEnabled(page.repeat);
     if (seek) requested_ = page.position;
     if (page.playing) player_.Play();

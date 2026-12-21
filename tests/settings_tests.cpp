@@ -6,6 +6,7 @@
 
 #include "expect.h"
 #include "panel_host.h"
+#include "core/item_metrics.h"
 #include "core/tokens.h"
 #include "core/window_layout.h"
 #include "providers/provider_registry.h"
@@ -386,15 +387,44 @@ void graphitePreview()
     draw(0);
     expect(text("Nothing playing")==1 && text("Music and videos from any app show here")==1 && !action("play"),
            "WinUI: stopped preview is the app's empty media panel, without transport underneath");
-    expect(action("islandTheme") && !action("window"), "the island sun changes the island only");
+    auto glyphCenter = [&](Glyph glyph) {
+        for (const auto& m : page.marks)
+            if (m.kind == settings::Kind::CardGlyph && m.style == int(glyph))
+                return Vec2{m.rect.x + m.rect.width / 2, m.rect.y + m.rect.height / 2};
+        return Vec2{-1, -1};
+    };
+    expect(page.hit(glyphCenter(Glyph::Sun)) == "islandTheme", "the island theme button uses its real tab target");
+    expect(page.hit(glyphCenter(Glyph::Search)) == "collapse" && page.hit(glyphCenter(Glyph::Eye)) == "previewHide",
+           "WinUI: search and the visibility toggle act on the preview");
     page.changeSession(true);
     draw(10);
     expect(!text("Nothing playing") && text("House of the Rising Sun")==1 && action("play") && action("seek"),
            "WinUI: starting the sample replaces the empty panel with a live player");
+    page.previewHidden = true;
+    page.expand(false);
+    draw(11);
+    expect(page.idleIsland.visibility.manual && page.hit({195, 0}) == "expand" && page.playing,
+           "WinUI: hiding the preview shows the shared handle while the sample continues");
+    page.previewHidden = false;
+    page.expand(true);
     page.playing=false;
     page.position=123;
     draw(250);
     expect(action("play") && page.position==123 && !text("Nothing playing"), "WinUI: paused media keeps its place");
+    page.pointer = glyphCenter(volumeGlyph(page.volume, page.muted));
+    page.layoutPanel({390,624}, Ms{251}, {});
+    const auto volumeDue = Ms{251} + tokens().volumeOpenDelay;
+    page.layoutPanel({390,624}, volumeDue - Ms{1}, {});
+    expect(!action("volume"), "WinUI: brushing the speaker does not open its volume slider");
+    page.layoutPanel({390,624}, volumeDue, {});
+    expect(action("volume") && page.volumeHover.open, "WinUI: the desktop speaker delay reveals the volume slider");
+    page.pressed = "volume";
+    page.pointer.reset();
+    page.layoutPanel({390,624}, volumeDue + Ms{1}, {});
+    expect(action("volume"), "WinUI: dragging the volume keeps the slider open off the card");
+    page.pressed.clear();
+    page.layoutPanel({390,624}, volumeDue + Ms{2}, {});
+    expect(!action("volume"), "WinUI: ending the drag off the card closes the slider");
     page.changeSession(false);
     page.expand(false);
     auto state=page.state;
@@ -462,9 +492,11 @@ void graphitePreview()
     page.page = 2;
     draw(4500);
     expect(glow(), "WinUI: Music demonstrates album colours");
-    page.page = 1;
-    draw(4600);
-    expect(!glow() && page.playing, "WinUI: Appearance shows the chosen theme without stopping playback");
+    for (int tab : {0, 1, 3, 4, 5}) {
+        page.page = tab;
+        draw(4600);
+        expect(glow() && page.playing, "WinUI: switching Settings tabs retains the album glow");
+    }
     for (float dpi : {1.f, 1.25f, 1.5f}) {
         auto extent = settings::panelIslandExtent();
         Vec2 size{extent.x / dpi + 14, extent.y / dpi + 64};
@@ -482,6 +514,32 @@ void graphitePreview()
     page.state.reducePreview = true;
     draw(8100);
     expect(!page.needsFrames(), "WinUI: reduced motion still allows a static player to sleep");
+}
+
+void previewProgress()
+{
+    settings::Scene page;
+    page.changeSession(true);
+    page.state.wave = true;
+    page.state.reducePreview = true;
+    page.position = 90;
+    page.layoutPanel({510, 550}, Ms{10}, {});
+    const auto& rail = page.marks[page.firstPlayback + 2].rect;
+    const auto& lap = page.marks[page.firstPlayback + 3].rect;
+    expect(rail.x >= lap.x + lap.width, "WinUI: the remaining track starts past the played wave");
+    const Rect elapsed = page.marks[page.firstPlayback].rect;
+    const Rect remaining = page.marks[page.firstPlayback + 1].rect;
+    auto state = page.state;
+    state.themeName = "Paper";
+    page.settingChanged(state);
+    page.layoutPanel({510, 550}, Ms{20}, {});
+    expect(page.marks[page.firstPlayback].rect == elapsed && page.marks[page.firstPlayback + 1].rect == remaining,
+           "WinUI: changing the theme keeps both time labels anchored");
+    const float length = tokens().progressWaveLength;
+    const float headBefore = 8 * length, headAfter = headBefore + length / 4;
+    const auto before = wavePoints(headBefore, 0, wavePhase(.23f, headBefore));
+    const auto after = wavePoints(headAfter, 0, wavePhase(.23f, headAfter));
+    expect(std::abs(before[64].y - after[68].y) < .001f, "Dragging the head preserves the wave's phase at the same point on the bar");
 }
 
 void interruptedPreviewExpansion()
@@ -741,6 +799,7 @@ void runSettingsTests()
     nativeScene();
     settingsFrames();
     graphitePreview();
+    previewProgress();
     interruptedPreviewExpansion();
     sharedSettingsPreview();
     previewRefraction();

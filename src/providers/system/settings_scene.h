@@ -1,11 +1,13 @@
 #pragma once
 #include "core/motion.h"
+#include "providers/media/now_playing.h"
 
 #include <array>
 #include <map>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cup {
@@ -47,6 +49,7 @@ enum class Kind
     EndClip,
     Lens,
     Glow,
+    GlowEdge,
     CardGlyph,
     CardText,
     Wave,
@@ -92,9 +95,9 @@ struct Scene {
     SettingsState state;
     int page = 1, track = 0;
     bool open = true, playing = false, muted = false, repeat = false, shuffle = false;
-    // A stopped session is distinct from pausing a track. The WinUI client
-    // starts with no session. The old standalone player starts paused.
+    // Stopping the sample is distinct from pausing its track.
     bool session = true, panelOnly = false;
+    bool previewHidden = false;
     bool moving = false, searching = false;
     std::optional<Vec2> pointer;
     IslandState idleIsland;
@@ -103,6 +106,9 @@ struct Scene {
     void settingChanged(const SettingsState& next);
     bool reduced() const { return state.reducePreview || tokens().reducedMotion; }
     float scroll = 0, limit = 0, position = 90, duration = 306.5f;
+    float volume = .45f;
+    MediaVolumeHover volumeHover;
+    float playerFraction(std::string_view action, float x) const;
     std::string query, hover, pressed, focus, toast;
     Ms now{}, toastUntil{};
     std::map<std::string, Tween> tweens;
@@ -136,7 +142,9 @@ struct Scene {
     float panelScale = 1;
     Tween scrolling;
     bool scrollFrame(Ms time);
-    std::array<cup::Scene, 3> music;
+    std::array<cup::Scene, 4> music;
+    const cup::Scene& visiblePlayer() const;
+    cup::Scene playerInput;
     int layoutKey = -1, previousGlass = 0;
     float mediaScale = 1;
     void prepareMusic();
@@ -145,7 +153,8 @@ struct Scene {
     Rect from{}, to{};
     Ms started{}, revealDelay{};
     std::string palette;
-    Color album{}, progress{}, base{};
+    GlowLook albumGlow{{0, 0, 0, 0}};
+    Color progress{}, base{};
 };
 // Physical pixels needed for the full-size player, its flares and floating gap.
 Vec2 panelIslandExtent();

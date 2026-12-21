@@ -109,6 +109,10 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     if (light) SetWindowPos(host.hwnd(), nullptr, 0, 0, 720, 600, SWP_NOZORDER);
     std::fprintf(stderr, "Showing Settings\n");
     host.drawThenShow(sync);
+    waitForLayout();
+    if (!window.scene.session || !window.scene.playing || window.scene.volume != 0)
+        throw std::runtime_error("Settings did not start the preview sample at zero volume");
+    window.run("session");
     for (int page = 0; page < 6; ++page) {
         std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
         // Appearance is the initial page. Navigate explicitly to Behaviour

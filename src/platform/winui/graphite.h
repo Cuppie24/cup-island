@@ -117,6 +117,7 @@ struct Window
     std::array<StyleSample, 3> samples;
     winrt::event_token rendering{};
     bool previewDirty = false;
+    bool startSample = true, volumeDirty = false;
     Palette colors = night;
     std::vector<std::function<void()>> bindings;
     std::array<Button, 6> tabs{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
@@ -128,6 +129,7 @@ struct Window
     Ms revealEnd{}, toastEnd{};
     std::string lastDark, lastLight, down;
     Vec2 pressAt;
+    float positionBeforeDrag = 0;
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action);
     ~Window();

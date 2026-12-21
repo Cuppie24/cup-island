@@ -4,11 +4,11 @@
 #include <winrt/Windows.Media.Playback.h>
 
 namespace cup::platform {
-// Construct the decoder only on the first explicit Play.
 class SettingsMedia {
   public:
     void sync(settings::Scene& page, bool seek = false);
     void tick(settings::Scene& page, Ms now);
+    void setLevel(float volume, bool muted);
     void stop() noexcept;
     ~SettingsMedia() { stop(); }
 

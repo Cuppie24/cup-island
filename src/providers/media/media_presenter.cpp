@@ -42,7 +42,7 @@ void MediaPresenter::fill(MediaSnapshot& snapshot)
     bool known = snapshot.sessionKey == volumeOf_;
     m.volume = known ? volume_ : std::nullopt;
     m.muted = known && muted_;
-    m.volumeOpen = volumeOpen_;
+    m.volumeOpen = volumeHover_.open;
     m.lyricsPage = lyricsPage_;
     m.lyricsSynced = lyricsSynced_;
     // On the page, the line being sung is the presenter's to say: it's lit and kept in view.
@@ -63,22 +63,14 @@ void MediaPresenter::showVolume(const std::string& sessionKey, std::optional<flo
 void MediaPresenter::hoverVolume(bool onBar, bool over)
 {
     (onBar ? barHovered_ : speakerHovered_) = over;
-    if (!speakerHovered_ && !barHovered_) { // on neither: shut, or never opened
-        volumeOpenAt_.reset();
-        if (std::exchange(volumeOpen_, false) && last_ && !goneSince_) show(*last_);
-        armWake();
-        return;
-    }
-    if (volumeOpen_ || volumeOpenAt_) return; // open, or about to be
-    volumeOpenAt_ = host_.now() + tokens().volumeOpenDelay;
+    if (volumeHover_.observe(speakerHovered_ || barHovered_, host_.now(), tokens().volumeOpenDelay) && last_ && !goneSince_) show(*last_);
     armWake();
 }
 
 void MediaPresenter::closeVolume()
 {
     speakerHovered_ = barHovered_ = false;
-    volumeOpenAt_.reset();
-    if (std::exchange(volumeOpen_, false) && last_ && !goneSince_) show(*last_);
+    if (volumeHover_.close() && last_ && !goneSince_) show(*last_);
     armWake();
 }
 
@@ -113,7 +105,7 @@ void MediaPresenter::armWake()
     if (goneSince_) at = *goneSince_ + tokens().mediaSessionGoneGrace;
     else if (lyricsPage_ && last_ && last_->media.lyrics)
         at = nextLyricChange(Lyrics{ .timeline = last_->media.timeline, .lines = last_->media.lyrics }, host_.now());
-    if (volumeOpenAt_ && !goneSince_ && (!at || *volumeOpenAt_ < *at)) at = volumeOpenAt_;
+    if (volumeHover_.deadline && !goneSince_ && (!at || *volumeHover_.deadline < *at)) at = volumeHover_.deadline;
     host_.wakeAt(at);
 }
 
@@ -140,8 +132,8 @@ void MediaPresenter::end()
 {
     if (last_) host_.endActivity(kActivityId);
     last_.reset();
-    volumeOpen_ = speakerHovered_ = barHovered_ = false;
-    volumeOpenAt_.reset();
+    speakerHovered_ = barHovered_ = false;
+    volumeHover_.close();
     goneSince_.reset();
     skipAt_.reset();
     host_.wakeAt(std::nullopt);
@@ -225,11 +217,7 @@ void MediaPresenter::onWake()
         return;
     }
     // The pointer has stayed on the speaker: its bar opens.
-    if (volumeOpenAt_ && host_.now() >= *volumeOpenAt_) {
-        volumeOpenAt_.reset();
-        volumeOpen_ = true;
-        if (last_) show(*last_);
-    }
+    if (volumeHover_.advance(host_.now()) && last_) show(*last_);
     // The lyrics' page: a new line is being sung. Shown lit, and the list moves on with it
     // unless the user has scrolled it away (Host::follow).
     if (lyricsPage_ && last_ && last_->media.lyrics) {
