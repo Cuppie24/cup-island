@@ -2,6 +2,8 @@
 
 **Status** Supersedes 228. Amends 229. Preserves 172 and 174.
 
+[Decision 232](232-winui-only-settings.md) updates the Settings interface.
+
 **Context** The interactive Settings prototype added a second UI runtime
 and a separate preference representation. Opening and changing a setting
 also built hidden provider pages to determine whether the gear needed a
