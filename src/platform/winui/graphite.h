@@ -78,6 +78,7 @@ struct Surface
 };
 
 void ensureRuntime();
+void shutdownRuntime();
 
 struct Window
 {

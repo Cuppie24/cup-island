@@ -370,6 +370,12 @@ SettingsSurface::SettingsSurface(HWND window, GraphicsDevice& device, wuc::Compo
     page_->direct = std::make_unique<DirectPage>(window, device, c, root, std::move(act));
 }
 SettingsSurface::~SettingsSurface() = default;
+void SettingsSurface::shutdown()
+{
+#ifdef CUP_WINUI_SETTINGS
+    guardedTask("stopping WinUI Settings", graphite::shutdownRuntime);
+#endif
+}
 void SettingsSurface::sync(int top, SettingsState state)
 {
 #ifdef CUP_WINUI_SETTINGS

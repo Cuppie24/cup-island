@@ -24,6 +24,7 @@
 #include "app/keyboard_input.h"
 #include "app/menu_input.h"
 #include "app/provider_windows.h"
+#include "platform/settings_surface.h"
 #include "core/menu.h"
 #include "app/live_tokens.h"
 #include "app/surface.h"
@@ -1896,6 +1897,7 @@ int main(int argc, char** argv)
     watchSnapBar(nullptr, 0, nullptr);
     removeTrayIcon();
     app::closeAllWindows(); // providers' windows, places saved, before the Compositor goes
+    SettingsSurface::shutdown();
     // Stops Double Ctrl's keyboard-hook thread (tap_hook): left running, its
     // std::thread was still joinable when statics were destroyed, and every
     // exit ended in std::terminate (a crash dump on each update).

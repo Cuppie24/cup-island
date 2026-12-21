@@ -49,15 +49,27 @@ struct Runtime
             LoadLibraryExW(L"Microsoft.WindowsAppRuntime.dll", nullptr, LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32));
         if (!DispatcherQueue::GetForCurrentThread()) controller = DispatcherQueueController::CreateOnCurrentThread();
         application = winrt::make_self<IslandApp>();
+        application->DispatcherShutdownMode(x::DispatcherShutdownMode::OnExplicitShutdown);
         manager = host::WindowsXamlManager::InitializeForCurrentThread();
         application->Resources().MergedDictionaries().Append(ui::XamlControlsResources());
     }
 };
+thread_local std::unique_ptr<Runtime> runtime;
 } // namespace
 
 void ensureRuntime()
 {
-    static thread_local Runtime runtime;
+    if (!runtime) runtime = std::make_unique<Runtime>();
+}
+
+// Close XAML while the thread can still dispatch work. Waiting for thread
+// teardown to release these objects can fail fast inside the framework.
+void shutdownRuntime()
+{
+    if (!runtime) return;
+    auto closing = std::move(runtime);
+    closing->manager.Close();
+    if (closing->controller) closing->controller.ShutdownQueue();
 }
 
 Window::Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action action)

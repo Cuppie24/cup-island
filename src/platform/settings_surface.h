@@ -15,6 +15,7 @@ class SettingsSurface {
     SettingsSurface& operator=(const SettingsSurface&) = delete;
     void sync(int top, SettingsState state);
     void visible(bool shown);
+    static void shutdown(); // after the last window, before the UI queue stops
 
   private:
     struct Page;
