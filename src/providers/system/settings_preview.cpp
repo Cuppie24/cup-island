@@ -32,7 +32,6 @@ void Scene::changeSession(bool start)
 // scene, with its own clock, activity and hover state, across all six pages.
 void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDip)
 {
-    panelOnly = true;
     panelScale = 1 / pixelsPerDip;
     now = time;
     moving = false;
@@ -80,7 +79,7 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
 const cup::Scene& Scene::visiblePlayer() const
 {
     if (open) return music[1];
-    if (panelOnly && (!session || (previewHidden && !idleIsland.peek))) return music[3];
+    if (!session || (previewHidden && !idleIsland.peek)) return music[3];
     return music[0];
 }
 

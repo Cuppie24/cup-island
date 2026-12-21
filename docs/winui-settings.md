@@ -2,7 +2,7 @@
 
 The Settings client uses an unpackaged WinUI 3 XAML Island in the provider window. Build with `./build.ps1 -Test -Run` in a Windows x64 checkout. The first Windows configure downloads the versions and SHA-256 hashes listed in [WinUI.cmake](../cmake/WinUI.cmake) from NuGet. C++/WinRT generates the projection from Windows and Windows App SDK metadata. The WebView2 metadata resolves a type dependency of Microsoft.UI.Xaml. Graphite uses native controls and loads no HTML.
 
-CMake stages the x64 framework files, resources and Visual C++ runtime beside CupIsland.exe. Inno Setup uses the same files. Keep these files together when running an unpackaged build. To compare with the previous Direct2D window, configure a separate developer build with `-DCUP_WINUI_SETTINGS=OFF`. Use the default configuration for the installer.
+CMake stages the x64 framework files, resources and Visual C++ runtime beside CupIsland.exe. Inno Setup uses the same files. Keep these files together when running an unpackaged build. All Windows builds use WinUI 3 for Settings. Direct2D still draws the live island preview and style thumbnails.
 
 ## Implementation
 
@@ -18,9 +18,9 @@ CMake stages the x64 framework files, resources and Visual C++ runtime beside Cu
 
 ## Startup and recovery
 
-The Win32 host has no generated App.xaml. Its application forwards XAML type queries to WinUI's metadata provider before loading the control resources. The resources live for the UI thread's lifetime, across Settings windows. If WinUI startup or layout fails, the log records the exception and the existing Direct2D client takes over in the same window.
+The Win32 host has no generated App.xaml. Its application forwards XAML type queries to WinUI's metadata provider before loading the control resources. The resources live for the UI thread's lifetime, across Settings windows. If WinUI startup or layout throws, the host logs the error, requests that the Settings window close and queues a recovery message. The island keeps running.
 
-The Windows test suite runs `CupIsland.exe --test-settings` from the build output. It opens the WinUI client directly, visits all six tabs, checks the preview and reopens the window in the opposite theme. This runs before the single-instance lock, user settings, hotkeys and updater are started. The test fails if WinUI itself cannot open, even if the Direct2D client works.
+The Windows test suite runs `CupIsland.exe --test-settings` from the build output. It opens the WinUI client directly, visits all six tabs, checks the preview and reopens the window in the opposite theme. This runs before the single-instance lock, user settings, hotkeys and updater are started. The test fails if WinUI cannot open.
 
 ## Windows checks
 

@@ -127,7 +127,25 @@ void SettingsProvider::start(Host& host)
     if (hooks_.setAppTransparency) hooks_.setAppTransparency(appTransparency_); // first: the glass comes on as see-through as picked
     if (hooks_.setAppGlass) hooks_.setAppGlass(appGlass_);
     auto savedTheme = trimmed(host_->load(kThemeKey));
-    pick(known(savedTheme));
+    if (hooks_.nativePage) {
+        lightTheme_ = trimmed(host_->load("islandlight"));
+        darkTheme_ = trimmed(host_->load("islanddark"));
+        const auto mode = trimmed(host_->load("islandmode"));
+        switchSystem_ = trimmed(host_->load("themeswitch")) == "system";
+        // Migrate the user's existing choice into its own category only.
+        islandMode_ = mode == "light" ? 0 : mode == "dark" ? 1 : 2;
+        if (mode.empty() && !savedTheme.empty()) {
+            for (const auto& t : tokens().themes) {
+                if (!isIslandTheme(t) || t.name != savedTheme) continue;
+                islandMode_ = t.light ? 0 : 1;
+                (t.light ? lightTheme_ : darkTheme_) = savedTheme;
+                host_->save(t.light ? "islandlight" : "islanddark", savedTheme);
+                host_->save("islandmode", t.light ? "light" : "dark");
+            }
+        }
+        islandLight_ = islandMode_ == 2 ? windowsLight_ : islandMode_ == 0;
+        resolveThemes();
+    } else pick(known(savedTheme));
     // After the island's: with no theme of their own yet (nothing saved, or
     // "like the island" from before decision 226) the windows start at the
     // island's, and keep it from then on: saved, so the island's next pick isn't theirs.
@@ -150,13 +168,16 @@ void SettingsProvider::loadSeen()
         return;
     }
     // Nothing saved by this or an older version: a fresh install, where every
-    // setting is as new as the rest (none tagged), or an update from before
+    // setting except the switch starts as seen, or an update from before
     // tags existed, which kept other settings (all announced ones are new).
     bool fresh = true;
     for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kStyleKey, kHideKey, kIdleKey, kOffsetKey, kMusicWaveKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kAppGlassKey, kAppTransparencyKey, kWindowThemeKey })
         if (!trimmed(host_->load(key)).empty()) fresh = false;
     if (!fresh) return;
-    for (const SettingItem& s : hooks_.announced) seen_.insert(s.id);
+    for (const SettingItem& s : hooks_.announced) {
+        if (hooks_.nativePage && s.id == "themeswitch") continue;
+        seen_.insert(s.id);
+    }
     std::string saved = "seen1\n";
     for (const std::string& id : seen_) saved += id + "\n";
     host_->save(kSeenKey, saved);
@@ -555,7 +576,9 @@ void SettingsProvider::updateStatusChanged(const std::optional<UpdateStatus>& of
 void SettingsProvider::refresh()
 {
     if (!host_) return;
-    pick(known(theme_));
+    ++themeRevision_; // the cached appearance page may have stale names or swatches
+    if (hooks_.nativePage) resolveThemes();
+    else pick(known(theme_));
     if (hooks_.applyWindowTheme) pickWindowTheme(windowTheme_, windowThemeName_); // the windows' may be gone too
 }
 
@@ -600,6 +623,54 @@ SettingsView SettingsProvider::view() const
     for (const SettingItem& s : hooks_.announced)
         if (!seen_.count(s.id) && offered.count(s.id)) v.unseen.insert(s.id);
     return v;
+}
+
+void SettingsProvider::updateThemeButton()
+{
+    if (hooks_.themeButton) hooks_.themeButton(switchSystem_ ? std::nullopt : std::optional<bool>(!islandLight_));
+}
+
+void SettingsProvider::resolveThemes()
+{
+    auto resolve = [](bool light, std::string& name) {
+        std::string fallback;
+        for (const auto& t : tokens().themes) {
+            if (!isIslandTheme(t) || t.light != light) continue;
+            if (t.name == name) return;
+            if (fallback.empty() || t.name == (light ? "Paper" : "Midnight")) fallback = t.name;
+        }
+        name = fallback;
+    };
+    resolve(true, lightTheme_);
+    resolve(false, darkTheme_);
+    if (lightTheme_.empty()) islandLight_ = false;
+    else if (darkTheme_.empty()) islandLight_ = true;
+    updateThemeButton();
+    pick(islandLight_ ? lightTheme_ : darkTheme_);
+}
+
+void SettingsProvider::setIslandMode(int mode)
+{
+    islandMode_ = mode;
+    host_->save("islandmode", mode == 0 ? "light" : mode == 1 ? "dark" : "system");
+    islandLight_ = mode == 2 ? windowsLight_ : mode == 0;
+    resolveThemes();
+}
+
+void SettingsProvider::toggleIslandTheme()
+{
+    if (host_) setIslandMode(islandLight_ ? 1 : 0);
+}
+
+void SettingsProvider::windowsChanged(bool light, bool fromButton)
+{
+    windowsLight_ = light;
+    if (!host_) return;
+    // Ignore the echo of our own Windows switch, but keep following external changes.
+    if (islandMode_ == 2 && !fromButton && light != islandLight_) {
+        islandLight_ = light;
+        resolveThemes();
+    } else publish();
 }
 
 void SettingsProvider::pick(const std::string& theme)

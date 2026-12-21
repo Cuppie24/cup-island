@@ -64,8 +64,7 @@ void checkHeader(graphite::Window& window)
 
 void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
 {
-    // Exercise WinUI directly. A working Direct2D fallback must not mask a
-    // broken resource dictionary or an empty XAML root in the native client.
+    // Exercise WinUI directly so a broken resource dictionary or empty XAML root fails the test.
     std::fprintf(stderr, "Starting WinUI (%s)\n", light ? "light" : "dark");
     graphite::ensureRuntime();
     std::fprintf(stderr, "Attaching XAML source\n");
@@ -135,6 +134,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         throw std::runtime_error("Settings did not start the preview sample at zero volume");
     settle(window, [&] { return window.scene.position >= .15f; });
     window.run("session");
+    const auto appearance = window.panel;
     for (int page = 0; page < 6; ++page) {
         std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
         // Appearance is the initial page. Navigate explicitly to Behaviour
@@ -178,6 +178,34 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             settle(window, [&] { return !window.rendering; });
             for (auto& sample : window.samples)
                 if (sample.progress != 0) throw std::runtime_error("Style thumbnail failed to return to rest");
+        }
+        if (page == 1) {
+            using namespace graphite;
+            if (window.panel != appearance) throw std::runtime_error("Appearance was rebuilt on navigation");
+            int menus = 0;
+            bool icons = false;
+            for (const auto& child : window.panel.Children()) {
+                auto line = child.try_as<Grid>();
+                if (!line || line.Children().Size() != 2) continue;
+                auto control = line.Children().GetAt(1);
+                if (auto combo = control.try_as<ui::ComboBox>()) {
+                    if (combo.SelectedIndex() < 0) throw std::runtime_error("Missing default theme selection");
+                    ++menus;
+                }
+                if (x::Automation::AutomationProperties::GetName(control) != L"Island theme") continue;
+                auto group = control.as<Grid>().Children();
+                auto buttons = group.GetAt(1).as<Stack>().Children();
+                icons = buttons.Size() == 3;
+                for (const auto& item : buttons) {
+                    auto button = item.as<graphite::Button>();
+                    icons = icons && button.Content().as<Grid>().Children().Size() == 2;
+                    auto hover = button.Resources().Lookup(winrt::box_value(L"ButtonBackgroundPointerOver")).as<Brush>();
+                    auto pressed = button.Resources().Lookup(winrt::box_value(L"ButtonBackgroundPressed")).as<Brush>();
+                    if (hover.Color().A != 20 || pressed.Color().A != 28)
+                        throw std::runtime_error("Segment hover or press background missing");
+                }
+            }
+            if (menus != 3 || !icons) throw std::runtime_error("Missing island theme controls");
         }
         if (page == 2 && !window.s.cover) throw std::runtime_error("Music colour controls did not open");
         if (page == 3 && (!window.hideKeys || window.s.record != 3)) throw std::runtime_error("Missing shortcut recorder");

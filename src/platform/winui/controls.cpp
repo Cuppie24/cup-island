@@ -79,19 +79,16 @@ void slide(Element const& element, float xPos, bool animate)
     element.Translation({xPos, 0, 0});
 }
 
-void arrive(Element const& element, int direction)
+void prepareArrival(Element const& element)
 {
-    // Arm the transition before attaching the page. Loaded comes after
-    // measurement, so building controls cannot consume the first frames.
-    element.Opacity(.25);
-    element.Translation({12.f * direction, 0, 0});
+    // Install once per cached page. Begin after layout so the full 230 ms is visible.
     element.Loaded([](auto&& sender, auto&&) {
         auto page = sender.template as<Element>();
-        constexpr auto duration = 230ms;
+        if (page.Opacity() != 0) return;
         x::ScalarTransition fade;
-        fade.Duration(duration);
+        fade.Duration(230ms);
         x::Vector3Transition move;
-        move.Duration(duration);
+        move.Duration(230ms);
         page.OpacityTransition(fade);
         page.TranslationTransition(move);
         page.Opacity(1);
@@ -264,7 +261,21 @@ void Window::segments(std::string title, std::string detail, std::string key, co
         auto caption = label(text, colors.sub, 13, 600);
         caption.TextLineBounds(x::TextLineBounds::Tight);
         caption.TextWrapping(x::TextWrapping::NoWrap);
-        b.Content(caption);
+        if (key == "islandMode") {
+            constexpr int icons[]{0xe706, 0xe708, 0xe7f4};
+            const auto i = options.size();
+            Grid symbol;
+            auto idle = glyph(icons[i], colors.sub);
+            auto active = glyph(icons[i], colors.ink);
+            add(symbol, idle);
+            add(symbol, active);
+            b.Content(symbol);
+            ui::ToolTipService::SetToolTip(b, winrt::box_value(str(text)));
+            bindings.push_back([idle, active, &value, i] {
+                show(idle, value != int(i));
+                show(active, value == int(i));
+            });
+        } else b.Content(caption);
         choices.Children().Append(b);
         options.push_back(b);
     }
@@ -286,7 +297,8 @@ void Window::segments(std::string title, std::string detail, std::string key, co
         // updates leave a moving indicator on its original timeline.
         slide(marker, (width + 2) * value, last >= 0 && motion());
         for (int i = 0; i < int(options.size()); ++i) {
-            options[i].Content().as<Label>().Foreground(brush(value == i ? colors.ink : colors.sub));
+            if (key != "islandMode")
+                options[i].Content().as<Label>().Foreground(brush(value == i ? colors.ink : colors.sub));
             x::Automation::AutomationProperties::SetItemStatus(options[i], value == i ? L"Selected" : L"");
         }
         last = value;

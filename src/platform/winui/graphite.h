@@ -67,7 +67,7 @@ void name(Element const& e, const std::string& text);
 Grid columns(std::initializer_list<double> widths, double gap = 0);
 void add(Grid const& parent, Element const& child, int col = 0, int row = 0);
 void slide(Element const& element, float x, bool animate);
-void arrive(Element const& element, int direction);
+void prepareArrival(Element const& element);
 void fixedBackground(Button const& button, Brush const& fill);
 struct Surface
 {
@@ -144,6 +144,11 @@ struct Window
     bool volumeDirty = false;
     Palette colors = night;
     std::vector<std::function<void()>> bindings;
+    struct CachedPage {
+        Stack content{nullptr};
+        std::vector<std::function<void()>> refresh;
+    };
+    std::array<CachedPage, 6> cached;
     std::array<Button, 6> tabs{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     std::array<ui::Border, 6> dots{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     ui::Border selection{nullptr};
@@ -151,7 +156,7 @@ struct Window
     bool ready = false, shown = true, updating = false, seeking = false;
     float dpi = 1;
     Ms revealEnd{};
-    std::string lastDark, lastLight, down;
+    std::string down;
     Vec2 pressAt;
     float positionBeforeDrag = 0;
     static constexpr float defaultAudibleVolume = .45f;

@@ -1,4 +1,5 @@
 #include "platform/winui/graphite.h"
+#include "platform/watchdog.h"
 #include <cmath>
 
 namespace cup::platform::graphite
@@ -153,91 +154,61 @@ void Window::behaviour()
 
 void Window::appearance()
 {
-    heading("Island theme", "theme");
-    for (bool light : {false, true}) {
-        auto heading = label(light ? "Light" : "Dark", colors.sub, 13, 600);
-        heading.Margin({0, light ? 18.0 : 5.0, 0, 10});
-        panel.Children().Append(heading);
-        Grid choices;
-        choices.ColumnSpacing(10);
-        choices.RowSpacing(10);
-        choices.Margin({0, 0, 0, 8});
-        choices.SizeChanged([](auto&& sender, x::SizeChangedEventArgs const& e) {
-            // Leave room for the complete theme name, its waveform and the
-            // selection ring. Reflow the existing buttons so focus survives.
-            auto grid = sender.template as<Grid>();
-            const auto width = e.NewSize().Width;
-            const unsigned count = width >= 535 ? 4 : width >= 400 ? 3 : width >= 260 ? 2 : 1;
-            if (grid.ColumnDefinitions().Size() == count) return;
-            grid.ColumnDefinitions().Clear();
-            grid.RowDefinitions().Clear();
-            for (unsigned i = 0; i < count; ++i) grid.ColumnDefinitions().Append(ui::ColumnDefinition());
-            unsigned i = 0;
-            for (auto const& tile : grid.Children()) {
-                if (i % count == 0) {
-                    ui::RowDefinition row;
-                    row.Height({1, x::GridUnitType::Auto});
-                    grid.RowDefinitions().Append(row);
-                }
-                auto element = tile.template as<Element>();
-                Grid::SetRow(element, i / count);
-                Grid::SetColumn(element, i % count);
-                ++i;
+    heading("Theme", "theme");
+    segments("Island theme", "", "islandMode", s.islandMode, {"Light", "Dark", "System"});
+    for (const std::string key : {"light", "dark", "themeswitch"}) {
+        const bool action = key == "themeswitch";
+        const auto title = action ? "Theme switch button" : key == "light" ? "Light theme" : "Dark theme";
+        ui::ComboBox box;
+        name(box, title);
+        box.Width(205);
+        box.FontSize(13);
+        box.CornerRadius({6, 6, 6, 6});
+        box.Background(brush(colors.control));
+        box.BorderBrush(brush(colors.outline, 150));
+        box.VerticalAlignment(V::Center);
+        std::vector<std::string> values;
+        if (action) {
+            for (const auto* text : {"Island theme", "System colour theme"})
+                box.Items().Append(winrt::box_value(str(text)));
+        } else {
+            for (const auto& theme : tokens().themes) {
+                if (theme.light != (key == "light") || !isIslandTheme(theme)) continue;
+                auto line = horizontal(9);
+                ui::Border swatch;
+                swatch.Width(18);
+                swatch.Height(18);
+                swatch.CornerRadius({9, 9, 9, 9});
+                swatch.Background(Brush(toUiColor(theme.island)));
+                swatch.BorderBrush(brush(0x888888, 85));
+                swatch.BorderThickness({1, 1, 1, 1});
+                line.Children().Append(swatch);
+                line.Children().Append(label(theme.name, colors.ink, 13, 600));
+                ui::ComboBoxItem item;
+                name(item, theme.name);
+                item.Content(line);
+                box.Items().Append(item);
+                values.push_back(theme.name);
             }
-        });
-        panel.Children().Append(choices);
-        for (auto& theme : tokens().themes) {
-            if (theme.light != light || !isIslandTheme(theme)) continue;
-            auto b = button(theme.name, "theme:" + theme.name, true);
-            Color ink = light ? Color{25, 32, 45} : Color{};
-            Color controls = ink;
-            for (const auto& c : theme.colors) {
-                if (c.token == "titleTextColor") ink = c.color;
-                if (c.token == "buttonColor") controls = c.color;
-            }
-            auto body = columns({-1, 0}, 8);
-            auto text = label(theme.name, 0, 13, 600);
-            text.TextWrapping(x::TextWrapping::NoWrap);
-            text.TextTrimming(x::TextTrimming::CharacterEllipsis);
-            text.Foreground(Brush(toUiColor(ink)));
-            add(body, text);
-            auto wave = horizontal(2);
-            for (int height : {5, 12, 17, 12, 5}) {
-                ui::Border stroke;
-                stroke.Width(2);
-                stroke.Height(height);
-                stroke.CornerRadius({1, 1, 1, 1});
-                stroke.Background(Brush(toUiColor(controls)));
-                wave.Children().Append(stroke);
-            }
-            add(body, wave, 1);
-            b.Content(body);
-            b.HorizontalAlignment(H::Stretch);
-            b.HorizontalContentAlignment(H::Stretch);
-            b.Height(38);
-            b.CornerRadius({19, 19, 19, 19});
-            b.Padding({10, 0, 10, 0});
-            const auto base = Brush(toUiColor(theme.island));
-            b.Background(base);
-            b.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), base);
-            b.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), base);
-            b.BorderBrush(brush(0x888888, 55));
-            ui::Border outline;
-            outline.BorderThickness({2, 2, 2, 2});
-            outline.CornerRadius({23, 23, 23, 23});
-            outline.Padding({2, 2, 2, 2});
-            outline.Margin({-4, -4, -4, -4});
-            outline.Child(b);
-            add(choices, outline);
-            bindings.push_back([this, b, outline, id = theme.name] {
-                outline.BorderBrush(brush(colors.accent, s.themeName == id ? 255 : 0));
-                x::Automation::AutomationProperties::SetItemStatus(b, s.themeName == id ? L"Selected" : L"");
-            });
+            box.IsEnabled(!values.empty());
         }
+        row(title, action ? "Choose what the sun / moon button on the island changes." : "", box, key);
+        bindings.push_back([this, box, key, action, values] {
+            int index = s.switchSystem ? 1 : 0;
+            if (!action) {
+                const auto& selected = key == "light" ? s.lightTheme : s.darkTheme;
+                const auto it = std::find(values.begin(), values.end(), selected);
+                index = it == values.end() ? -1 : int(it - values.begin());
+            }
+            if (box.SelectedIndex() != index) box.SelectedIndex(index);
+        });
+        box.SelectionChanged([this, life = alive, key, action, values](auto&& sender, auto&&) {
+            if (!*life || updating) return;
+            const int index = sender.template as<ui::ComboBox>().SelectedIndex();
+            if (index < 0 || (!action && index >= int(values.size()))) return;
+            guardedTask("Theme choice", [&] { run(key + ":" + (action ? std::to_string(index) : values[index])); });
+        });
     }
-    auto spacer = ui::Border();
-    spacer.Height(13);
-    panel.Children().Append(spacer);
     if (s.glassMax) {
         std::vector<std::string> options{"Off", "Frosted", "Liquid"};
         options.resize(s.glassMax + 1);

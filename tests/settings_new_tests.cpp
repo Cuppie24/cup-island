@@ -225,6 +225,79 @@ void tabRowTests()
     expect(down.tabs->tabs[0].hitFrame.y + down.tabs->tabs[0].hitFrame.height == down.size.y, "tab row: at the bottom, its buttons reach the card's bottom edge");
 }
 
+void islandThemeTests()
+{
+    const Tokens saved = tokens();
+    auto test = saved;
+    test.themes = {{.name = "Graphite"}, {.name = "Grape"}, {.name = "Midnight"},
+                   {.name = "Mint", .light = true}, {.name = "Paper", .light = true}};
+    setTokens(test);
+    std::string applied;
+    std::optional<bool> target;
+    int windowsSwitches = 0;
+    SettingsHooks hooks{
+        .applyTheme = [&](const auto& name) { applied = name; },
+        .themeButton = [&](auto dark) { target = dark; },
+        .switchWindows = [&] { ++windowsSwitches; },
+        .nativePage = true,
+        .announced = {{"themeswitch", ""}},
+    };
+    PanelHost host;
+    host.store[SettingsProvider::kThemeKey] = "Grape";
+    SettingsProvider provider(hooks);
+    provider.windowsChanged(true, false);
+    provider.start(host);
+    openWindow(provider);
+    provider.pageAction("page:1");
+    auto state = [&] { return provider.pageState(false); };
+    expect(applied == "Grape" && state().islandMode == 1 && target == true && state().lightTheme == "Paper",
+           "theme upgrade keeps the existing dark theme even on light Windows");
+    expect(state().notices.size() == 1 && state().notices.front().row == "themeswitch", "announce the island button setting");
+    provider.pageAction("light:Mint");
+    provider.pageAction("light:Grape");
+    provider.pageAction("dark:Graphite");
+    provider.pageAction("dark:Paper");
+    provider.pageAction("islandMode:3");
+    expect(applied == "Grape" && state().lightTheme == "Mint" && state().darkTheme == "Grape",
+           "only matching island colours are accepted and the inactive choice stays inactive");
+    provider.pageAction("islandTheme");
+    expect(applied == "Mint" && target == false && !windowsSwitches, "default switch changes the island only");
+    provider.toggleIslandTheme();
+    expect(applied == "Grape" && target == true, "the island button returns to the saved dark colour");
+    provider.pageAction("islandMode:2");
+    expect(applied == "Mint", "System uses the current Windows colour");
+    provider.pageAction("themeswitch:1");
+    provider.pageAction("islandTheme");
+    provider.windowsChanged(false, true);
+    expect(windowsSwitches == 1 && !target && applied == "Mint" && !state().windowsLight,
+           "the Windows switch leaves the island alone, even in System");
+    provider.windowsChanged(true, false);
+    provider.windowsChanged(false, false);
+    expect(applied == "Grape", "subsequent external changes still follow Windows");
+    provider.onWindowClosed(kSettingsWindowId);
+    provider.stop();
+
+    SettingsProvider reopened(hooks);
+    reopened.windowsChanged(true, false);
+    reopened.start(host);
+    auto restored = reopened.pageState(true);
+    expect(restored.islandMode == 2 && restored.switchSystem && restored.darkTheme == "Grape" &&
+               restored.lightTheme == "Mint" && applied == "Mint" && restored.notices.empty(),
+           "persist both themes, mode, button action and seen notice");
+    test.themes.erase(test.themes.begin() + 3);
+    setTokens(test);
+    reopened.refresh();
+    expect(applied == "Paper", "removed light theme falls back within its own category");
+    reopened.stop();
+    PanelHost fresh;
+    SettingsProvider first(hooks);
+    first.start(fresh);
+    expect(first.pageState(true).islandMode == 2 && target == true && applied == "Midnight",
+           "new installs follow the system and default to switching the island");
+    first.stop();
+    setTokens(saved);
+}
+
 void hiddenGraphiteSettings()
 {
     Tokens saved = tokens(), test = saved;
@@ -248,7 +321,7 @@ void hiddenGraphiteSettings()
            "WinUI: light theme and disabled album colours leave hidden options unseen");
     openWindow(provider);
     provider.pageAction("page:1");
-    provider.pageAction("theme:Midnight");
+    provider.pageAction("islandMode:1");
     provider.onWindowClosed(kSettingsWindowId);
     auto remaining = provider.pageState(false).notices;
     expect(remaining.size()==2 && remaining[0].row=="glass" && remaining[0].nested,
@@ -276,32 +349,21 @@ void nativeTagTests()
     provider.start(host);
     openWindow(provider);
     provider.pageAction("page:1");
-    settings::Scene scene;
-    auto draw = [&](int page) {
-        scene.page = page;
-        scene.state = provider.pageState(false);
-        scene.layout({958, 740}, Ms{0});
+    auto has = [&](const SettingNotice& expected) {
+        const auto notices = provider.pageState(false).notices;
+        return std::find(notices.begin(), notices.end(), expected) != notices.end();
     };
-    auto has = [&](const std::string& text, settings::Kind kind) {
-        return std::any_of(scene.marks.begin(), scene.marks.end(), [&](const settings::Mark& m) { return m.text == text && m.kind == kind; });
-    };
-    draw(1);
-    expect(scene.state.notices.size() == 2 && has("Tab row", settings::Kind::NewLabel), "native: only available settings are tagged");
-    auto sidebar = scene.pixelsFor(settings::Part::Sidebar)[0];
-    expect(std::count_if(sidebar.begin(), sidebar.end(), [](const settings::Mark& m) {
-        return m.kind == settings::Kind::Box && m.color == tokens().badgeColor;
-    }) == 2, "native: one dot on each page with new settings");
+    expect(provider.pageState(false).notices.size() == 2 && has({"tabrow", "tabs", 1}),
+           "native: only available settings are tagged");
     provider.pageAction("page:2");
-    draw(2);
-    expect(has("Colours from music", settings::Kind::DottedLabel), "native: a hidden child puts a dot beside the parent");
+    expect(has({"compactcolours", "cover", 2, true}), "native: a hidden child puts a dot beside the parent");
     provider.onWindowClosed(kSettingsWindowId);
     expect(host.published.back().content.badge && provider.pageState(false).notices.size() == 1,
            "native: a hidden setting stays unseen after a visit to its page");
     openWindow(provider);
     provider.pageAction("page:2");
     provider.pageAction("cover:1");
-    draw(2);
-    expect(has("Use on the pill", settings::Kind::NewLabel) && !has("Colours from music", settings::Kind::DottedLabel),
+    expect(has({"compactcolours", "compact", 2}) && !has({"compactcolours", "cover", 2, true}),
            "native: revealing the row replaces the parent dot with the child's tag");
     provider.onWindowClosed(kSettingsWindowId);
     expect(!host.published.back().content.badge && provider.pageState(false).notices.empty(),
@@ -734,6 +796,7 @@ void runSettingsNewTests()
     coverColoursTests();
     compactColoursTests();
     glassTests();
+    islandThemeTests();
     hiddenGraphiteSettings();
     nativeTagTests();
     newTagTests();

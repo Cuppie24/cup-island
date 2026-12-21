@@ -101,8 +101,7 @@ void SettingsPaint::lens(ID2D1DeviceContext* dc, const Mark& mark, Rect wallpape
 
 IDWriteTextLayout* SettingsPaint::label(const Mark& m)
 {
-    bool icon = m.kind == Kind::Icon;
-    int style = icon ? 2 : m.style;
+    int style = m.style;
     auto key = std::make_tuple(m.text, m.style, m.size, m.rect.width, m.rect.height);
     if (labels_.size() > 240) labels_.clear();
     auto& layout = labels_[key];
@@ -110,18 +109,18 @@ IDWriteTextLayout* SettingsPaint::label(const Mark& m)
     auto dw = device_.dwrite();
     winrt::com_ptr<IDWriteTextFormat> fmt;
     auto weight = style & 1 ? (m.size >= 18 ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_SEMI_BOLD) : DWRITE_FONT_WEIGHT_NORMAL;
-    winrt::check_hresult(dw->CreateTextFormat(icon ? L"Segoe MDL2 Assets" : L"Segoe UI", nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
+    winrt::check_hresult(dw->CreateTextFormat(L"Segoe UI", nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
                                               DWRITE_FONT_STRETCH_NORMAL, m.size, L"en-US", fmt.put()));
     fmt->SetWordWrapping(style == 4 ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
     fmt->SetTextAlignment(style & 2 ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING);
     fmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-    if (!icon && style != 4) {
+    if (style != 4) {
         winrt::com_ptr<IDWriteInlineObject> ellipsis;
         winrt::check_hresult(dw->CreateEllipsisTrimmingSign(fmt.get(), ellipsis.put()));
         DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
         fmt->SetTrimming(&trim, ellipsis.get());
     }
-    auto text = icon ? std::wstring(1, wchar_t(m.style)) : widen(m.text);
+    auto text = widen(m.text);
     winrt::check_hresult(dw->CreateTextLayout(text.c_str(), UINT32(text.size()), fmt.get(), m.rect.width, m.rect.height, layout.put()));
     return layout.get();
 }
@@ -182,37 +181,9 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
             brush->SetColor(color(m.color));
             if (m.kind == Kind::Box) dc->FillRoundedRectangle({bounds(r), m.size, m.size}, brush.get());
             if (m.kind == Kind::OpenButton) dc->FillRoundedRectangle({bounds(r), m.size * m.value, m.size}, brush.get());
-            if (m.kind == Kind::Outline) dc->DrawRoundedRectangle({bounds(r), m.size, m.size}, brush.get(), m.style == 2 ? 2.f : 1.f);
             if (m.kind == Kind::Clip) clip(dc, outline(r, m.size, m.value).get());
             if (m.kind == Kind::Picture) picture(dc, m);
-            if (m.kind == Kind::Icon || m.kind == Kind::Label) dc->DrawTextLayout({r.x, r.y}, label(m), brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            if (m.kind == Kind::NewLabel || m.kind == Kind::DottedLabel) {
-                // Put the badge at the end of the actual DirectWrite text, keeping
-                // enough room for it even when the title needs an ellipsis.
-                const auto& t = tokens();
-                bool tag = m.kind == Kind::NewLabel;
-                float height = tag ? t.tagHeight : t.badgeSize;
-                float width = height;
-                Mark badge{Kind::Label, {0, 0, r.width, height}, t.tagTextColor, t.captionFontSize, "New", 3};
-                DWRITE_TEXT_METRICS metrics{};
-                if (tag) {
-                    winrt::check_hresult(label(badge)->GetMetrics(&metrics));
-                    width = std::ceil(metrics.width) + 2 * t.tagPadding;
-                }
-                Mark title = m;
-                title.rect.width = std::max(0.f, r.width - width - t.itemSpacing);
-                auto layout = label(title);
-                dc->DrawTextLayout({r.x, r.y}, layout, brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                winrt::check_hresult(layout->GetMetrics(&metrics));
-                badge.rect = {r.x + std::min(metrics.width, title.rect.width) + t.itemSpacing,
-                              r.y + (r.height - height) / 2, width, height};
-                brush->SetColor(color(t.badgeColor));
-                dc->FillRoundedRectangle({bounds(badge.rect), height / 2, height / 2}, brush.get());
-                if (tag) {
-                    brush->SetColor(color(badge.color));
-                    dc->DrawTextLayout({badge.rect.x, badge.rect.y}, label(badge), brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-                }
-            }
+            if (m.kind == Kind::Label) dc->DrawTextLayout({r.x, r.y}, label(m), brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
             if (m.kind == Kind::WindowIcon) paintWindowIcon(dc, device_.dwrite(), static_cast<wchar_t>(m.style), m.size, {r.width, r.height}, m.color);
             if (m.kind == Kind::WindowLabel) paintWindowLabel(dc, device_.dwrite(), m.text, m.size, {r.width, r.height}, m.color);
             if (m.kind == Kind::CardGlyph || m.kind == Kind::CardText) {

@@ -31,9 +31,7 @@ void Scene::hero(Rect r)
     const auto& player = visiblePlayer();
     // WinUI works in DIPs, whereas the island layout already uses screen pixels.
     const float gap = t.floatingGap * s.gap / kDefaultOffset;
-    const float k = panelOnly ? panelScale
-                             : std::min({480.f / music[1].size.x, (r.width - 14) / music[1].size.x,
-                                         (r.height - 12) / (music[1].size.y + std::max(20 * mediaScale, gap))});
+    const float k = panelScale;
     previewScale = k;
     Rect goal{-player.size.x / 2, player.handle ? player.offset.y : floating ? gap : 0, player.size.x, player.size.y};
     if (to.width == 0 || reduced()) {
@@ -83,7 +81,7 @@ void Scene::hero(Rect r)
             title = pick(theme.colors, "titleTextColor", light ? Color{25, 32, 45} : Color{});
             break;
         }
-    const bool cover = (panelOnly ? playing && session : page == 2) && s.cover && (open || s.compact) && tints[track];
+    const bool cover = playing && session && s.cover && (open || s.compact) && tints[track];
     if (cover) {
         std::string key = s.themeName + std::to_string(track) + (open ? "card" : "pill");
         if (key != palette) {
@@ -133,7 +131,7 @@ void Scene::hero(Rect r)
         glow = alpha(glow, 1.f - white);
         if (white == 1.f) glass = 0;
     }
-    marks.push_back({Kind::Clip, r, {}, panelOnly ? 10.f : 14.f});
+    marks.push_back({Kind::Clip, r, {}, 10.f});
     marks.push_back({Kind::Picture, r, {}, 0, {}, 306});
     // Overdraw into the wallpaper clip to cover fractional top-edge pixels.
     Rect skin = body;

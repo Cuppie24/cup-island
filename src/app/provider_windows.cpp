@@ -853,7 +853,7 @@ void openWindowFor(const OpenWindow& w)
         s.timerTheme = std::make_unique<platform::ThemePopup>();
     if (key.providerId == kSettingsPanelId && key.windowId == kSettingsWindowId && g_hooks.settingsState) {
         s.settings = std::make_unique<platform::SettingsSurface>(
-            s.window->hwnd(), *g_hooks.device, g_hooks.compositor, s.window->root(),
+            s.window->hwnd(), *g_hooks.device, s.window->root(),
             [key](const std::string& msg) -> std::string {
                 Shown* current = find(key);
                 if (!current || !g_hooks.registry) return {};
@@ -866,7 +866,9 @@ void openWindowFor(const OpenWindow& w)
                     return {};
                 }
                 std::string reply = g_hooks.settingsAction(msg);
-                syncWindows();
+                // Native page changes only record seen notices. Any cancelled
+                // shortcut capture publishes its own window update.
+                if (!msg.starts_with("page:")) syncWindows();
                 return reply;
             },
             [key](Toast toast) {

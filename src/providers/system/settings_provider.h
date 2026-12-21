@@ -76,6 +76,8 @@ struct SettingsHooks {
     // The app theme (decisions 150, 226): like Windows' app mode, or the
     // named theme (Manual). The app resolves it (windowThemeFor). Empty: no row.
     std::function<void(WindowThemeMode, const std::string& manual)> applyWindowTheme;
+    std::function<void(std::optional<bool>)> themeButton; // island darkness, or null to control Windows
+    std::function<void()> switchWindows;
     bool nativePage = false; // the host draws SettingsState directly, so only request title-bar chrome
     // What can be tagged "New" (decision 048): the shipped list, unless a test brings its own.
     std::vector<SettingItem> announced = announcedSettings();
@@ -97,6 +99,8 @@ public:
 
     // tokens.json was reloaded: its themes may have changed (one renamed, removed).
     void refresh();
+    void toggleIslandTheme();
+    void windowsChanged(bool light, bool fromButton);
     void toggleHide();
     // Local settings page. Only named settings and bounded choices cross the boundary.
     SettingsState pageState(bool light) const;
@@ -171,7 +175,13 @@ private:
     SettingsHooks hooks_;
     Host* host_ = nullptr;
     SettingsPage page_ = SettingsPage::List;
-    std::string theme_;
+    std::string theme_, lightTheme_, darkTheme_;
+    int islandMode_ = 2;
+    unsigned themeRevision_ = 0;
+    bool switchSystem_ = false, windowsLight_ = false, islandLight_ = false;
+    void resolveThemes();
+    void setIslandMode(int mode);
+    void updateThemeButton();
     std::vector<DisplayChoice> displays_;
     std::string wantedDisplay_;  // where the user dragged it, kept while that monitor is unplugged
     std::optional<UpdateStatus> offer_;

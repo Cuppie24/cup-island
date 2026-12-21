@@ -2,32 +2,30 @@
 
 namespace cup {
 
-// The mode it's in, the way Settings words it; a click switches (the tap action).
-Panel themePanel(bool dark)
-{
-    const char* mode = dark ? "Dark" : "Light";
-    Content content{ .label = std::string(mode) + " mode" };
-    // A button in the page row beside Settings' (decision 165): the mode it's in, a click switches.
-    return { .id = ThemePresenter::kPanelId, .content = content, .tapAction = ThemePresenter::kToggle,
-             .rowButton = dark ? Glyph::Moon : Glyph::Sun, .rowSpot = Panel::RowSpot::BesideCorner };
-}
-
-CommandSpec themeCommand(bool dark)
+// The icon and label describe the result of the next press.
+CommandSpec themeCommand(bool dark, bool island)
 {
     return { .id = ThemePresenter::kToggle,
-             .title = dark ? "Switch Windows to light mode" : "Switch Windows to dark mode",
-             .keywords = { "theme", "dark mode", "light mode", "windows theme", "night" },
+             .title = std::string("Switch ") + (island ? "island" : "Windows") + (dark ? " to light mode" : " to dark mode"),
+             .keywords = { "theme", "dark mode", "light mode", island ? "island theme" : "windows theme", "night" },
              .glyph = dark ? Glyph::Sun : Glyph::Moon,
              .activityId = ThemePresenter::kPanelId };
 }
 
-void ThemePresenter::show(std::optional<bool> dark)
+void ThemePresenter::show(std::optional<bool> dark, bool island)
 {
-    if (dark == last_) return;
+    if (dark == last_ && island == island_) return;
     last_ = dark;
-    if (dark) host_.publishPanel(themePanel(*dark));
-    else host_.removePanel(kPanelId);
-    host_.publishCommands(dark ? std::vector<CommandSpec>{ themeCommand(*dark) } : std::vector<CommandSpec>{}); // none if it can't tell
+    island_ = island;
+    if (!dark) {
+        host_.removePanel(kPanelId);
+        host_.publishCommands({});
+        return;
+    }
+    const auto command = themeCommand(*dark, island);
+    host_.publishPanel({ .id = kPanelId, .content = { .label = command.title }, .tapAction = kToggle,
+                         .rowButton = command.glyph, .rowSpot = Panel::RowSpot::BesideCorner });
+    host_.publishCommands({command});
 }
 
 } // namespace cup

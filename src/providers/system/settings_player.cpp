@@ -90,7 +90,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
         }
         return std::pair{r, hitBox};
     };
-    if (panelOnly && reveal > .5f) {
+    if (reveal > .5f) {
         if (player.collapseZone) playerInput.collapseZone = placed(*player.collapseZone);
         for (auto const& e : player.elements) {
             if (!std::holds_alternative<Button>(e.item) && !std::holds_alternative<Progress>(e.item)) continue;
@@ -117,7 +117,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
             placeTabs(playerInput.tabs->buttons, music[2].tabs->buttons);
         }
     }
-    const bool hoverInside = panelOnly && pointer && !inCollapseZone(playerInput, *pointer);
+    const bool hoverInside = pointer && !inCollapseZone(playerInput, *pointer);
     const auto* hoveredTab = hoverInside && playerInput.tabs ? tabAt(*playerInput.tabs, *pointer) : nullptr;
     if (hoveredTab && hoveredTab->id != "music") box(hoveredTab->lit, alpha(t.hoverColor, reveal), hoveredTab->radius);
     const auto pointerHit = hoverInside && !hoveredTab ? hitTest(playerInput, *pointer) : std::nullopt;
@@ -129,8 +129,8 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
                 break;
             }
     }
-    const bool lightTheme = pale(fill);
-    const bool volumeOpened = panelOnly && open && session && volumeHover.open;
+    const bool lightTheme = state.switchSystem ? state.windowsLight : state.themeName.empty() ? pale(fill) : state.themeName == state.lightTheme;
+    const bool volumeOpened = open && session && volumeHover.open;
     const float volumeWidth = animate("volumeWidth", volumeOpened, int(t.openButtonDuration.count()), t.morphEase);
     const float volumeAlpha = animate("volumePill", volumeOpened, int((volumeOpened ? t.contentFadeDuration : t.openButtonDuration).count()), t.morphEase);
     const int quickFade = int((t.contentFadeDuration / 2).count());
@@ -169,7 +169,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
         if (const auto* b = std::get_if<Button>(&e.item)) {
             auto id = previewAction(*b);
             bool lit = b->on.value_or(false) || (id == "mute" && muted);
-            bool hot = panelOnly ? litControl == e.key : !id.empty() && hover == id;
+            bool hot = litControl == e.key;
             float radius = e.cornerRadius * k;
             if (b->primary || lit || hot) box(r, b->primary ? fg : alpha(accent, (lit ? .25f : .14f) * reveal), radius);
             if (glass && !b->primary && buttonShines(*b, lit || hot))
@@ -190,7 +190,6 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
             if (icon == Glyph::Eye && previewHidden) icon = Glyph::EyeOff;
             bool hot = hoveredTab && hoveredTab->id == e.activityId;
             marks.push_back({Kind::CardGlyph, r, alpha(fg, selected || hot ? 1.f : t.tabMutedOpacity), t.iconSize * k, {}, int(icon)});
-            if (!panelOnly && g->glyph == Glyph::Sun) target(slot, "window");
         }
         else if (std::holds_alternative<Image>(e.item)) {
             marks.push_back({Kind::Picture, r, alpha({}, reveal), e.cornerRadius * k, {}, 307 + track});

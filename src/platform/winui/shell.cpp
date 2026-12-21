@@ -166,6 +166,9 @@ void Window::build(bool reveal)
     toastCanvas = ui::Canvas();
     Grid::SetRowSpan(toastCanvas, 2);
     add(root, toastCanvas);
+    cached = {};
+    for (auto& sample : samples) sample = {};
+    hideKeys = nullptr;
     refreshPanel();
     update();
     selectTab(false);
@@ -248,13 +251,21 @@ void Window::confirm()
 
 void Window::refreshPanel(int direction)
 {
-    bindings.clear();
-    for (auto& sample : samples) sample = {};
-    hideKeys = nullptr;
-    panel = Stack();
-    panel.Margin({5, 0, 20, 10});
-    contents();
-    if (direction) arrive(panel, direction);
+    auto& entry = cached[scene.page];
+    if (entry.content) {
+        panel = std::move(entry.content);
+        bindings = std::move(entry.refresh);
+    } else {
+        bindings.clear();
+        panel = Stack();
+        panel.Margin({5, 0, 20, 10});
+        contents();
+        prepareArrival(panel);
+    }
+    panel.OpacityTransition(nullptr);
+    panel.TranslationTransition(nullptr);
+    panel.Opacity(direction ? 0 : 1);
+    panel.Translation({12.f * direction, 0, 0});
     scroll.Content(panel);
 }
 
