@@ -44,6 +44,8 @@ enum class Kind
     NewLabel,
     DottedLabel,
     Icon,
+    WindowIcon,
+    WindowLabel,
     Picture,
     Clip,
     EndClip,

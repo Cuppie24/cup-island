@@ -61,7 +61,6 @@ inline winrt::hstring str(const std::string& text)
 }
 Brush brush(unsigned rgb, uint8_t a = 255);
 Label label(const std::string& text, unsigned ink, double size = 14, int weight = 400);
-ui::FontIcon glyph(int code, unsigned ink, double size = 16);
 Stack horizontal(double spacing = 0);
 void show(Element const& e, bool visible);
 void name(Element const& e, const std::string& text);
@@ -75,7 +74,14 @@ struct Surface
     Bitmap source{nullptr};
     int width = 0, height = 0;
     std::uint64_t generation = 0;
-    void draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part, float scale);
+    void draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part,
+              float scale, bool windowText = false);
+};
+
+struct ControlInk {
+    winrt::weak_ref<Image> image;
+    settings::Mark mark; // measured in DIPs before it is rasterized
+    Surface surface;
 };
 
 struct StyleSample
@@ -115,6 +121,8 @@ struct Window
     std::array<std::vector<settings::Mark>, 2> painted;
     float paintedDpi = 0;
     std::array<StyleSample, 3> samples;
+    std::vector<ControlInk> controlInk;
+    float lastIconEmbolden = -1, lastTextContrast = -1;
     winrt::event_token rendering{};
     bool previewDirty = false;
     bool startSample = true, volumeDirty = false;
@@ -152,6 +160,9 @@ struct Window
     void stylePreview(int style, float progress);
     void hoverStyle(int style, bool enter);
     void themeMenu();
+    Image glyph(int code, unsigned ink, float size = 16);
+    Image windowInk(settings::Mark mark);
+    void drawControlInk(ControlInk& ink, const Image& image);
     Button button(const std::string& text, const std::string& action, bool quiet = false);
     Grid row(std::string title, std::string detail, const Element& control, const std::string& key = {});
     void heading(const std::string& title, const std::string& key = {});

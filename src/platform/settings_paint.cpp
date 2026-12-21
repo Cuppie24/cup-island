@@ -206,13 +206,16 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
                     dc->DrawTextLayout({badge.rect.x, badge.rect.y}, label(badge), brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
                 }
             }
+            if (m.kind == Kind::WindowIcon) paintWindowIcon(dc, device_.dwrite(), static_cast<wchar_t>(m.style), m.size, {r.width, r.height}, m.color);
+            if (m.kind == Kind::WindowLabel) paintWindowLabel(dc, device_.dwrite(), m.text, m.size, {r.width, r.height}, m.color);
             if (m.kind == Kind::CardGlyph || m.kind == Kind::CardText) {
                 D2D1::Matrix3x2F previous;
                 dc->GetTransform(&previous);
-                float factor = m.kind == Kind::CardText ? m.size : 1.f;
+                float factor = m.kind == Kind::CardText ? m.size : 1.f / scale;
                 dc->SetTransform(D2D1::Matrix3x2F::Scale(factor, factor) * D2D1::Matrix3x2F::Translation(r.x, r.y) * previous);
                 Vec2 size{r.width / factor, r.height / factor};
-                if (m.kind == Kind::CardGlyph) paintGlyph(dc, device_.dwrite(), static_cast<Glyph>(m.style), m.size, size, m.color, m.value > 0);
+                if (m.kind == Kind::CardGlyph)
+                    paintGlyph(dc, device_.dwrite(), static_cast<Glyph>(m.style), m.size * scale, size, m.color, m.value > 0, false, IconWeight{});
                 else {
                     Text text{.value = m.text, .style = static_cast<TextStyle>(m.style),
                               .alignEnd = m.value == 2, .centred = m.value == 1};

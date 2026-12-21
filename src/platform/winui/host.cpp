@@ -99,6 +99,7 @@ Window::Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& 
     : parent(hwnd), device(graphics), act(std::move(action)), paint(graphics)
 {
     using namespace winrt::Microsoft::UI;
+    stage.UseLayoutRounding(true);
     stage.PreviewKeyDown([this, life = alive](auto&&, x::Input::KeyRoutedEventArgs const& e) {
         if (!*life || s.confirm) return;
         auto key = static_cast<WPARAM>(e.OriginalKey());
@@ -260,6 +261,9 @@ void Window::sync(int top, SettingsState next)
     const winrt::Windows::Graphics::RectInt32 bounds{edge, top, client.right - 2 * edge, client.bottom - top - edge};
     if (bounds.Width <= 0 || bounds.Height <= 0) return;
     const bool resized = !ready || bounds != viewport || dpi != scale / 96.f;
+    const auto& style = tokens();
+    const bool rasterChanged = dpi != scale / 96.f || art.generation != device.generation() ||
+                               lastIconEmbolden != style.windowIconEmbolden || lastTextContrast != style.windowTextContrast;
     const bool theme = ready && next.light != s.light;
     const bool changedMode = ready && next.systemTheme != s.systemTheme;
     if (resized) {
@@ -269,6 +273,13 @@ void Window::sync(int top, SettingsState next)
         paper.Size({float(client.right), float(client.bottom - top)});
         source.SiteBridge().MoveAndResize(bounds);
         if (shown) source.SiteBridge().Show();
+    }
+    if (rasterChanged) {
+        lastIconEmbolden = style.windowIconEmbolden;
+        lastTextContrast = style.windowTextContrast;
+        std::erase_if(controlInk, [](const ControlInk& ink) { return !ink.image.get(); });
+        for (auto& ink : controlInk)
+            if (auto image = ink.image.get()) drawControlInk(ink, image);
     }
     if (!ready || theme) {
         const auto rgb = (next.light ? day : night).paper;

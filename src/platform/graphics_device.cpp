@@ -140,6 +140,20 @@ bool GraphicsDevice::draw(wuc::CompositionDrawingSurface const& surface,
 
     // The surface may live in a shared atlas: draw relative to its offset.
     context->SetTransform(D2D1::Matrix3x2F::Translation(static_cast<float>(offset.x), static_cast<float>(offset.y)));
+    configureText(context.get(), bigText, windowText);
+    context->Clear(D2D1::ColorF(0, 0, 0, 0));
+    paint(context.get());
+    hr = interop->EndDraw();
+    if (isDeviceLost(hr)) { // reset while drawing
+        recover();
+        return false;
+    }
+    winrt::check_hresult(hr);
+    return true;
+}
+
+void GraphicsDevice::configureText(ID2D1DeviceContext* context, bool bigText, bool windowText)
+{
     // Surfaces are transparent, so text is grayscale-antialiased (ClearType
     // needs an opaque background). Without ClearType, horizontal-only
     // smoothing left curves stair-stepped, so it smooths both ways (decision 154).
@@ -152,15 +166,6 @@ bool GraphicsDevice::draw(wuc::CompositionDrawingSurface const& surface,
     bool soft = (windowText || darkText) && windowTextParams_;
     IDWriteRenderingParams* params = bigText && outlineParams_ ? outlineParams_.get() : soft ? windowTextParams_.get() : textParams_.get();
     if (params) context->SetTextRenderingParams(params);
-    context->Clear(D2D1::ColorF(0, 0, 0, 0));
-    paint(context.get());
-    hr = interop->EndDraw();
-    if (isDeviceLost(hr)) { // reset while drawing
-        recover();
-        return false;
-    }
-    winrt::check_hresult(hr);
-    return true;
 }
 
 } // namespace cup::platform

@@ -207,7 +207,7 @@ void Window::build(bool reveal)
     fade.InsertKeyFrame(0, .25f);
     fade.InsertKeyFrame(1, 1, ease);
     fade.Duration(160ms);
-    host::ElementCompositionPreview::GetElementVisual(mode.Content().as<ui::FontIcon>()).StartAnimation(L"Opacity", fade);
+    host::ElementCompositionPreview::GetElementVisual(mode.Content().as<Element>()).StartAnimation(L"Opacity", fade);
     revealEnd = now() + duration + 20ms;
     schedule();
 }

@@ -21,15 +21,11 @@ Label label(const std::string& text, unsigned ink, double size, int weight)
     return t;
 }
 
-ui::FontIcon glyph(int code, unsigned ink, double size)
+Image Window::glyph(int code, unsigned ink, float size)
 {
-    ui::FontIcon icon;
-    icon.Glyph(winrt::hstring(std::wstring(1, wchar_t(code))));
-    icon.FontFamily(media::FontFamily(L"Segoe MDL2 Assets"));
-    icon.FontSize(size);
-    icon.FontWeight({600});
-    icon.Foreground(brush(ink));
-    return icon;
+    const float box = std::ceil(size / 4) * 4;
+    return windowInk({settings::Kind::WindowIcon, {0, 0, box, box},
+                      {uint8_t(ink >> 16), uint8_t(ink >> 8), uint8_t(ink)}, size, {}, code});
 }
 
 Stack horizontal(double spacing)

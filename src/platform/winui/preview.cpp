@@ -17,7 +17,7 @@ constexpr float musicIconSize = 17;
 // WinUI supplies a Direct2D target for each image. The original mark painter
 // owns the glass, glyphs, text, cover and progress wave on the island device.
 void Surface::draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part,
-                   float scale)
+                   float scale, bool windowText)
 {
     const auto r = scene.slice(part).frame;
     int w = int(std::ceil(r.width * scale)), h = int(std::ceil(r.height * scale));
@@ -37,7 +37,8 @@ void Surface::draw(GraphicsDevice& device, SettingsPaint& paint, const Image& im
     winrt::check_hresult(native->BeginDraw(area, __uuidof(ID2D1DeviceContext), dc.put_void(), &offset));
     try {
         dc->SetDpi(96, 96);
-        dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        dc->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        device.configureText(dc.get(), false, windowText);
         dc->SetTransform(D2D1::Matrix3x2F::Translation(float(offset.x), float(offset.y)));
         dc->Clear(D2D1::ColorF(0, 0, 0, 0));
         paint.draw(dc.get(), scene, scale, part);
@@ -48,6 +49,37 @@ void Surface::draw(GraphicsDevice& device, SettingsPaint& paint, const Image& im
     }
     winrt::check_hresult(native->EndDraw());
     if (image.Source() != source) image.Source(source);
+}
+
+Image Window::windowInk(settings::Mark mark)
+{
+    std::erase_if(controlInk, [](const ControlInk& ink) { return !ink.image.get(); });
+    Image image;
+    image.Stretch(media::Stretch::Fill);
+    image.IsHitTestVisible(false);
+    auto& item = controlInk.emplace_back(ControlInk{winrt::make_weak(image), std::move(mark)});
+    drawControlInk(item, image);
+    return image;
+}
+
+void Window::drawControlInk(ControlInk& ink, const Image& image)
+{
+    auto mark = ink.mark;
+    mark.rect.width = std::round(mark.rect.width * dpi);
+    mark.rect.height = std::round(mark.rect.height * dpi);
+    mark.size *= dpi;
+    if (mark.kind == settings::Kind::WindowIcon) {
+        // Icon strokes are designed on a four-pixel grid (decision 211).
+        mark.size = std::min(std::round(mark.size / 4) * 4, mark.rect.height);
+    }
+    // Render at the monitor's physical scale; the XAML image occupies
+    // exactly those pixels even at fractional display scales.
+    image.Width(mark.rect.width / dpi);
+    image.Height(mark.rect.height / dpi);
+    settings::Scene art;
+    art.slice(settings::Part::Preview) = {mark.rect, 0, 1};
+    art.marks.push_back(std::move(mark));
+    ink.surface.draw(device, paint, image, art, settings::Part::Preview, 1, true);
 }
 
 void Window::preview()

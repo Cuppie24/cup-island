@@ -1,5 +1,6 @@
 #include "platform/winui/graphite.h"
 #include "platform/watchdog.h"
+#include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <cmath>
 
@@ -18,6 +19,7 @@ void Window::themeMenu()
     ui::ToolTipService::SetToolTip(mode, winrt::box_value(str(hint)));
     ui::Flyout menu;
     menu.Placement(ui::Primitives::FlyoutPlacementMode::Bottom);
+    menu.ShouldConstrainToRootBounds(true);
     x::Style presenter(winrt::xaml_typename<ui::FlyoutPresenter>());
     auto set = [&](x::DependencyProperty const& property, wf::IInspectable const& value) {
         presenter.Setters().Append(x::Setter(property, value));
@@ -32,14 +34,17 @@ void Window::themeMenu()
     Stack choices;
     choices.RequestedTheme(root.RequestedTheme());
     choices.Spacing(2);
+    const auto textScale = float(winrt::Windows::UI::ViewManagement::UISettings().TextScaleFactor());
+    const Color ink{uint8_t(colors.ink >> 16), uint8_t(colors.ink >> 8), uint8_t(colors.ink)};
     for (int i : {1, 2, 0}) {
         auto item = button(titles[i], {}, true);
         auto caption = horizontal(8);
         caption.Children().Append(glyph(icons[i], colors.ink, 15));
-        caption.Children().Append(label(titles[i], colors.ink, 13, 600));
+        caption.Children().Append(windowInk({settings::Kind::WindowLabel, {0, 0, 58 * textScale, 20 * textScale},
+                                             ink, 13 * textScale, titles[i]}));
         item.Content(caption);
-        item.Width(100);
-        item.Height(30);
+        item.Width(42 + std::ceil(58 * textScale));
+        item.Height(std::max(30.f, 10 + std::ceil(20 * textScale)));
         item.Padding({8, 0, 8, 0});
         item.BorderThickness({});
         item.HorizontalContentAlignment(H::Left);

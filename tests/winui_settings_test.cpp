@@ -54,10 +54,11 @@ void checkHeader(graphite::Window& window)
     auto origin = title.TransformToVisual(window.root).TransformPoint({0, 0});
     auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
     auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
+    auto symbol = window.mode.Content().try_as<Image>();
     if (title.Text() != L"Cup Island" || logo.Visibility() != x::Visibility::Visible || title.ActualWidth() <= 0 ||
         origin.X < 0 || origin.X + title.ActualWidth() > pos.X || pos.X + window.mode.ActualWidth() > firstTab.X ||
         window.mode.ActualWidth() < 32 || window.mode.ActualWidth() > 36 || window.mode.ActualHeight() > 36 ||
-        window.mode.Background().as<Brush>().Color().A || !window.mode.IsHitTestVisible())
+        window.mode.Background().as<Brush>().Color().A || !window.mode.IsHitTestVisible() || !symbol || !symbol.Source())
         throw std::runtime_error("Missing app name or misplaced Settings theme switch");
 }
 
