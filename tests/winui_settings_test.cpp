@@ -22,14 +22,18 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
 
     // Exercise WinUI directly. A working Direct2D fallback must not mask a
     // broken resource dictionary or an empty XAML root in the native client.
+    std::fprintf(stderr, "Starting WinUI (%s)\n", light ? "light" : "dark");
     graphite::ensureRuntime();
+    std::fprintf(stderr, "Attaching XAML source\n");
     graphite::Window window(host.hwnd(), device, [](const std::string&) { return std::string{}; });
     SettingsProvider settings(SettingsHooks{});
     auto state = settings.pageState(light);
     state.glassMax = 2;
     state.reducePreview = true;
+    std::fprintf(stderr, "Showing Settings\n");
     host.drawThenShow([&] { window.sync(36, state); });
     for (int page = 0; page < 6; ++page) {
+        std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
         if (page) window.navigate(page, false);
         // The XAML bridge posts its first resize. An initially empty Win32
         // message queue doesn't mean the new tree has been measured yet.
@@ -77,6 +81,7 @@ int testWinUISettings()
             SettingsSurface::shutdown();
             throw;
         }
+        std::fprintf(stderr, "Shutting down WinUI\n");
         graphite::shutdownRuntime();
         return 0;
     }
