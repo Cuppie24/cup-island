@@ -100,7 +100,7 @@ void Scene::hero(Rect r)
         edge = albumGlow.edge;
     }
     const bool albumTransition = open && (cover || albumApplied);
-    const Ms fadeFor = !albumTransition ? Ms{165} : s.fade == 0 ? t.recolorSlow : s.fade == 2 ? t.recolorFast : t.recolorMedium;
+    const Ms fadeFor = changingTheme ? Ms{0} : !albumTransition ? Ms{165} : s.fade == 0 ? t.recolorSlow : s.fade == 2 ? t.recolorFast : t.recolorMedium;
     albumApplied = cover;
     auto fade = [&](std::string id, Color c) {
         auto channel = [&](char name, int value) {
@@ -115,7 +115,7 @@ void Scene::hero(Rect r)
     edge = fade("edge", edge);
     int glass = light ? 0 : s.glass == 2 && !open ? 1 : s.glass;
     float tint = s.opacity == 0 ? t.glassDenseOpacity : s.opacity == 1 ? t.glassOpacity : t.glassClearOpacity;
-    float opacity = animate("opacityValue", glass ? tint : 1.f, 205);
+    float opacity = animate("opacityValue", glass ? tint : 1.f, changingTheme ? 0 : 205);
     // Keep the existing backdrop until the opaque theme fill covers it.
     // Dropping the blur first exposes bare wallpaper on the first frame.
     if (!glass && opacity < 1.f && !player.handle) glass = previousGlass;
@@ -153,6 +153,7 @@ void Scene::hero(Rect r)
                        : 1;
     if (reveal < 1) moving = true;
     if (reveal > 0) drawPlayer({cx, top}, k, title, fill, accent, glass, reveal);
+    themeReveal = islandThemeReveal(body, reveal > .5f && playerInput.tabs ? &*playerInput.tabs : nullptr, {}, ear + 1);
     marks.push_back({Kind::EndClip});
     marks.push_back({Kind::EndClip});
 }

@@ -371,7 +371,7 @@ void saveSpot();
 
 void onLifted();
 Vec2 carriedAcross(Vec2 canvasPoint);
-void tokensChanged(Vec2 oldCanvas, const char* reason);
+void tokensChanged(Vec2 oldCanvas, const char* reason, bool theme = false);
 
 void dispatch(const Event& event, const char* reason)
 {
@@ -1184,17 +1184,19 @@ void applyWindowTheme()
     if (app::setWindowTheme(windowThemeFor(g_windowTheme, g_windowThemeName, appsLight(), tokens().themes))) app::refreshWindows();
 }
 
-void tokensChanged(Vec2 oldCanvas, const char* reason)
+void tokensChanged(Vec2 oldCanvas, const char* reason, bool theme)
 {
     At island(Seat::Island);
     if (tokens().canvas != oldCanvas) positionLayers();
-    renderer().refreshAnimations(); // also drops content visuals, so they're redrawn at the new sizes
+    if (theme) renderer().changeTheme(g_island.scene);
+    else renderer().refreshAnimations();
     app::refreshWindows();          // providers' windows too: a theme recolours them (decision 104)
     dispatch(Tick{}, reason);
     if (!g_dialogIsland) return;
     // The file dialog's island too (decision 181): its layer is the canvas's size.
     At dialog(Seat::Dialog);
-    renderer().refreshAnimations();
+    if (theme) renderer().changeTheme(g_island.scene);
+    else renderer().refreshAnimations();
     dispatch(ScreenResized{ tokens().canvas.x }, reason);
     app::refitFilePicker();
 }
@@ -1362,7 +1364,7 @@ void applyGlass(const char* reason)
 void applyTheme(const std::string& name)
 {
     Vec2 oldCanvas = tokens().canvas;
-    if (app::setTheme(name)) tokensChanged(oldCanvas, "theme");
+    if (app::setTheme(name)) tokensChanged(oldCanvas, "theme", true);
 }
 
 } // namespace

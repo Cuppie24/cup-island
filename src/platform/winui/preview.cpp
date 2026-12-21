@@ -1,6 +1,7 @@
 #include "platform/winui/graphite.h"
 #include "platform/wall_clock.h"
 #include "platform/watchdog.h"
+#include "platform/theme_reveal.h"
 #include "core/cover_palette.h"
 #include <microsoft.ui.xaml.media.dxinterop.h>
 #include <winrt/Microsoft.UI.Input.h>
@@ -100,8 +101,13 @@ void Window::preview()
     band.HorizontalAlignment(H::Left);
     band.VerticalAlignment(V::Top);
     band.IsHitTestVisible(false);
-    add(left, picture);
-    add(left, band);
+    previousPlayer = Grid();
+    previousPlayer.IsHitTestVisible(false);
+    playerLayer = Grid();
+    add(left, previousPlayer);
+    add(left, playerLayer);
+    add(playerLayer, picture);
+    add(playerLayer, band);
     music = button("Start music", "session");
     music.Background(brush(0x141b25));
     music.BorderThickness({});
@@ -243,6 +249,43 @@ void Window::playback(const std::string& id)
     frame(true);
 }
 
+// Keep the last frame, including the independently updated waveform, behind
+// the live player. The wallpaper is opaque, so one circular clip suffices.
+void Window::revealPlayer()
+{
+    auto visual = host::ElementCompositionPreview::GetElementVisual(playerLayer);
+    visual.Clip(nullptr);
+    previousPlayer.Children().Clear();
+    if (!motion() || !art.source || tokens().islandThemeDuration.count() <= 0) return;
+    Image old;
+    old.Stretch(media::Stretch::Fill);
+    old.Source(art.source);
+    add(previousPlayer, old);
+    if (strip.source && band.Visibility() == x::Visibility::Visible) {
+        Image oldBand;
+        oldBand.Stretch(media::Stretch::Fill);
+        oldBand.HorizontalAlignment(H::Left);
+        oldBand.VerticalAlignment(V::Top);
+        oldBand.Margin(band.Margin());
+        oldBand.Width(band.Width());
+        oldBand.Height(band.Height());
+        oldBand.Source(strip.source);
+        add(previousPlayer, oldBand);
+    }
+    art = {};
+    strip = {};
+    const auto& t = tokens();
+    const auto reveal = scene.themeReveal;
+    auto batch = visual.Compositor().CreateScopedBatch(mc::CompositionBatchTypes::Animation);
+    auto clip = revealCircle(visual, reveal.centre, reveal.radius, t.islandThemeDuration, t.islandThemeEase.c1, t.islandThemeEase.c2);
+    batch.Completed([life = alive, visual, clip, oldLayer = previousPlayer](auto&&, auto&&) {
+        if (!*life || visual.Clip() != clip) return;
+        visual.Clip(nullptr);
+        oldLayer.Children().Clear();
+    });
+    batch.End();
+}
+
 void Window::frame(bool full)
 {
     if (!shown || !ready || !left) return;
@@ -280,7 +323,9 @@ void Window::frame(bool full)
         scene.updatePlayback(time);
     else {
         if (s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
+        const bool switching = scene.changingTheme;
         scene.layoutPanel(size, time, readWallClock(), dpi);
+        if (switching) revealPlayer();
         // A changing hit target or seek position does not necessarily change
         // the artwork. The two spans exclude the independent playback strip.
         const auto ranges = scene.pixelsFor(Part::Preview);

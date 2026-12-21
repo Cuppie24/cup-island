@@ -93,6 +93,8 @@ struct Scene {
     SettingsState state;
     int page = 1, track = 0;
     bool open = true, playing = false, muted = false, repeat = false, shuffle = false;
+    bool changingTheme = false;
+    ThemeReveal themeReveal{};
     bool session = false, previewHidden = false, moving = false;
     std::optional<Vec2> pointer;
     IslandState idleIsland;

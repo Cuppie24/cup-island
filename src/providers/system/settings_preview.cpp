@@ -13,6 +13,7 @@ namespace cup::settings
 // change keeps the current view so all three pill shapes can be compared.
 void Scene::settingChanged(const SettingsState& next)
 {
+    if (next.themeName != state.themeName) changingTheme = true;
     if (next.themeName != state.themeName || next.gap != state.gap || next.tabs != state.tabs || next.glass != state.glass ||
         next.opacity != state.opacity || next.wave != state.wave || next.cover != state.cover || next.fade != state.fade)
         expand(true);
@@ -70,6 +71,7 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
         idleIsland = {};
     target(preview, "collapse");
     hero(preview);
+    changingTheme = false;
     slice(Part::Preview) = {preview, 0, marks.size()};
     // Inline only while the island itself morphs and needs to clip the row.
     // Hovering or pausing keeps the row on the same pixel grid as playback.

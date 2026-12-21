@@ -3,6 +3,7 @@
 #include "platform/winui/graphite.h"
 #include "platform/element_painting.h"
 #include "platform/provider_window.h"
+#include "platform/pill_renderer.h"
 #include "platform/render_layer.h"
 #include "providers/system/settings_provider.h"
 #include "core/tokens_json.h"
@@ -388,6 +389,35 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         throw std::runtime_error("The native Settings page lost its host toast or pointer target");
     window.syncToasts(toastScene.pane, {});
     if (window.toastCanvas.Children().Size() != 0) throw std::runtime_error("A dismissed toast still covers the Settings page");
+    // Exercise real compositor paths with no desktop capture or registry writes.
+    if (light) {
+        auto stage = compositor.CreateContainerVisual();
+        stage.RelativeSizeAdjustment({1, 1});
+        host.root().Children().InsertAtTop(stage);
+        auto renderer = std::make_unique<PillRenderer>();
+        renderer->setWindow(host.hwnd());
+        const Tokens original = tokens();
+        Scene pill;
+        pill.size = {160, 36};
+        pill.offset = {48, 0};
+        renderer->build(compositor, stage, pill);
+        settle(window, [] { return true; }); // process deferred content
+        auto change = [&](Tokens palette) {
+            setTokens(palette);
+            renderer->changeTheme(pill);
+        };
+        change(withTheme(original, "Paper"));
+        if (stage.Children().Count() != 2) throw std::runtime_error("Missing outgoing island");
+        change(original);
+        if (stage.Children().Count() != 2) throw std::runtime_error("Interrupted theme left an extra island");
+        settle(window, [&] { return stage.Children().Count() == 1; });
+        Tokens reduced = original;
+        reduced.reducedMotion = true;
+        change(reduced);
+        if (stage.Children().Count() != 1) throw std::runtime_error("Reduced motion started a reveal");
+        setTokens(original);
+        host.root().Children().Remove(stage);
+    }
     provider.stop();
     client = nullptr;
 }

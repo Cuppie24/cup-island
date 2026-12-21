@@ -12,6 +12,14 @@
 
 namespace cup {
 
+// The live island has local tab coordinates. The preview lays them out in
+// panel coordinates. Both use the centre of the switch, or the pill if hidden.
+struct ThemeReveal {
+    Vec2 centre;
+    float radius;
+};
+ThemeReveal islandThemeReveal(Rect bounds, const TabStrip* tabs, Vec2 tabOffset, float margin);
+
 // The outline and position share a single ease when changing style.
 enum class MorphCurve { Spring, Smooth, Anticipate, Handle };
 

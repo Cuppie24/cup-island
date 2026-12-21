@@ -6,6 +6,22 @@
 #include <numbers>
 
 namespace cup {
+
+ThemeReveal islandThemeReveal(Rect bounds, const TabStrip* tabs, Vec2 tabOffset, float margin)
+{
+    Vec2 centre{bounds.x + bounds.width / 2, bounds.y + bounds.height / 2};
+    if (tabs) {
+        for (const auto& tab : tabs->buttons) {
+            if (tab.id != "#panel/system.theme" && tab.id != "#panel/theme") continue;
+            centre = {tabOffset.x + tab.frame.x + tab.frame.width / 2, tabOffset.y + tab.frame.y + tab.frame.height / 2};
+            break;
+        }
+    }
+    const float x = std::max(centre.x - bounds.x, bounds.x + bounds.width - centre.x);
+    const float y = std::max(centre.y - bounds.y, bounds.y + bounds.height - centre.y);
+    return {centre, std::hypot(x, y) + margin};
+}
+
 namespace {
 
 // A damped spring on a time scale of one duration (decision 080). Its

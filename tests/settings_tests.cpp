@@ -359,6 +359,7 @@ void graphitePreview()
                 return Vec2{m.rect.x + m.rect.width / 2, m.rect.y + m.rect.height / 2};
         return Vec2{-1, -1};
     };
+    expect(page.hit(page.themeReveal.centre) == "islandTheme", "theme reveal originates at the preview switch");
     expect(page.hit(glyphCenter(Glyph::Sun)) == "islandTheme", "the island theme button uses its real tab target");
     expect(page.hit(glyphCenter(Glyph::Search)) == "previewNoAction" && page.hit(glyphCenter(Glyph::Eye)) == "previewHide",
            "WinUI: Search gives hover feedback without closing the card, and the eye is interactive");

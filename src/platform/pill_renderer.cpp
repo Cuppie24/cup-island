@@ -22,10 +22,10 @@ void PillRenderer::build(wuc::Compositor const& c, wuc::ContainerVisual const& r
     compositor_ = c;
     device_.create(c);
     applied_ = tokens();
-    pill_.build(c, device_, root, initial.size, initial.offset);
-    bubble_.build(c, device_, root, {}, initial.bubbleTuck); // above the pill: it's dragged over it
-    bridge_.build(c, root, pill_, bubble_);
-    menu_.build(c, device_, root); // last: over the pill and the bubble
+    live_ = c.CreateContainerVisual();
+    live_.RelativeSizeAdjustment({1, 1});
+    root.Children().InsertAtTop(live_);
+    buildLayers(device_, live_, initial);
     apply(initial, {});
     liquid_.onLost = [this] {
         liquidFailed_ = true; // the frosted glass, until liquid is picked again
@@ -34,6 +34,14 @@ void PillRenderer::build(wuc::Compositor const& c, wuc::ContainerVisual const& r
     // A fresh picture is up: the open card fades to it (if it's still open).
     liquid_.onReady = [this] { pill_.showLiquid(liquidDrawn(tokens(), cardOpen_)); };
     syncLiquid();
+}
+
+void PillRenderer::buildLayers(GraphicsDevice& device, const wuc::ContainerVisual& root, const Scene& initial)
+{
+    pill_.build(compositor_, device, root, initial.size, initial.offset);
+    bubble_.build(compositor_, device, root, {}, initial.bubbleTuck);
+    bridge_.build(compositor_, root, pill_, bubble_);
+    menu_.build(compositor_, device, root);
 }
 
 void PillRenderer::syncLiquid()
@@ -91,6 +99,7 @@ void PillRenderer::placeLiquid(const Scene& scene, const Motion& morph)
 
 void PillRenderer::refreshAnimations(bool everything)
 {
+    if (everything || tokens().reducedMotion) cancelReveal();
     bool coloursOnly = !everything && onlyColorsDiffer(applied_, tokens());
     applied_ = tokens();
     pill_.refreshAnimations(coloursOnly);
@@ -136,7 +145,7 @@ void PillRenderer::moveLift(const Scene& scene)
     if (cardOpen_) placeLiquid(scene, Motion{ Ms{ 0 } });
 }
 
-void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
+void PillRenderer::placeLayers(const Scene& scene, const SceneMotion& motion)
 {
     // Geometry first, content later (decision 012). Building content means new
     // surfaces and Direct2D drawing for every element that appears, and while
@@ -192,7 +201,12 @@ void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
         bubble_.follow(std::nullopt);
         bubble_.place({}, scene.bubbleTuck, motion.morph);
     }
+}
 
+void PillRenderer::apply(const Scene& scene, const SceneMotion& motion)
+{
+    if (outgoing_ && (!outgoing_.Parent() || scene.lifted || interactiveBounds(scene) != revealBounds_)) cancelReveal();
+    placeLayers(scene, motion);
     // Low priority runs after the compositor's own commit work. Only the
     // latest scene matters, so a burst of applies (pointer moves) queues one call.
     bool queued = pendingContent_.has_value();
