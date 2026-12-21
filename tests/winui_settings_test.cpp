@@ -55,11 +55,12 @@ void checkHeader(graphite::Window& window)
     auto origin = title.TransformToVisual(window.root).TransformPoint({0, 0});
     auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
     auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
-    auto symbol = window.mode.Content().try_as<graphite::Image>();
+    auto swatch = window.mode.Content().try_as<graphite::Grid>();
     if (title.Text() != L"Cup Island" || logo.Visibility() != x::Visibility::Visible || title.ActualWidth() <= 0 ||
         origin.X < 0 || origin.X + title.ActualWidth() > pos.X || pos.X + window.mode.ActualWidth() > firstTab.X ||
         window.mode.ActualWidth() < 32 || window.mode.ActualWidth() > 36 || window.mode.ActualHeight() > 36 ||
-        window.mode.Background().as<Brush>().Color().A || !window.mode.IsHitTestVisible() || !symbol || !symbol.Source())
+        window.mode.Background().as<Brush>().Color().A || !window.mode.IsHitTestVisible() ||
+        !swatch || swatch.Children().Size() != (window.s.systemTheme ? 2u : 1u))
         throw std::runtime_error("Missing app name or misplaced Settings theme switch");
 }
 
@@ -249,6 +250,11 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             throw std::runtime_error("System preference did not update in the dropdown below the theme button");
         for (unsigned i = 0; i < items.Size(); ++i) {
             auto item = items.GetAt(i).as<graphite::Button>();
+            auto caption = item.Content().as<graphite::Stack>();
+            auto swatch = caption.Children().GetAt(0).as<graphite::Grid>();
+            if (swatch.Children().Size() != (i == 2 ? 2u : 1u) ||
+                (i == 2 && !swatch.Children().GetAt(1).Clip()))
+                throw std::runtime_error("Missing theme circle or split System swatch");
             const bool active = i == (system ? 2u : light ? 0u : 1u);
             if (bool(item.Background().as<graphite::Brush>().Color().A) != active)
                 throw std::runtime_error("The theme dropdown highlights the wrong row");

@@ -11,11 +11,37 @@ void Window::themeMenu()
     // System is a preference in its own right even when its resolved colours
     // already match the current window. Keep the island palette independent.
     constexpr const char* titles[]{"System", "Light", "Dark"};
-    constexpr int icons[]{0xe7f4, 0xe706, 0xe708};
+    auto swatch = [this](int preference, double size) {
+        Grid circle;
+        circle.Width(size);
+        circle.Height(size);
+        circle.VerticalAlignment(V::Center);
+        const double r = size / 2;
+        auto disc = [&](bool light) {
+            ui::Border fill;
+            fill.Background(brush(light ? day.paper : 0x232326));
+            fill.CornerRadius({r, r, r, r});
+            if (light == s.light) {
+                fill.BorderBrush(brush(0x9a9a9f));
+                fill.BorderThickness({1, 1, 1, 1});
+            }
+            return fill;
+        };
+        circle.Children().Append(disc(preference != 2));
+        if (preference == 0) {
+            // Clip a full disc so both halves share the same curve at fractional scales.
+            auto dark = disc(false);
+            media::RectangleGeometry left;
+            left.Rect({0, 0, float(r), float(size)});
+            dark.Clip(left);
+            circle.Children().Append(dark);
+        }
+        return circle;
+    };
     const int selected = s.systemTheme ? 0 : s.light ? 1 : 2;
     const std::string hint = std::string("Window theme · ") + titles[selected];
     name(mode, hint);
-    mode.Content(glyph(icons[selected], colors.sub, 16));
+    mode.Content(swatch(selected, 16));
     ui::ToolTipService::SetToolTip(mode, winrt::box_value(str(hint)));
     ui::Flyout menu;
     menu.Placement(ui::Primitives::FlyoutPlacementMode::Bottom);
@@ -35,8 +61,8 @@ void Window::themeMenu()
     choices.RequestedTheme(root.RequestedTheme());
     choices.Spacing(2);
     menu.Content(choices);
-    // Rasterize the popup's icons and labels only when it is opened.
-    menu.Opening([this, life = alive, selected, titles, icons](auto&& sender, auto&&) {
+    // Build the popup's swatches and labels only when it is opened.
+    menu.Opening([this, life = alive, selected, titles, swatch](auto&& sender, auto&&) {
         if (!*life) return;
         auto menu = sender.template as<ui::Flyout>();
         auto choices = menu.Content().template as<Stack>();
@@ -46,7 +72,7 @@ void Window::themeMenu()
         for (int i : {1, 2, 0}) {
             auto item = button(titles[i], {}, true);
             auto caption = horizontal(8);
-            caption.Children().Append(glyph(icons[i], colors.ink, 15));
+            caption.Children().Append(swatch(i, 15));
             caption.Children().Append(windowInk({settings::Kind::WindowLabel, {0, 0, 58 * textScale, 20 * textScale},
                                                  ink, 13 * textScale, titles[i]}));
             item.Content(caption);
