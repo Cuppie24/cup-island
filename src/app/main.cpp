@@ -469,8 +469,10 @@ void dispatch(const Event& event, const char* reason)
     // every move arrives anyway. Let go, it's over the drop point at once and
     // follows the glide to where the island lands (decision 026).
     if (g_island.scene.lifted && !next.lifted) jumpTo(g_island.input, { was.width, was.height }, { was.x, was.y });
-    if (!next.lifted && (bounds != was || g_island.scene.lifted))
-        followMorph(g_island.input, { bounds.width, bounds.height }, { bounds.x, bounds.y }, motion);
+    if (!next.lifted && (bounds != was || g_island.scene.lifted)) {
+        bool snapTop = next.floatingDesktop && next.collapseZone;
+        followMorph(g_island.input, { bounds.width, bounds.height }, { bounds.x, bounds.y }, motion, snapTop);
+    }
     bool lifted = next.lifted && !g_island.scene.lifted;
     g_island.scene = next;
     g_applying = false; // from here a dispatch inside this one is meant (tokensChanged, Settings)

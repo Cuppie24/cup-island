@@ -462,11 +462,15 @@ void requestSettingsFrames(HWND window, bool active)
     }
 }
 
-void followMorph(HWND window, Vec2 toSize, Vec2 toOffset, const SceneMotion& motion)
+void followMorph(HWND window, Vec2 toSize, Vec2 toOffset, const SceneMotion& motion, bool snapTop)
 {
     Layer* layer = layerOf(window);
     if (!layer) return;
     MorphFollower& morph = layer->morph;
+    // In an expanded floating card, the gap above the pill is already a
+    // close target. Cover it now, keeping the current bottom edge in place.
+    if (snapTop && morph.offset.y != toOffset.y)
+        snap(*layer, { morph.size.x, morph.size.y + morph.offset.y - toOffset.y }, { morph.offset.x, toOffset.y });
     // Start from wherever the window is now: if a morph is mid-flight, that's
     // also (within a frame) where the compositor picks the new one up from.
     morph.fromSize = morph.size;
@@ -475,6 +479,7 @@ void followMorph(HWND window, Vec2 toSize, Vec2 toOffset, const SceneMotion& mot
     morph.toOffset = toOffset;
     morph.motion = towardSize(motion.morph, toSize);
     morph.fling = motion.fling;
+    if (snapTop) morph.fling.y = 0;
     morph.clockPending = true;
     morph.active = true;
     SetEvent(g_frameRequested);
