@@ -12,6 +12,7 @@
 #include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
 #include <cmath>
 #include <thread>
+#include <winrt/Microsoft.UI.Input.h>
 #include <atomic>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.Graphics.Imaging.h>
@@ -285,12 +286,27 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     pause(450);
     capture(window,light?"light":"dark");
     auto& demo=window.samples[2];
+    auto onMove=graphite::x::Input::PointerEventHandler([&](auto&&,graphite::x::Input::PointerRoutedEventArgs const& e){
+        auto loc=e.GetCurrentPoint(window.stage).Position();
+        log<<"Move on "<<winrt::to_string(winrt::get_class_name(e.OriginalSource()))<<" at "<<loc.X<<","<<loc.Y<<" handled="<<e.Handled()<<std::endl;
+    });
+    window.stage.AddHandler(graphite::x::UIElement::PointerMovedEvent(),onMove,true);
+    auto onEnter=graphite::x::Input::PointerEventHandler([&](auto&&,graphite::x::Input::PointerRoutedEventArgs const& e){
+        log<<"PointerEntered Hybrid, handled="<<e.Handled()<<std::endl;
+    });
+    auto parent=demo.image.as<graphite::x::DependencyObject>();
+    while(parent && !parent.try_as<graphite::Button>()) parent=graphite::media::VisualTreeHelper::GetParent(parent);
+    auto hybrid=parent.as<graphite::Button>();
+    hybrid.AddHandler(graphite::x::UIElement::PointerEnteredEvent(),onEnter,true);
     auto move = [&](graphite::Element const& node){
         auto pos=node.TransformToVisual(nullptr).TransformPoint({float(node.ActualWidth()/2),float(node.ActualHeight()/2)});
         POINT pt{window.viewport.X+LONG(pos.X*window.dpi),window.viewport.Y+LONG(pos.Y*window.dpi)};
         ClientToScreen(host.hwnd(),&pt);
         log<<"Target "<<pt.x<<" "<<pt.y<<std::endl;
-        SetCursorPos(pt.x,pt.y);
+        mouse_event(MOUSEEVENTF_MOVE|MOUSEEVENTF_ABSOLUTE, (pt.x*65536+32768)/GetSystemMetrics(SM_CXSCREEN),
+                    (pt.y*65536+32768)/GetSystemMetrics(SM_CYSCREEN),0,0);
+        pause(25);
+        mouse_event(MOUSEEVENTF_MOVE,1,1,0,0);
     };
     auto click=[&](graphite::Element const& node){
         move(node);
@@ -337,6 +353,13 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         pause(225);
         log<<"Card "<<j<<" at rest "<<sample.progress<<std::endl;
     }
+    click(window.samples[2].image);
+    sync();
+    pause(350);
+    log<<"Style after click: "<<window.s.style<<" hover: "<<hybrid.IsPointerOver()<<" progress: "<<demo.progress<<std::endl;
+    capture(window,light?"light-style-click":"dark-style-click");
+    hybrid.RemoveHandler(graphite::x::UIElement::PointerEnteredEvent(),onEnter);
+    window.stage.RemoveHandler(graphite::x::UIElement::PointerMovedEvent(),onMove);
     move(window.mode);
     pause(250);
     window.run("collapse");
