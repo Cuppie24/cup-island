@@ -6,6 +6,8 @@
 #include "providers/system/settings_provider.h"
 #include "core/tokens_json.h"
 
+#include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.Graphics.Imaging.h>
 #include <cstdio>
 #include <fstream>
 #include <stdexcept>
@@ -13,6 +15,35 @@
 namespace {
 using namespace cup;
 using namespace cup::platform;
+
+template <class T> auto waitFor(T const& op)
+{
+    while (op.Status() == wf::AsyncStatus::Started) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    return op.GetResults();
+}
+void capture(graphite::Window& win, const std::string& id)
+{
+    using namespace winrt::Windows::Graphics::Imaging;
+    using namespace winrt::Windows::Storage::Streams;
+    graphite::media::Imaging::RenderTargetBitmap target;
+    waitFor(target.RenderAsync(win.stage));
+    auto pixels = waitFor(target.GetPixelsAsync());
+    InMemoryRandomAccessStream stream;
+    auto encoder = waitFor(BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream));
+    encoder.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, target.PixelWidth(), target.PixelHeight(), 96, 96,
+                         winrt::array_view<const uint8_t>(pixels.data(), pixels.data() + pixels.Length()));
+    waitFor(encoder.FlushAsync());
+    stream.Seek(0);
+    auto buf = waitFor(stream.ReadAsync(Buffer(uint32_t(stream.Size())), uint32_t(stream.Size()), InputStreamOptions::None));
+    std::ofstream(id + ".png", std::ios::binary).write(reinterpret_cast<char*>(buf.data()), buf.Length());
+}
 
 void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
 {
@@ -29,6 +60,14 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     SettingsProvider settings(SettingsHooks{});
     auto state = settings.pageState(light);
     state.glassMax = 2;
+    state.version="0.20.1";
+    state.notes=state.canCheck=true;
+    state.glass=state.style=1;
+    state.cover=true;
+    state.themeName="Graphite";
+    state.notices={{"style","style",0},{"music","wave",2}};
+    if (light) SetWindowPos(host.hwnd(), nullptr, 0, 0, 795, 604, SWP_NOZORDER);
+
     state.reducePreview = true;
     std::fprintf(stderr, "Showing Settings\n");
     host.drawThenShow([&] { window.sync(36, state); });
@@ -56,6 +95,8 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             }
             MsgWaitForMultipleObjectsEx(0, nullptr, 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         }
+        capture(window, (light ? "compact-" : "dark-") + std::to_string(page));
+        if (page == 1) { window.scene.changeSession(true); window.frame(true); }
     }
 }
 } // namespace
