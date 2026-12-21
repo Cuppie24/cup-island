@@ -24,7 +24,7 @@ struct SettingNotice {
 struct SettingsState {
     int style = 0, gap = 10, tabs = 0, glass = 0, glassMax = 2, opacity = 0, fade = 1, record = -1;
     bool reducePreview = false;
-    bool light = true, idle = true, wave = true, cover = false, compact = false, start = false;
+    bool light = true, systemTheme = false, idle = true, wave = true, cover = false, compact = false, start = false;
     bool undo = false, checking = false, canCheck = false, notes = false, installing = false;
     bool mandatory = false, download = false, confirm = false;
     std::string themeName, note, version, status, offer, problem;

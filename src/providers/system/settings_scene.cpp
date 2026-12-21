@@ -87,7 +87,7 @@ bool Scene::needsFrames() const
     const auto& strip = slice(Part::Playback);
     float y = strip.frame.y + strip.offset;
     bool visible = strip.frame.width > 0 && y < (panelOnly ? preview.height : slice(Part::Sidebar).frame.height) && y + strip.frame.height > 0;
-    return moving || (playing && visible && !reduced() && (state.wave || !open));
+    return moving || (playing && visible && !reduced() && (panelOnly || state.wave || !open));
 }
 
 void Scene::scrollTo(float y)
@@ -201,8 +201,7 @@ void Scene::layout(Vec2 size, Ms time)
     Rect mode{bar - 56, h - 55, 36, 36};
     box(mode, hover == "window" ? active : paper, 10);
     marks.push_back({Kind::Outline, mode, edge, 10});
-    icon(mode, 0xe708, alpha(ink, light), 17);
-    icon(mode, 0xe706, alpha(ink, 1 - light), 17);
+    icon(mode, s.systemTheme ? 0xe7f4 : s.light ? 0xe706 : 0xe708, ink, 17);
     target(mode, "window");
 
     slice(Part::Sidebar) = {{0, 0, bar + 1, h}, 0, marks.size()};

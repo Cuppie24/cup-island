@@ -69,12 +69,22 @@ Grid columns(std::initializer_list<double> widths, double gap = 0);
 void add(Grid const& parent, Element const& child, int col = 0, int row = 0);
 void slide(Element const& element, float x, bool animate);
 void arrive(Element const& element, int direction);
+void fixedBackground(Button const& button, Brush const& fill);
 struct Surface
 {
     Bitmap source{nullptr};
     int width = 0, height = 0;
     std::uint64_t generation = 0;
     void draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part, float scale);
+};
+
+struct StyleSample
+{
+    Surface art;
+    Image image{nullptr};
+    Brush background{nullptr};
+    settings::Tween hover;
+    float progress = 0;
 };
 
 void ensureRuntime();
@@ -90,6 +100,8 @@ struct Window
     settings::Scene scene;
     SettingsState& s = scene.state;
     host::DesktopWindowXamlSource source;
+    wuc::SpriteVisual paper{nullptr};
+    winrt::Windows::Graphics::RectInt32 viewport{};
     Grid stage, root{nullptr}, left{nullptr};
     ui::ScrollViewer scroll{nullptr};
     Stack panel{nullptr};
@@ -97,7 +109,11 @@ struct Window
     Button music{nullptr}, mode{nullptr}, hideKeys{nullptr};
     Label toast{nullptr};
     Surface art, strip;
-    std::array<Surface, 3> samples;
+    std::array<std::vector<settings::Mark>, 2> painted;
+    float paintedDpi = 0;
+    std::array<StyleSample, 3> samples;
+    winrt::event_token rendering{};
+    bool previewDirty = false;
     Palette colors = night;
     std::vector<std::function<void()>> bindings;
     std::array<Button, 6> tabs{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
@@ -110,7 +126,7 @@ struct Window
     std::string lastDark, lastLight, down;
     Vec2 pressAt;
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
-    Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action action);
+    Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action);
     ~Window();
     void sync(int top, SettingsState state);
     void visible(bool value);
@@ -122,9 +138,13 @@ struct Window
     void confirm();
     void frame(bool full = false);
     void schedule();
+    void requestPreview();
+    void renderMotion();
     void preview();
     void playback(const std::string& action);
-    void stylePreview(const Image& image, int style, bool expanded);
+    void stylePreview(int style, float progress);
+    void hoverStyle(int style, bool enter);
+    void themeMenu();
     Button button(const std::string& text, const std::string& action, bool quiet = false);
     Grid row(std::string title, std::string detail, const Element& control, const std::string& key = {});
     void heading(const std::string& title, const std::string& key = {});
