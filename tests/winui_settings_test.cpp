@@ -40,7 +40,6 @@ void settle(graphite::Window& window, const std::function<bool()>& ready)
             DispatchMessageW(&msg);
         }
         window.stage.UpdateLayout();
-        window.frame(true);
         if (ready()) return;
         if (GetTickCount64() >= deadline) throw std::runtime_error("Timed out waiting for Settings layout or dialog");
         MsgWaitForMultipleObjectsEx(0, nullptr, 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
@@ -79,6 +78,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
                                .setCoverColours = [](bool) {},
                                .setGlass = [](bool) {},
                                .setGlassStyle = [](GlassStyle) {},
+                               .applyWindowTheme = [](WindowThemeMode, const std::string&) {},
                                .nativePage = true});
     provider.start(storage);
     provider.onAction({provider.id(), SettingsProvider::kPanelId, settings_action::kOpenWindow, 0});
@@ -88,18 +88,16 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
                      spec.resizable, spec.maximizable, {}))
         throw std::runtime_error("could not create the Settings host");
     std::string answer;
-    graphite::Window window(host.hwnd(), device, [&](const std::string& command) {
+    graphite::Window window(host.hwnd(), device, host.root(), [&](const std::string& command) {
         if (command == "cancel" || command == "confirm") answer = command;
         return provider.pageAction(command);
     });
     auto sync = [&] { window.sync(36, provider.pageState(light)); };
     auto waitForLayout = [&] {
-        RECT client{};
-        GetClientRect(host.hwnd(), &client);
         settle(window, [&] {
             return window.stage.XamlRoot() && window.art.source && window.panel.ActualHeight() > 0 && IsWindowVisible(host.hwnd()) &&
-                   std::abs(window.stage.ActualWidth() * window.dpi - client.right) < 2 &&
-                   std::abs(window.stage.ActualHeight() * window.dpi - (client.bottom - 36)) < 2;
+                   std::abs(window.stage.ActualWidth() * window.dpi - window.viewport.Width) < 2 &&
+                   std::abs(window.stage.ActualHeight() * window.dpi - window.viewport.Height) < 2;
         });
         checkHeader(window);
         checkLabels(window.root);
@@ -117,8 +115,13 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (page == 5) window.run("check");
         sync();
         waitForLayout();
-        if (window.scene.page != page || window.selection.ActualWidth() != window.tabs[page].ActualWidth())
+        if (window.scene.page != page || std::abs(window.selection.ActualWidth() * window.selection.Scale().x - window.tabs[page].ActualWidth()) > .01)
             throw std::runtime_error("Wrong active Settings tab");
+        auto& tab = window.tabs[page];
+        for (auto key : {L"ButtonBackgroundPointerOver", L"ButtonBackgroundPressed"}) {
+            auto fill = tab.Resources().Lookup(winrt::box_value(winrt::hstring(key))).as<graphite::Brush>();
+            if (fill.Color().A) throw std::runtime_error("A second tab background covers the moving selection");
+        }
         if (page == 0) {
             bool found = false;
             for (auto const& child : window.panel.Children()) {
@@ -130,6 +133,20 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
                         throw std::runtime_error("Island style cards are misaligned");
             }
             if (!found) throw std::runtime_error("Missing island style choices");
+            for (int i = 0; i < 3; ++i) {
+                auto& sample = window.samples[i];
+                auto base = sample.background.Color();
+                window.hoverStyle(i, true);
+                sample.hover.began -= sample.hover.duration / 2;
+                window.renderMotion();
+                if (sample.progress <= 0 || sample.progress >= 1 || sample.background.Color() == base)
+                    throw std::runtime_error("Style hover skipped the intermediate shape or colour");
+                window.hoverStyle(i, false);
+                if (sample.hover.from != sample.progress) throw std::runtime_error("Style hover jumped on reversal");
+            }
+            settle(window, [&] { return !window.rendering; });
+            for (auto& sample : window.samples)
+                if (sample.progress != 0) throw std::runtime_error("Style thumbnail failed to return to rest");
         }
         if (page == 2 && !window.s.cover) throw std::runtime_error("Music colour controls did not open");
         if (page == 3 && (!window.hideKeys || window.s.record != 3)) throw std::runtime_error("Missing shortcut recorder");
@@ -150,7 +167,6 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.run("hidekeys");
     window.stage.UpdateLayout();
     if (window.scene.page != 3 || !window.hideKeys) throw std::runtime_error("Shortcut link did not navigate");
-    auto child = winrt::Microsoft::UI::GetWindowFromWindowId(window.source.SiteBridge().WindowId());
     for (auto [width, height] : {std::pair{910, 680}, std::pair{1280, 760}, std::pair{720, 480}}) {
         SetWindowPos(host.hwnd(), nullptr, 0, 0, width, height, SWP_NOZORDER);
         sync();
@@ -158,12 +174,21 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         // Windows may clamp the requested width to the monitor's tracking limit.
         RECT bounds{};
         GetClientRect(host.hwnd(), &bounds);
-        POINT corner{bounds.right - 2, bounds.bottom - 2};
-        ClientToScreen(host.hwnd(), &corner);
-        auto point = MAKELPARAM(corner.x, corner.y);
-        if (SendMessageW(child, WM_NCHITTEST, 0, point) != HTTRANSPARENT ||
-            SendMessageW(host.hwnd(), WM_NCHITTEST, 0, point) != HTBOTTOMRIGHT || window.scene.page != 3)
-            throw std::runtime_error("Resizing Settings lost its page or blocked its resize corner");
+        auto checkEdge = [&](LONG x, LONG y, LRESULT expected) {
+            POINT point{x, y};
+            if (ChildWindowFromPointEx(host.hwnd(), point, CWP_SKIPINVISIBLE) != host.hwnd())
+                throw std::runtime_error("XAML covers a native resize edge");
+            ClientToScreen(host.hwnd(), &point);
+            if (SendMessageW(host.hwnd(), WM_NCHITTEST, 0, MAKELPARAM(point.x, point.y)) != expected)
+                throw std::runtime_error("Wrong resize cursor");
+        };
+        checkEdge(2, bounds.bottom / 2, HTLEFT);
+        checkEdge(bounds.right - 2, bounds.bottom / 2, HTRIGHT);
+        checkEdge(bounds.right / 2, bounds.bottom - 2, HTBOTTOM);
+        checkEdge(bounds.right - 2, bounds.bottom - 2, HTBOTTOMRIGHT);
+        auto right = window.scroll.TransformToVisual(window.root).TransformPoint({float(window.scroll.ActualWidth()), 0});
+        if (std::abs(right.X - window.root.ActualWidth()) > 1 || window.scene.page != 3)
+            throw std::runtime_error("Resize inset the scrollbar or lost the active page");
     }
     const auto normal = host.frame();
     for (bool maximize : {true, false}) {
@@ -172,6 +197,16 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         waitForLayout();
         if (host.maximized() != maximize || host.frame() != normal)
             throw std::runtime_error("Maximizing Settings lost the restored window size");
+    }
+    // Follow Windows without a palette change, then explicitly pick the same colour.
+    for (bool system : {true, false}) {
+        auto root = window.root;
+        window.run(system ? "window:0" : light ? "window:1" : "window:2");
+        sync();
+        auto items = window.mode.Flyout().as<graphite::ui::MenuFlyout>().Items();
+        if (items.Size() != 3 || window.s.systemTheme != system || window.root != root ||
+            !items.GetAt(system ? 2 : light ? 0 : 1).as<graphite::ui::RadioMenuFlyoutItem>().IsChecked())
+            throw std::runtime_error("System preference did not update in place");
     }
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {

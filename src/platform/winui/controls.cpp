@@ -128,6 +128,14 @@ Button Window::button(const std::string& text, const std::string& action, bool q
     return b;
 }
 
+// Leave hover and press feedback to the animated surface behind the content.
+void fixedBackground(Button const& b, Brush const& fill)
+{
+    b.Background(fill);
+    b.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), fill);
+    b.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), fill);
+}
+
 void Window::badge(const Stack& line, const std::string& key)
 {
     if (key.empty()) return;

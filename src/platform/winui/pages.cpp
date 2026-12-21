@@ -75,7 +75,9 @@ void Window::behaviour()
     const char* details[]{"Always attached", "Always floating", "Floats when expanded"};
     for (int i = 0; i < 3; i++) {
         auto b = button(names[i], "style:" + std::to_string(i), true);
-        b.Background(brush(colors.control));
+        auto& sample = samples[i];
+        sample.background = brush(colors.control);
+        fixedBackground(b, sample.background);
         b.BorderThickness({2, 2, 2, 2});
         b.Padding({4, 4, 4, 10});
         b.HorizontalAlignment(H::Stretch);
@@ -90,13 +92,14 @@ void Window::behaviour()
         content.SizeChanged([art](auto&&, x::SizeChangedEventArgs const& e) {
             art.Height(std::round(e.NewSize().Width * 96 / 168));
         });
-        stylePreview(art, i, false);
+        sample.image = art;
+        stylePreview(i, 0);
         content.Children().Append(art);
-        b.PointerEntered([this, life = alive, art, i](auto&&, auto&&) {
-            if (*life && motion()) stylePreview(art, i, true);
-        });
-        b.PointerExited([this, life = alive, art, i](auto&&, auto&&) {
-            if (*life) stylePreview(art, i, false);
+        // ButtonBase handles pointer events itself. Observe its actual hover
+        // state across the image, labels and padding, including during capture.
+        b.RegisterPropertyChangedCallback(ui::Primitives::ButtonBase::IsPointerOverProperty(),
+                                          [this, life = alive, i](x::DependencyObject const& sender, auto&&) {
+            if (*life) hoverStyle(i, sender.as<Button>().IsPointerOver());
         });
         auto line = columns({-1, 0});
         line.Margin({6, 7, 6, 4});

@@ -1,5 +1,4 @@
 #include "platform/winui/graphite.h"
-#include "platform/interaction_layer.h"
 #include "platform/log.h"
 #include "platform/watchdog.h"
 #include <commctrl.h>
@@ -14,21 +13,9 @@ namespace cup::platform::graphite
 namespace
 {
 constexpr UINT_PTR timerId = 0x435550;
-// XAML covers the left, right and bottom edges. Pass those hits through to
-// the host so Windows can start a native resize from the sides and corners.
-LRESULT CALLBACK resizeEdges(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR)
-{
-    if (msg == WM_NCHITTEST) {
-        const auto hit = SendMessageW(GetParent(hwnd), WM_NCHITTEST, wp, lp);
-        if (hit >= HTSIZEFIRST && hit <= HTSIZELAST) return HTTRANSPARENT;
-    }
-    if (msg == WM_NCDESTROY) RemoveWindowSubclass(hwnd, resizeEdges, id);
-    return DefSubclassProc(hwnd, msg, wp, lp);
-}
-
 LRESULT CALLBACK messages(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data)
 {
-    if (msg != kSettingsFrame && !(msg == WM_TIMER && wp == timerId)) return DefSubclassProc(hwnd, msg, wp, lp);
+    if (msg != WM_TIMER || wp != timerId) return DefSubclassProc(hwnd, msg, wp, lp);
     guardedTask("WinUI preview", [&] { reinterpret_cast<Window*>(data)->frame(); });
     return 0;
 }
@@ -89,7 +76,7 @@ void shutdownRuntime()
     if (closing->controller) closing->controller.ShutdownQueue();
 }
 
-Window::Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action action)
+Window::Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action)
     : parent(hwnd), device(graphics), act(std::move(action)), paint(graphics)
 {
     using namespace winrt::Microsoft::UI;
@@ -124,13 +111,16 @@ Window::Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action acti
     try {
         source.Initialize(GetWindowIdFromWindow(parent));
         source.Content(stage);
-        auto child = GetWindowFromWindowId(source.SiteBridge().WindowId());
-        winrt::check_bool(SetWindowSubclass(child, resizeEdges, timerId, 0));
+        paper = hostRoot.Compositor().CreateSpriteVisual();
+        hostRoot.Children().InsertAtTop(paper);
         winrt::check_bool(SetWindowSubclass(parent, messages, timerId, reinterpret_cast<DWORD_PTR>(this)));
     }
     catch (...) {
         *alive = false;
-        guardedTask("Closing incomplete WinUI Settings", [&] { source.Close(); });
+        guardedTask("Closing incomplete WinUI Settings", [&] {
+            if (paper && paper.Parent()) paper.Parent().Children().Remove(paper);
+            source.Close();
+        });
         throw;
     }
 }
@@ -138,11 +128,12 @@ Window::Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action acti
 Window::~Window()
 {
     *alive = false;
-    requestSettingsFrames(parent, false);
+    if (rendering) media::CompositionTarget::Rendering(rendering);
     KillTimer(parent, timerId);
     RemoveWindowSubclass(parent, messages, timerId);
     audio.stop();
     guardedTask("Closing WinUI Settings", [&] {
+        if (paper && paper.Parent()) paper.Parent().Children().Remove(paper);
         if (question) question.Hide();
         source.Close();
     });
@@ -150,10 +141,25 @@ Window::~Window()
 
 void Window::schedule()
 {
-    const bool active = shown && scene.needsFrames();
-    requestSettingsFrames(parent, active);
+    // Render just before XAML commits. One callback covers all active samples,
+    // pointer updates and the player, and is detached when the window rests.
+    const bool hovering = std::any_of(samples.begin(), samples.end(), [](auto& tile) {
+        return tile.image && tile.progress != tile.hover.to;
+    });
+    const bool active = shown && ready && (previewDirty || scene.needsFrames() || hovering);
+    if (active && rendering) return;
     KillTimer(parent, timerId);
-    if (!shown || active) return;
+    if (active) {
+        rendering = media::CompositionTarget::Rendering([this, life = alive](auto&&, auto&&) {
+            if (*life && shown) guardedTask("Settings motion", [&] { renderMotion(); });
+        });
+        return;
+    }
+    if (rendering) {
+        media::CompositionTarget::Rendering(rendering);
+        rendering = {};
+    }
+    if (!shown) return;
     const auto time = now();
     Ms delay = scene.playing ? 250ms : 61s;
     if (!scene.session && !scene.open && (!s.idle || scene.idleIsland.peek)) {
@@ -188,18 +194,40 @@ void Window::sync(int top, SettingsState next)
     RECT client{};
     GetClientRect(parent, &client);
     if (client.right <= 0 || client.bottom <= top) return;
-    dpi = GetDpiForWindow(parent) / 96.f;
-    source.SiteBridge().MoveAndResize({0, top, client.right, client.bottom - top});
-    if (shown) source.SiteBridge().Show();
+    // Reserve real HWND space for the native resize loop. A XAML input
+    // child can consume the press even when its bridge returns HTTRANSPARENT.
+    const auto scale = GetDpiForWindow(parent);
+    const int edge = IsZoomed(parent) ? 0 : MulDiv(6, scale, 96);
+    const winrt::Windows::Graphics::RectInt32 bounds{edge, top, client.right - 2 * edge, client.bottom - top - edge};
+    if (bounds.Width <= 0 || bounds.Height <= 0) return;
+    const bool resized = !ready || bounds != viewport || dpi != scale / 96.f;
     const bool theme = ready && next.light != s.light;
+    const bool changedMode = ready && next.systemTheme != s.systemTheme;
+    if (resized) {
+        dpi = scale / 96.f;
+        viewport = bounds;
+        paper.Offset({0, float(top), 0});
+        paper.Size({float(client.right), float(client.bottom - top)});
+        source.SiteBridge().MoveAndResize(bounds);
+        if (shown) source.SiteBridge().Show();
+    }
+    if (!ready || theme) {
+        const auto rgb = (next.light ? day : night).paper;
+        paper.Brush(paper.Compositor().CreateColorBrush(brush(rgb).Color()));
+    }
     const bool rebuild = ready && ((scene.page == 1 && s.glassMax != next.glassMax) || (scene.page == 5 && s != next));
-    if (ready && s == next && art.generation == device.generation()) return;
+    if (ready && s == next && art.generation == device.generation()) {
+        if (resized) requestPreview();
+        return;
+    }
+    const bool dragging = ready && next.gap != s.gap && !theme;
     scene.settingChanged(next);
     if (!ready || theme) {
         ready = true;
         build(theme && motion());
     }
     else {
+        if (changedMode) themeMenu();
         if (rebuild) refreshPanel();
         update();
     }
@@ -209,7 +237,8 @@ void Window::sync(int top, SettingsState next)
         question.Hide();
         question = nullptr;
     }
-    frame(true);
+    if (dragging) requestPreview();
+    else frame(true);
 }
 
 void Window::navigate(int index, bool animate)
@@ -279,7 +308,6 @@ void Window::run(std::string message)
         if (target.empty()) return;
         message = "theme:" + target;
     }
-    if (message == "window") message = s.light ? "window:2" : "window:1";
     if (message == "less" || message == "more")
         message = "gap:" + std::to_string(std::clamp(s.gap + (message == "less" ? -1 : 1), kMinOffset, kMaxOffset));
     notify(act(message));

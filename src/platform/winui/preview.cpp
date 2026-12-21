@@ -1,5 +1,4 @@
 #include "platform/winui/graphite.h"
-#include "platform/interaction_layer.h"
 #include "platform/wall_clock.h"
 #include "platform/watchdog.h"
 #include "core/cover_palette.h"
@@ -45,19 +44,6 @@ void Surface::draw(GraphicsDevice& device, SettingsPaint& paint, const Image& im
     if (image.Source() != source) image.Source(source);
 }
 
-void Window::stylePreview(const Image& image, int style, bool expanded)
-{
-    settings::Scene sample;
-    using enum settings::Kind;
-    Rect frame{0, 0, 168, 96};
-    bool attach = style == 0 || (style == 2 && !expanded);
-    Rect body = expanded || style == 0 ? Rect{31, 0, 106, 45} : Rect{51.5f, 0, 65, 16};
-    if (!attach) body.y = 10;
-    sample.marks = {{Picture, frame, {}, 9, {}, SettingsPaint::styleWallpaper}, {Lens, body, {22, 22, 23}, 7, {}, 0, attach ? 5.f : 0.f}};
-    sample.slice(settings::Part::Preview) = {frame, 0, 2};
-    samples[style].draw(device, paint, image, sample, settings::Part::Preview, dpi);
-}
-
 void Window::preview()
 {
     left = Grid();
@@ -92,11 +78,11 @@ void Window::preview()
         auto action = scene.hit(p);
         if (seeking && scene.seek.width > 0) {
             scene.position = scene.duration * std::clamp((p.x - scene.seek.x) / scene.seek.width, 0.f, 1.f);
-            frame(true);
+            requestPreview();
         }
         else if (action != scene.hover || (!scene.session && !scene.open)) {
             scene.hover = action;
-            frame(true);
+            requestPreview();
         }
     };
     picture.PointerMoved(pointer);
@@ -105,7 +91,7 @@ void Window::preview()
         if (!*life) return;
         scene.pointer.reset();
         scene.hover.clear();
-        frame(true);
+        requestPreview();
     });
     picture.PointerPressed([this, life = alive, pointer](auto&& sender, x::Input::PointerRoutedEventArgs const& e) {
         if (!*life) return;
@@ -138,7 +124,7 @@ void Window::preview()
         }
     });
     left.SizeChanged([this, life = alive](auto&&, auto&&) {
-        if (*life) frame(true);
+        if (*life) requestPreview();
     });
 }
 
@@ -172,6 +158,8 @@ void Window::playback(const std::string& id)
 void Window::frame(bool full)
 {
     if (!shown || !ready || !left) return;
+    full = full || previewDirty;
+    previewDirty = false;
     const auto time = now();
     if (revealEnd.count() && time >= revealEnd) {
         revealEnd = {};
@@ -208,10 +196,20 @@ void Window::frame(bool full)
     else {
         if (s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
         scene.layoutPanel(size, time, readWallClock());
-        art.draw(device, paint, picture, scene, Part::Preview, dpi);
+        // A changing hit target or seek position does not necessarily change
+        // the artwork. The two spans exclude the independent playback strip.
+        const auto ranges = scene.pixelsFor(Part::Preview);
+        bool same = paintedDpi == dpi && art.generation == device.generation() && picture.Source() == art.source;
+        for (size_t i = 0; same && i < ranges.size(); ++i)
+            same = std::equal(ranges[i].begin(), ranges[i].end(), painted[i].begin(), painted[i].end());
+        if (!same) {
+            art.draw(device, paint, picture, scene, Part::Preview, dpi);
+            for (size_t i = 0; i < ranges.size(); ++i) painted[i].assign(ranges[i].begin(), ranges[i].end());
+            paintedDpi = dpi;
+        }
     }
     auto r = scene.slice(Part::Playback).frame;
-    show(band, r.width > 0);
+    if (!bandOnly) show(band, r.width > 0);
     if (r.width > 0) {
         if (!bandOnly) {
             band.Width(r.width);

@@ -65,7 +65,8 @@ LRESULT ProviderWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
         RECT r{};
         GetClientRect(hwnd_, &r);
         if (resizable_ && !IsZoomed(hwnd_)) {
-            int band = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+            const auto dpi = GetDpiForWindow(hwnd_);
+            int band = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
             bool left = p.x < band, right = p.x >= r.right - band, top = p.y < band, bottom = p.y >= r.bottom - band;
             if (top && left) return HTTOPLEFT;
             if (top && right) return HTTOPRIGHT;

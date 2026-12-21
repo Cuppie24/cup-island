@@ -48,7 +48,14 @@ void Window::selectTab(bool animate)
         caption.Foreground(brush(active ? colors.ink : colors.sub));
         caption.FontWeight({uint16_t(active ? 600 : 400)});
         if (active) {
-            selection.Width(widths[i]);
+            // Resize the same highlight on the same timeline as its slide.
+            x::Vector3Transition transition{nullptr};
+            if (animate) {
+                transition = x::Vector3Transition();
+                transition.Duration(300ms);
+            }
+            selection.ScaleTransition(transition);
+            selection.Scale({float(widths[i]) / widths[0], 1, 1});
             slide(selection, float(pos), animate);
         }
         pos += widths[i] + 6;
@@ -77,28 +84,28 @@ void Window::build(bool reveal)
     constexpr double contentWidth = 1200;
     auto header = columns({0, 0, -1}, 8);
     header.MaxWidth(contentWidth);
-    header.Margin({20, 0, 20, 0});
+    header.Margin({14, 0, 14, 0});
     add(header, brand(colors));
-    const auto hint = s.light ? "Switch settings to dark mode" : "Switch settings to light mode";
-    mode = button(hint, "window", true);
+    mode = button("Window theme", {}, true);
     mode.Width(34);
     mode.Height(34);
     mode.Padding({});
     mode.BorderThickness({});
-    auto symbol = glyph(s.light ? 0xe708 : 0xe706, colors.sub, 16);
-    mode.Content(symbol);
-    ui::ToolTipService::SetToolTip(mode, winrt::box_value(str(hint)));
+    themeMenu();
     add(header, mode, 1);
     Grid nav;
     nav.VerticalAlignment(V::Center);
     selection = ui::Border();
+    selection.Width(widths[0]);
     selection.HorizontalAlignment(H::Left);
+    selection.IsHitTestVisible(false);
     selection.Background(brush(colors.fill));
     selection.CornerRadius({6, 6, 6, 6});
     add(nav, selection);
     auto menu = horizontal(6);
     for (int i = 0; i < 6; ++i) {
         auto tab = button(pages[i], "page:" + std::to_string(i), true);
+        fixedBackground(tab, brush(colors.fill, 0));
         tab.Padding({});
         tab.Height(34);
         tab.Width(widths[i]);
@@ -124,15 +131,7 @@ void Window::build(bool reveal)
     add(header, bar, 2);
     add(root, header);
     auto body = columns({220, -1}, 24);
-    body.MaxWidth(contentWidth);
-    body.Margin({20, 12, 20, 20});
-    // Give the controls more room at small widths. Grow the preview smoothly
-    // instead of jumping between two layouts in the middle of a resize.
-    body.SizeChanged([](auto&& sender, x::SizeChangedEventArgs const& e) {
-        auto first = sender.template as<Grid>().ColumnDefinitions().GetAt(0);
-        double width = std::clamp(std::round((e.NewSize().Width - 260.) / 2), 220., 440.);
-        if (first.Width().Value != width) first.Width({width, x::GridUnitType::Pixel});
-    });
+    body.Margin({14, 12, 0, 14});
     preview();
     add(body, left);
     scroll = ui::ScrollViewer();
@@ -141,6 +140,19 @@ void Window::build(bool reveal)
     scroll.VerticalScrollBarVisibility(ui::ScrollBarVisibility::Auto);
     scroll.HorizontalContentAlignment(H::Stretch);
     add(body, scroll, 1);
+    // Keep the content centred in wide windows. Only the content gets a
+    // right inset so the scrollbar always sits next to the sizing edge.
+    body.SizeChanged([pane = left, view = scroll](auto&& sender, x::SizeChangedEventArgs const& e) {
+        const double room = e.NewSize().Width - 14.;
+        const double extra = std::max(0., std::floor((room - contentWidth) / 2));
+        auto first = sender.template as<Grid>().ColumnDefinitions().GetAt(0);
+        const double width = std::clamp(std::round((room - 260) / 2), 220., 440.) + extra;
+        if (first.Width().Value != width) first.Width({width, x::GridUnitType::Pixel});
+        if (pane.Margin().Left != extra) {
+            pane.Margin({extra, 0, 0, 0});
+            view.Padding({0, 0, extra, 0});
+        }
+    });
     add(root, body, 0, 1);
     toast = label("", 0xffffff, 13, 500);
     toast.HorizontalAlignment(H::Center);
@@ -178,7 +190,7 @@ void Window::build(bool reveal)
     circle.Radius({r, r});
     visual.Clip(c.CreateGeometricClip(circle));
     auto grow = c.CreateVector2KeyFrameAnimation();
-    constexpr auto duration = 340ms;
+    constexpr auto duration = 420ms;
     auto ease = c.CreateCubicBezierEasingFunction({.22f, .65f}, {.28f, 1});
     grow.Duration(duration);
     grow.InsertKeyFrame(0, {0, 0});
@@ -189,7 +201,7 @@ void Window::build(bool reveal)
     fade.InsertKeyFrame(0, .25f);
     fade.InsertKeyFrame(1, 1, ease);
     fade.Duration(160ms);
-    host::ElementCompositionPreview::GetElementVisual(symbol).StartAnimation(L"Opacity", fade);
+    host::ElementCompositionPreview::GetElementVisual(mode.Content().as<ui::FontIcon>()).StartAnimation(L"Opacity", fade);
     revealEnd = now() + duration + 20ms;
     schedule();
 }
@@ -256,9 +268,10 @@ void Window::confirm()
 void Window::refreshPanel()
 {
     bindings.clear();
+    for (auto& sample : samples) sample = {};
     hideKeys = nullptr;
     panel = Stack();
-    panel.Margin({5, 0, 13, 10});
+    panel.Margin({5, 0, 20, 10});
     contents();
     scroll.Content(panel);
 }
