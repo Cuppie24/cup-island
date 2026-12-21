@@ -14,6 +14,18 @@ namespace cup::platform::graphite
 namespace
 {
 constexpr UINT_PTR timerId = 0x435550;
+// XAML covers the left, right and bottom edges. Pass those hits through to
+// the host so Windows can start a native resize from the sides and corners.
+LRESULT CALLBACK resizeEdges(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR)
+{
+    if (msg == WM_NCHITTEST) {
+        const auto hit = SendMessageW(GetParent(hwnd), WM_NCHITTEST, wp, lp);
+        if (hit >= HTSIZEFIRST && hit <= HTSIZELAST) return HTTRANSPARENT;
+    }
+    if (msg == WM_NCDESTROY) RemoveWindowSubclass(hwnd, resizeEdges, id);
+    return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
 LRESULT CALLBACK messages(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data)
 {
     if (msg != kSettingsFrame && !(msg == WM_TIMER && wp == timerId)) return DefSubclassProc(hwnd, msg, wp, lp);
@@ -112,6 +124,8 @@ Window::Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action acti
     try {
         source.Initialize(GetWindowIdFromWindow(parent));
         source.Content(stage);
+        auto child = GetWindowFromWindowId(source.SiteBridge().WindowId());
+        winrt::check_bool(SetWindowSubclass(child, resizeEdges, timerId, 0));
         winrt::check_bool(SetWindowSubclass(parent, messages, timerId, reinterpret_cast<DWORD_PTR>(this)));
     }
     catch (...) {
@@ -153,6 +167,9 @@ void Window::schedule()
 
 void Window::visible(bool value)
 {
+    // WM_SIZE also fires throughout a resize. SizeChanged repaints the new
+    // preview, so don't render the old size again on each mouse movement.
+    if (shown == value) return;
     shown = value;
     if (value) {
         source.SiteBridge().Show();
@@ -193,22 +210,6 @@ void Window::sync(int top, SettingsState next)
         question = nullptr;
     }
     frame(true);
-}
-
-void Window::confirm()
-{
-    question = ui::ContentDialog();
-    question.XamlRoot(stage.XamlRoot());
-    question.RequestedTheme(root.RequestedTheme());
-    question.Title(winrt::box_value(L"Turn on liquid glass?"));
-    question.Content(winrt::box_value(L"This experimental effect uses more GPU and battery while the screen changes. It also hides the island "
-                                      L"from screenshots and recordings."));
-    question.PrimaryButtonText(L"Turn on");
-    question.CloseButtonText(L"Cancel");
-    question.Closed([this, life = alive](auto&&, ui::ContentDialogClosedEventArgs const& e) {
-        if (*life && s.confirm) act(e.Result() == ui::ContentDialogResult::Primary ? "confirm" : "cancel");
-    });
-    question.ShowAsync();
 }
 
 void Window::navigate(int index, bool animate)

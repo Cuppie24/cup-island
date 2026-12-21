@@ -52,6 +52,7 @@ const Field kFields[] = {
     { "windowLargeSize", &Tokens::windowLargeSize },
     { "windowExtraLargeSize", &Tokens::windowExtraLargeSize },
     { "windowMinSize", &Tokens::windowMinSize },
+    { "settingsWindowMinSize", &Tokens::settingsWindowMinSize },
     { "pomodoroWindowMinSize", &Tokens::pomodoroWindowMinSize },
     { "windowIslandGap", &Tokens::windowIslandGap },
     { "windowCascade", &Tokens::windowCascade },
