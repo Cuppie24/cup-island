@@ -41,6 +41,15 @@ const ImageData& SettingsPaint::image(int id)
 void SettingsPaint::picture(ID2D1DeviceContext* dc, const Mark& mark)
 {
     auto& bmp = bitmaps_[mark.style];
+    if (!bmp && mark.style == styleWallpaper) {
+        auto mountains = image(306);
+        auto& pixels = mountains.bgra;
+        for (size_t i = 0; i < pixels.size(); i += 4) {
+            auto gray = uint8_t((19 * pixels[i] + 183 * pixels[i + 1] + 54 * pixels[i + 2]) / 256);
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = gray;
+        }
+        bmp = upload(dc, mountains);
+    }
     if (!bmp) bmp = upload(dc, image(mark.style));
     Rect r = mark.rect;
     auto pixels = bmp->GetSize();

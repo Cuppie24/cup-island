@@ -66,11 +66,15 @@ void Window::behaviour()
         b.Padding({4, 4, 4, 10});
         b.HorizontalAlignment(H::Stretch);
         b.HorizontalContentAlignment(H::Stretch);
+        b.VerticalContentAlignment(V::Top);
         b.CornerRadius({13, 13, 13, 13});
         Stack content;
         Image art;
         art.Stretch(media::Stretch::Fill);
-        art.Height(96);
+        // Preserve the 168:96 sample at the actual width of each card.
+        content.SizeChanged([art](auto&&, x::SizeChangedEventArgs const& e) {
+            art.Height(std::round(e.NewSize().Width * 96 / 168));
+        });
         stylePreview(art, i, false);
         content.Children().Append(art);
         b.PointerEntered([this, life = alive, art, i](auto&&, auto&&) {
@@ -95,6 +99,7 @@ void Window::behaviour()
             auto outline = brush(colors.accent, s.style == i ? 255 : 0);
             b.BorderBrush(outline);
             b.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPointerOver"), outline);
+            b.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPressed"), outline);
             x::Automation::AutomationProperties::SetItemStatus(b, s.style == i ? L"Selected" : L"");
         });
     }
@@ -158,15 +163,35 @@ void Window::appearance()
         auto heading = label(light ? "Light" : "Dark", colors.sub, 13, 600);
         heading.Margin({0, light ? 18.0 : 5.0, 0, 10});
         panel.Children().Append(heading);
-        int i = 0;
-        Grid line{nullptr};
+        Grid choices;
+        choices.ColumnSpacing(10);
+        choices.RowSpacing(10);
+        choices.Margin({0, 0, 0, 8});
+        choices.SizeChanged([](auto&& sender, x::SizeChangedEventArgs const& e) {
+            // Leave room for the complete theme name, its waveform and the
+            // selection ring. Reflow the existing buttons so focus survives.
+            auto grid = sender.template as<Grid>();
+            const auto width = e.NewSize().Width;
+            const unsigned count = width >= 535 ? 4 : width >= 400 ? 3 : width >= 260 ? 2 : 1;
+            if (grid.ColumnDefinitions().Size() == count) return;
+            grid.ColumnDefinitions().Clear();
+            grid.RowDefinitions().Clear();
+            for (unsigned i = 0; i < count; ++i) grid.ColumnDefinitions().Append(ui::ColumnDefinition());
+            unsigned i = 0;
+            for (auto const& tile : grid.Children()) {
+                if (i % count == 0) {
+                    ui::RowDefinition row;
+                    row.Height({1, x::GridUnitType::Auto});
+                    grid.RowDefinitions().Append(row);
+                }
+                Grid::SetRow(tile, i / count);
+                Grid::SetColumn(tile, i % count);
+                ++i;
+            }
+        });
+        panel.Children().Append(choices);
         for (auto& theme : tokens().themes) {
             if (theme.light != light) continue;
-            if (i % 4 == 0) {
-                line = columns({-1, -1, -1, -1}, 9);
-                line.Margin({0, 0, 0, 8});
-                panel.Children().Append(line);
-            }
             auto b = button(theme.name, "theme:" + theme.name, true);
             Color ink = light ? Color{25, 32, 45} : Color{};
             Color controls = ink;
@@ -174,9 +199,10 @@ void Window::appearance()
                 if (c.token == "titleTextColor") ink = c.color;
                 if (c.token == "buttonColor") controls = c.color;
             }
-            auto body = columns({-1, 0}, 2);
+            auto body = columns({-1, 0}, 8);
             auto text = label(theme.name, 0, 13, 500);
             text.TextWrapping(x::TextWrapping::NoWrap);
+            text.TextTrimming(x::TextTrimming::CharacterEllipsis);
             text.Foreground(Brush(toUiColor(ink)));
             add(body, text);
             auto wave = horizontal(2);
@@ -206,7 +232,7 @@ void Window::appearance()
             outline.Padding({2, 2, 2, 2});
             outline.Margin({-4, -4, -4, -4});
             outline.Child(b);
-            add(line, outline, i++ % 4);
+            add(choices, outline);
             bindings.push_back([this, b, outline, id = theme.name] {
                 outline.BorderBrush(brush(colors.accent, s.themeName == id ? 255 : 0));
                 x::Automation::AutomationProperties::SetItemStatus(b, s.themeName == id ? L"Selected" : L"");

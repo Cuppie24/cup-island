@@ -83,14 +83,20 @@ void slide(Element const& element, float xPos, bool animate)
 
 void arrive(Element const& element, int direction)
 {
+    // Accessing the backing visual rules out XAML TranslationTransition
+    // on this element. Run both animations on the composition visual.
+    host::ElementCompositionPreview::SetIsTranslationEnabled(element, true);
     auto visual = host::ElementCompositionPreview::GetElementVisual(element);
     auto fade = visual.Compositor().CreateScalarKeyFrameAnimation();
     fade.InsertKeyFrame(0, .25f);
     fade.InsertKeyFrame(1, 1);
     fade.Duration(230ms);
     visual.StartAnimation(L"Opacity", fade);
-    slide(element, 12.f * direction, false);
-    slide(element, 0, true);
+    auto move = visual.Compositor().CreateVector3KeyFrameAnimation();
+    move.InsertKeyFrame(0, {12.f * direction, 0, 0});
+    move.InsertKeyFrame(1, {0, 0, 0});
+    move.Duration(300ms);
+    visual.StartAnimation(L"Translation", move);
 }
 
 Button Window::button(const std::string& text, const std::string& action, bool quiet)
@@ -151,14 +157,21 @@ void Window::badge(const Stack& line, const std::string& key)
 Grid Window::row(std::string title, std::string detail, const Element& control, const std::string& key)
 {
     auto g = columns({-1, 0}, 12);
-    g.MinHeight(66);
+    const bool dependent = key == "compact" || key == "fade";
+    if (dependent) g.Margin({22, 0, 0, 0});
+    g.MinHeight(detail.empty() ? 52 : 66);
     g.Padding({0, 9, 0, 9});
     Stack lines;
     lines.VerticalAlignment(V::Center);
     lines.Spacing(3);
-    auto caption = horizontal(8);
-    caption.Children().Append(label(title, colors.ink, 14, 500));
-    badge(caption, key);
+    // A horizontal StackPanel measures the title at infinite width and
+    // lets long text collide with the control when the window is narrow.
+    auto caption = columns({-1, 0}, 8);
+    caption.HorizontalAlignment(H::Left);
+    add(caption, label(title, colors.ink, dependent ? 14 : 15, dependent ? 500 : 550));
+    auto marks = horizontal();
+    badge(marks, key);
+    add(caption, marks, 1);
     lines.Children().Append(caption);
     if (!detail.empty()) lines.Children().Append(label(detail, colors.sub, 13));
     add(g, lines);
@@ -181,6 +194,8 @@ void Window::toggle(std::string title, std::string detail, std::string key, cons
     auto b = button(title, {}, true);
     b.Padding({});
     b.BorderThickness({});
+    b.Height(32);
+    b.CornerRadius({10, 10, 10, 10});
     ui::Border track, knob;
     track.Width(34);
     track.Height(20);

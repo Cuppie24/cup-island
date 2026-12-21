@@ -105,6 +105,7 @@ void Window::build(bool reveal)
     add(header, nav, 1);
     mode = button(s.light ? "Switch settings to dark mode" : "Switch settings to light mode", "window", true);
     mode.Padding({});
+    mode.Width(34);
     mode.Height(34);
     mode.Content(glyph(s.light ? 0xe708 : 0xe706, colors.sub, 18));
     ui::ToolTipService::SetToolTip(mode, winrt::box_value(s.light ? L"Switch settings to dark mode" : L"Switch settings to light mode"));
@@ -143,6 +144,7 @@ void Window::build(bool reveal)
     show(toast, false);
     add(root, box, 0, 1);
     refreshPanel();
+    update();
     selectTab(false);
     add(stage, root);
     root.UpdateLayout();
@@ -184,7 +186,6 @@ void Window::refreshPanel()
     panel.Margin({5, 0, 13, 10});
     contents();
     scroll.Content(panel);
-    scroll.ScrollToVerticalOffset(0);
 }
 
 void Window::update()

@@ -81,7 +81,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     host.drawThenShow([&] { window.sync(36, state); });
     for (int page = 0; page < 6; ++page) {
         std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
-        if (page) window.navigate(page, false);
+        window.navigate(page, false);
         // The XAML bridge posts its first resize. An initially empty Win32
         // message queue doesn't mean the new tree has been measured yet.
         const auto deadline = GetTickCount64() + 5000;
@@ -133,6 +133,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.scene.changeSession(false);
     window.scene.expand(false);
     state.style=2;
+    state.glass=1;
     state.idle=false;
     window.sync(36,state);
     settle();

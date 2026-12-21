@@ -104,8 +104,6 @@ Window::Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action acti
             e.Handled(true);
         }
     });
-    scene.page = 0;
-    scene.expand(false);
     scene.changeSession(false);
     try {
         source.Initialize(GetWindowIdFromWindow(parent));
@@ -175,17 +173,15 @@ void Window::sync(int top, SettingsState next)
     const bool theme = ready && next.light != s.light;
     const bool rebuild = ready && ((scene.page == 1 && s.glassMax != next.glassMax) || (scene.page == 5 && s != next));
     if (ready && s == next && art.generation == device.generation()) return;
-    // Loading a saved offset or theme is not an edit. Start on Behaviour
-    // with the idle line or clock, then expand only on a card-related edit.
-    if (!ready) scene.state = next;
-    else scene.settingChanged(next);
+    scene.settingChanged(next);
     if (!ready || theme) {
         ready = true;
         build(theme && motion());
     }
-    else if (rebuild)
-        refreshPanel();
-    update();
+    else {
+        if (rebuild) refreshPanel();
+        update();
+    }
     if (s.confirm && !question)
         confirm();
     else if (!s.confirm && question) {
@@ -220,6 +216,7 @@ void Window::navigate(int index, bool animate)
     act("page:" + std::to_string(index));
     refreshPanel();
     update();
+    scroll.ChangeView(nullptr, winrt::box_value(0.).as<wf::IReference<double>>(), nullptr, true);
     selectTab(animate && motion());
     if (animate && motion()) arrive(panel, direction);
     frame(true);

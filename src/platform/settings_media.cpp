@@ -80,7 +80,12 @@ void SettingsMedia::sync(settings::Scene& page, bool seek)
     player_.IsLoopingEnabled(page.repeat);
     if (seek) requested_ = page.position;
     if (page.playing) player_.Play();
-    else player_.Pause();
+    else {
+        // Play() resumes asynchronously. A still-paused decoder on the
+        // first frame after Resume does not mean the track ended.
+        started_ = false;
+        player_.Pause();
+    }
 }
 
 void SettingsMedia::tick(settings::Scene& page, Ms now)
