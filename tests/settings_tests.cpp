@@ -466,6 +466,34 @@ void graphitePreview()
     expect(!glow() && page.playing, "WinUI: Appearance shows the chosen theme without stopping playback");
 }
 
+void interruptedPreviewExpansion()
+{
+    // The clock starts expanding in Hybrid. A style/theme notification can
+    // arrive one frame later, before the preview has reached full height.
+    settings::Scene page;
+    page.changeSession(false);
+    page.expand(false);
+    page.state.style = 2;
+    page.state.idle = false;
+    auto draw = [&](int ms) {
+        page.layoutPanel({367, 630}, Ms{ms}, {Ms{12 * 3600000 + ms}, true});
+        for (const auto& m : page.marks)
+            if (m.kind == settings::Kind::Lens) {
+                // Exclude the extra pixel painted above an attached notch.
+                return m.rect.height + std::min(0.f, m.rect.y);
+            }
+        return 0.f;
+    };
+    float clock = draw(0);
+    page.expand(true);
+    draw(10);
+    page.state.style = 0;
+    float smallest = clock;
+    for (int ms = 12; ms < 300; ++ms) smallest = std::min(smallest, draw(ms));
+    expect(clock > 0 && smallest >= clock && draw(1200) > clock,
+           "WinUI: switching style during expansion never squeezes the clock to an empty clip");
+}
+
 void sharedSettingsPreview()
 {
     using settings::Part;
@@ -695,6 +723,7 @@ void runSettingsTests()
     nativeScene();
     settingsFrames();
     graphitePreview();
+    interruptedPreviewExpansion();
     sharedSettingsPreview();
     previewRefraction();
     updatesAndVersion();

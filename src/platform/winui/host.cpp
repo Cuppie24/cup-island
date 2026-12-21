@@ -1,5 +1,6 @@
 #include "platform/winui/graphite.h"
 #include "platform/interaction_layer.h"
+#include "platform/log.h"
 #include "platform/watchdog.h"
 #include <commctrl.h>
 #include <winrt/Microsoft.UI.Interop.h>
@@ -52,6 +53,9 @@ struct Runtime
         // An island has no XAML Window or application event loop. The XAML
         // thread is not available for Application properties until this call.
         manager = host::WindowsXamlManager::InitializeForCurrentThread();
+        x::Application::Current().UnhandledException([](auto&&, x::UnhandledExceptionEventArgs const& e) {
+            logLine("Unhandled WinUI Settings error 0x%08x: %ls", static_cast<unsigned>(e.Exception()), e.Message().c_str());
+        });
         application->Resources().MergedDictionaries().Append(ui::XamlControlsResources());
     }
 };

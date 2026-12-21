@@ -157,14 +157,21 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
     dc->SetTransform(D2D1::Matrix3x2F::Translation(-origin.x, -origin.y) * D2D1::Matrix3x2F::Scale(scale, scale) * saved);
     winrt::com_ptr<ID2D1SolidColorBrush> brush;
     winrt::check_hresult(dc->CreateSolidColorBrush(D2D1::ColorF(0.f, 0.f, 0.f), brush.put()));
+    // An empty clip hides its entire subtree. Consume its matching end
+    // without popping a Direct2D layer that was never pushed.
+    unsigned skipped = 0;
     for (auto range : page.pixelsFor(part))
         for (const auto& m : range) {
             auto r = m.rect;
             if (m.kind == Kind::EndClip) {
-                dc->PopLayer();
+                if (skipped) --skipped;
+                else dc->PopLayer();
                 continue;
             }
-            if (r.width <= 0 || r.height <= 0) continue;
+            if (skipped || r.width <= 0 || r.height <= 0) {
+                if (m.kind == Kind::Clip) ++skipped;
+                continue;
+            }
             brush->SetColor(color(m.color));
             if (m.kind == Kind::Box) dc->FillRoundedRectangle({bounds(r), m.size, m.size}, brush.get());
             if (m.kind == Kind::Outline) dc->DrawRoundedRectangle({bounds(r), m.size, m.size}, brush.get(), m.style == 2 ? 2.f : 1.f);
