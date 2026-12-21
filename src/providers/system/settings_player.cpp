@@ -107,7 +107,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
             Rect slot{r.x + (r.width - d) / 2, r.y + (r.height - d) / 2, d, d};
             if (selected) box(slot, alpha(accent, .24f * reveal), d / 2);
             marks.push_back({Kind::CardGlyph, r, alpha(fg, selected ? 1.f : .7f), t.iconSize * k, {}, int(g->glyph)});
-            if (g->glyph == Glyph::Moon || g->glyph == Glyph::Sun) target(slot, panelOnly ? "islandTheme" : "window");
+            if (g->glyph == Glyph::Moon || g->glyph == Glyph::Sun) target(slot, "islandTheme");
         }
         else if (std::holds_alternative<Image>(e.item)) {
             marks.push_back({Kind::Picture, r, alpha({}, reveal), e.cornerRadius * k, {}, 307 + track});

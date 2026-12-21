@@ -314,9 +314,9 @@ void settingsFrames()
 {
     using settings::Part;
     settings::Scene page;
-    const Vec2 size{806, 510};
+    page.changeSession(true);
     page.state.glass = 2;
-    page.layout(size, Ms{0});
+    page.layoutPanel({390, 624}, Ms{0}, {});
     auto snapshot = [&](Part part) {
         std::vector<settings::Mark> result;
         for (auto range : page.pixelsFor(part))
@@ -324,51 +324,14 @@ void settingsFrames()
         return result;
     };
     auto preview = snapshot(Part::Preview);
-    auto rows = snapshot(Part::Content);
-    auto sidebar = snapshot(Part::Sidebar);
-    expect(!preview.empty() && !rows.empty() && !sidebar.empty() && !page.needsFrames(), "Settings sleeps with a static preview");
-    page.wheel(48, Ms{0});
-    page.layout(size, Ms{8});
-    float first = page.scroll;
-    page.layout(size, Ms{16});
-    expect(page.needsFrames() && first > 0 && first < page.scroll && page.scroll < 48, "Settings scroll responds to sub-16 ms ticks");
-    expect(page.slice(Part::Preview).offset == -page.scroll && page.slice(Part::Content).offset == -page.scroll &&
-           page.hit({495,301-page.scroll}) == "play", "Settings hit testing follows the displayed frame");
-    expect(preview == snapshot(Part::Preview) && rows == snapshot(Part::Content) && sidebar == snapshot(Part::Sidebar),
-           "Settings reuses static pixels throughout a scroll");
-    page.wheel(16, Ms{16});
-    page.layout(size, Ms{500});
-    expect(!page.needsFrames() && page.scroll == std::min(page.limit,64.f), "wheel input accumulates and stops");
-    page.wheel(-48, Ms{501});
-    page.scrollTo(0);
-    page.layout(size, Ms{508});
-    expect(!page.needsFrames() && page.scroll == 0, "direct scroll cancels pending wheel motion");
-    page.playing = true;
-    page.layout(size, Ms{510});
-    page.layout(size, Ms{1510});
-    preview = snapshot(Part::Preview);
     auto band = snapshot(Part::Playback);
     page.position += 1;
-    page.updatePlayback(Ms{1518});
+    page.updatePlayback(Ms{16});
     expect(page.needsFrames() && !band.empty() && band != snapshot(Part::Playback) && preview == snapshot(Part::Preview),
            "playing updates only the progress strip at display cadence");
-    page.navigate(2);
-    page.layout(size, Ms{1518});
-    expect(page.slice(Part::Content).offset > 0 && page.slice(Part::Preview).offset == 0 &&
-           page.slice(Part::Playback).offset == 0 && preview == snapshot(Part::Preview) && page.hit({495,301}) == "play",
-           "Appearance to Music moves only the new content, keeping the playing preview and its controls in place");
-    page.state.wave = false;
-    page.layout(size, Ms{1520});
-    page.layout(size, Ms{2520});
-    expect(!page.needsFrames(), "plain playback can sleep between time updates");
-    Tokens saved = tokens(), reduced = saved;
-    reduced.reducedMotion = true;
-    setTokens(reduced);
-    page.wheel(32, Ms{2600});
-    page.state.wave = true;
-    page.layout(size, Ms{2600});
-    expect(page.scroll == 32 && !page.needsFrames(), "reduced motion cancels wheel and wave animation");
-    setTokens(saved);
+    page.state.reducePreview = true;
+    page.layoutPanel({390, 624}, Ms{32}, {});
+    expect(!page.needsFrames(), "reduced motion stops continuous playback frames");
 }
 
 void graphitePreview()
@@ -512,62 +475,6 @@ void interruptedPreviewExpansion()
            "WinUI: switching style during expansion never squeezes the clock to an empty clip");
 }
 
-void sharedSettingsPreview()
-{
-    using settings::Part;
-    settings::Scene page;
-    const Vec2 size{806,510};
-    page.state.style = 2;
-    page.state.glass = 2;
-    auto offset = [&] { return page.slice(Part::Preview).offset; };
-    page.layout(size, Ms{0});
-    page.navigate(0);
-    page.layout(size, Ms{500});
-    page.navigate(2);
-    page.layout(size, Ms{555});
-    float entering = offset();
-    expect(page.open && entering > 0 && entering == page.slice(Part::Content).offset, "fresh Music visit brings in the expanded player");
-    page.navigate(1);
-    page.layout(size, Ms{555});
-    expect(offset() == entering && page.slice(Part::Content).offset > entering, "switching mid-entrance keeps the original preview timeline");
-    page.layout(size, Ms{700});
-    expect(offset() == 0 && page.moving, "the shared preview settles while the new page finishes entering");
-    page.layout(size, Ms{900});
-    page.navigate(1);
-    page.layout(size, Ms{901});
-    expect(!page.needsFrames(), "selecting the current page does not replay the entrance");
-
-    page.scrollTo(60);
-    page.layout(size, Ms{1000});
-    float scrolled = offset();
-    page.navigate(2);
-    page.layout(size, Ms{1000});
-    expect(scrolled < 0 && offset() == scrolled, "switching from a scrolled page starts at the visible preview position");
-    page.layout(size, Ms{1080});
-    expect(offset() > scrolled && offset() < 0 && page.hit({495,301+offset()}) == "play",
-           "the player returns to the top with its click targets");
-    page.layout(size, Ms{1300});
-    expect(offset() == 0 && !page.needsFrames(), "return from scroll settles without a second entrance");
-
-    page.expand(false);
-    page.layout(size, Ms{1400});
-    auto uninterrupted = page;
-    page.layout(size, Ms{1440});
-    page.navigate(1);
-    for (int ms : {1440, 1460, 1510, 1700, 2400}) {
-        page.layout(size, Ms{ms});
-        uninterrupted.layout(size, Ms{ms});
-        auto a = page.pixelsFor(Part::Preview)[0], b = uninterrupted.pixelsFor(Part::Preview)[0];
-        expect(!page.open && offset() == 0 && !a.empty() && std::equal(a.begin(), a.end(), b.begin(), b.end()),
-               "changing pages during a collapse preserves every preview frame");
-    }
-    page.query = "music";
-    page.layout(size, Ms{2500});
-    page.navigate(2);
-    page.layout(size, Ms{2500});
-    expect(page.open && offset() > 0 && page.query.empty(), "a search result opens a fresh preview");
-}
-
 void previewRefraction()
 {
     // A bright stripe OUTSIDE the left wall. Its image must be visible
@@ -590,14 +497,15 @@ void previewRefraction()
     expect(wide.bgra.size() == pixels.size(), "overshooting the preview stays within the wallpaper");
 }
 
-void nativeScene()
+void previewControls()
 {
     using settings::Kind;
     settings::Scene page;
-    const Vec2 viewport{806,650};
+    const Vec2 viewport{500,650};
+    page.changeSession(true);
+    page.playing = false;
     page.state.style = 2;
     page.state.glass = 2;
-    page.state.keys = {"Ctrl+Q","Ctrl+Alt+Q","Double Ctrl","Ctrl+Alt+H"};
     auto action = [&](const std::string& name) {
         return std::any_of(page.targets.begin(),page.targets.end(),[&](const auto& target) { return target.action == name; });
     };
@@ -606,14 +514,14 @@ void nativeScene()
             if (m.kind == Kind::Lens) return m;
         return settings::Mark{};
     };
-    page.layout(viewport, Ms{0});
+    page.layoutPanel(viewport, Ms{0}, {});
     expect(!page.moving && page.open && lens().style == 2 && lens().value == 0,
            "native Settings: Hybrid opens with floating Liquid and sleeps at rest");
-    expect(action("play") && action("tabs:1") && action("glass:2") && action("opacity:2") && page.limit>0,
-           "native Settings: preview controls and full appearance page");
-    expect(page.hit({495,301}) == "play", "native Settings: preview Play takes precedence over collapse");
-    expect(page.hit({495,301}) == "play" && action("prev") && action("next") && action("mute") && action("shuffle") && action("repeat"),
-           "native Settings: shared music controls route to local playback");
+    auto play = std::find_if(page.targets.begin(), page.targets.end(), [](const auto& t) { return t.action == "play"; });
+    expect(play != page.targets.end() && page.hit({play->rect.x + play->rect.width / 2, play->rect.y + play->rect.height / 2}) == "play",
+           "preview Play takes precedence over collapse");
+    expect(action("islandTheme") && action("prev") && action("next") && action("mute") && action("shuffle") && action("repeat"),
+           "preview routes theme and local playback controls");
     auto playerTitle = [&] {
         for (const auto& mark : page.marks)
             if (mark.kind == Kind::CardText && mark.text == "House of the Rising Sun") return mark.rect;
@@ -621,60 +529,34 @@ void nativeScene()
     };
     Rect original = playerTitle();
     page.state.tabs=1;
-    page.layout(viewport,Ms{1});
-    page.layout(viewport,Ms{501});
+    page.layoutPanel(viewport, Ms{1}, {});
+    page.layoutPanel(viewport, Ms{501}, {});
     float scale=lens().rect.width/tokens().expandedSize.x;
     float shift=tokens().tabRowInset+tokens().tabHeight+tokens().tabRowGap-tokens().expandedPadding;
     expect(original.width>0 && std::abs(original.y-playerTitle().y-scale*shift)<.1f,
            "native Settings: moving the tab row follows the real card layout");
     page.state.tabs=0;
     page.expand(false);
-    page.layout(viewport, Ms{502});
+    page.layoutPanel(viewport, Ms{502}, {});
     expect(page.moving && lens().style == 1, "native Settings: immediately leave Liquid on collapse");
-    page.layout(viewport, Ms{1501});
+    // The preview updates its tab animation once the collapsing content is visible.
+    for (int ms = 518; ms <= 1501; ms += 16) page.layoutPanel(viewport, Ms{ms}, {});
     expect(!page.moving && lens().value > 0 && !action("play"), "native Settings: Hybrid at rest has flares and no invisible controls");
     page.playing = true;
-    page.layout(viewport, Ms{1600});
+    page.layoutPanel(viewport, Ms{1600}, {});
     expect(page.playback.width < 30 && page.lastPlayback-page.firstPlayback==tokens().waveformBarCount, "native Settings: only pill bars need playback frames");
     page.updatePlayback(Ms{1700});
-    page.navigate(2);
-    page.layout(viewport, Ms{1750});
+    page.page = 2;
+    page.layoutPanel(viewport, Ms{1750}, {});
     expect(!page.open && page.playing && !action("play") && page.playback.width > 0,
            "native Settings: Music keeps a deliberately collapsed shared pill playing");
     page.expand(true);
-    for (int ms = 1750; ms <= 3100; ms += 16) page.layout(viewport, Ms{ms});
-    expect(page.open && action("wave:0") && action("fade:0") && action("play"), "native Settings: Music controls remain available after expanding");
+    for (int ms = 1750; ms <= 3100; ms += 16) page.layoutPanel(viewport, Ms{ms}, {});
+    expect(page.open && action("play"), "native Settings: Music controls remain available after expanding");
     expect(page.playback.height > 27 && page.playback.height <= 28 && page.lastPlayback-page.firstPlayback==5, "native Settings: update just the playhead strip");
     page.position = 42;
     page.updatePlayback(Ms{3200});
     expect(page.marks[page.firstPlayback].text=="0:42", "native Settings: cached playback time changes");
-    page.state.confirm=true;
-    page.layout(viewport, Ms{3300});
-    expect(page.targets.size()==2 && action("confirm") && action("cancel") && !page.playback.width,
-           "native Settings: only the confirmation receives input above a playing preview");
-    page.state.confirm=false;
-    page.playing=false;
-    page.navigate(0);
-    page.layout(viewport, Ms{4000});
-    expect(action("gap") && action("style:2") && action("hidekeys"), "native Settings: hybrid position and hide settings");
-    page.hover="style:2";
-    page.layout(viewport, Ms{4001});
-    expect(page.moving, "native Settings: hovering starts the style preview");
-    page.layout(viewport, Ms{4400});
-    expect(!page.moving, "native Settings: hovering stops drawing when the animation ends");
-    page.query="HoTKeY";
-    page.layout(viewport, Ms{5000});
-    expect(!action("gap") && page.hit({350,80})=="page:3", "native Settings: case insensitive shortcut search");
-    page.navigate(3);
-    page.layout(viewport, Ms{6000});
-    expect(action("edit:3") && action("resetkeys"), "native Settings: edit and restore shortcuts");
-    page.navigate(4);
-    page.layout(viewport, Ms{7000});
-    expect(action("start:1") && action("logs"), "native Settings: startup and diagnostics");
-    page.navigate(5);
-    page.state.canCheck=true;
-    page.layout(viewport, Ms{8000});
-    expect(action("check") && action("releases"), "native Settings: update check and release history");
 }
 
 void interactiveSettings()
@@ -738,11 +620,10 @@ void runSettingsTests()
 {
     widgetAndThemes();
     interactiveSettings();
-    nativeScene();
+    previewControls();
     settingsFrames();
     graphitePreview();
     interruptedPreviewExpansion();
-    sharedSettingsPreview();
     previewRefraction();
     updatesAndVersion();
     startupAndDisplays();

@@ -63,8 +63,7 @@ void checkHeader(graphite::Window& window)
 
 void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
 {
-    // Exercise WinUI directly. A working Direct2D fallback must not mask a
-    // broken resource dictionary or an empty XAML root in the native client.
+    // Exercise WinUI directly so a broken resource dictionary or empty XAML root fails the test.
     std::fprintf(stderr, "Starting WinUI (%s)\n", light ? "light" : "dark");
     graphite::ensureRuntime();
     std::fprintf(stderr, "Attaching XAML source\n");

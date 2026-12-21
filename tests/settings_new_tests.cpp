@@ -276,32 +276,21 @@ void nativeTagTests()
     provider.start(host);
     openWindow(provider);
     provider.pageAction("page:1");
-    settings::Scene scene;
-    auto draw = [&](int page) {
-        scene.page = page;
-        scene.state = provider.pageState(false);
-        scene.layout({958, 740}, Ms{0});
+    auto has = [&](const SettingNotice& expected) {
+        const auto notices = provider.pageState(false).notices;
+        return std::find(notices.begin(), notices.end(), expected) != notices.end();
     };
-    auto has = [&](const std::string& text, settings::Kind kind) {
-        return std::any_of(scene.marks.begin(), scene.marks.end(), [&](const settings::Mark& m) { return m.text == text && m.kind == kind; });
-    };
-    draw(1);
-    expect(scene.state.notices.size() == 2 && has("Tab row", settings::Kind::NewLabel), "native: only available settings are tagged");
-    auto sidebar = scene.pixelsFor(settings::Part::Sidebar)[0];
-    expect(std::count_if(sidebar.begin(), sidebar.end(), [](const settings::Mark& m) {
-        return m.kind == settings::Kind::Box && m.color == tokens().badgeColor;
-    }) == 2, "native: one dot on each page with new settings");
+    expect(provider.pageState(false).notices.size() == 2 && has({"tabrow", "tabs", 1}),
+           "native: only available settings are tagged");
     provider.pageAction("page:2");
-    draw(2);
-    expect(has("Colours from music", settings::Kind::DottedLabel), "native: a hidden child puts a dot beside the parent");
+    expect(has({"compactcolours", "cover", 2, true}), "native: a hidden child puts a dot beside the parent");
     provider.onWindowClosed(kSettingsWindowId);
     expect(host.published.back().content.badge && provider.pageState(false).notices.size() == 1,
            "native: a hidden setting stays unseen after a visit to its page");
     openWindow(provider);
     provider.pageAction("page:2");
     provider.pageAction("cover:1");
-    draw(2);
-    expect(has("Use on the pill", settings::Kind::NewLabel) && !has("Colours from music", settings::Kind::DottedLabel),
+    expect(has({"compactcolours", "compact", 2}) && !has({"compactcolours", "cover", 2, true}),
            "native: revealing the row replaces the parent dot with the child's tag");
     provider.onWindowClosed(kSettingsWindowId);
     expect(!host.published.back().content.badge && provider.pageState(false).notices.empty(),

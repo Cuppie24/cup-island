@@ -810,7 +810,7 @@ void openWindowFor(const OpenWindow& w)
     bool onTop = w.spec.keepOnTop;
     if (key.providerId == kSettingsPanelId && key.windowId == kSettingsWindowId && g_hooks.settingsState) {
         s.settings = std::make_unique<platform::SettingsSurface>(
-            s.window->hwnd(), *g_hooks.device, g_hooks.compositor, s.window->root(),
+            s.window->hwnd(), *g_hooks.device, s.window->root(),
             [key](const std::string& msg) -> std::string {
                 Shown* current = find(key);
                 if (!current || !g_hooks.registry) return {};

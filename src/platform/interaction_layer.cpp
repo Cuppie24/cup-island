@@ -48,7 +48,6 @@ struct MorphFollower {
     std::atomic<bool> active{ false }; // the only field the tick thread reads
 };
 HANDLE g_frameRequested{};
-std::atomic<HWND> g_settingsFrames{nullptr};
 
 // One interaction window: the island's, and the file dialog's island's
 // (decision 181). Each follows its own island's morph.
@@ -126,9 +125,6 @@ void tickMorph(Layer& layer)
 void onCompositorTick()
 {
     for (int i = 0; i < g_layerCount; ++i) tickMorph(g_layers[i]);
-    // Same UI thread. Resolve the target here so a tick posted before
-    // Settings closed never carries a dangling window or page pointer.
-    if (HWND window = g_settingsFrames.load()) SendMessageW(window, kSettingsFrame, 0, 0);
 }
 
 // Blocks until the next composed frame. Windows 11 has a compositor clock
@@ -176,14 +172,14 @@ void waitForNextFrame(WaitForCompositorClock compositorClock)
 // the time, not the count).
 std::atomic<bool> g_tickPosted{ false };
 
-// Wakes once per composed frame while either client needs it.
+// Wakes once per composed frame while a morph is active.
 // There is still just one pending UI message, even when both animate.
 void compositorTickThread()
 {
     WaitForCompositorClock compositorClock = findCompositorClock();
     for (;;) {
         WaitForSingleObject(g_frameRequested, INFINITE);
-        while (anyMorphActive() || g_settingsFrames.load()) {
+        while (anyMorphActive()) {
             waitForNextFrame(compositorClock);
             if (g_tickPosted.exchange(true)) continue; // the last one isn't handled yet
             if (!PostMessageW(g_hwnd, WM_APP_COMPOSITOR_TICK, 0, 0)) {
@@ -451,15 +447,6 @@ void setRenderOrigin(HWND window, int renderLeft, int renderTop, std::optional<V
     layer->renderTop = renderTop;
     if (offset) layer->morph.active = false; // it's put there, not on its way
     snap(*layer, layer->morph.size, offset.value_or(layer->morph.offset));
-}
-
-void requestSettingsFrames(HWND window, bool active)
-{
-    if (active) {
-        if (g_settingsFrames.exchange(window) != window) SetEvent(g_frameRequested);
-    } else if (g_settingsFrames.load() == window) {
-        g_settingsFrames = nullptr;
-    }
 }
 
 void followMorph(HWND window, Vec2 toSize, Vec2 toOffset, const SceneMotion& motion)

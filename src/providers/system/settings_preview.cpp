@@ -30,7 +30,6 @@ void Scene::changeSession(bool start)
 // scene, with its own clock, activity and hover state, across all six pages.
 void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDip)
 {
-    panelOnly = true;
     panelScale = 1 / pixelsPerDip;
     now = time;
     moving = false;

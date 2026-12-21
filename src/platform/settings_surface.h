@@ -6,10 +6,12 @@
 #include <memory>
 
 namespace cup::platform {
+namespace graphite { struct Window; }
+
 class SettingsSurface {
   public:
     using Action = std::function<std::string(const std::string&)>;
-    SettingsSurface(HWND parent, GraphicsDevice& device, wuc::Compositor const& compositor, wuc::ContainerVisual const& root, Action act);
+    SettingsSurface(HWND parent, GraphicsDevice& device, wuc::ContainerVisual const& root, Action act);
     ~SettingsSurface();
     SettingsSurface(const SettingsSurface&) = delete;
     SettingsSurface& operator=(const SettingsSurface&) = delete;
@@ -18,7 +20,8 @@ class SettingsSurface {
     static void shutdown(); // after the last window, before the UI queue stops
 
   private:
-    struct Page;
-    std::unique_ptr<Page> page_;
+    void failed();
+    HWND parent_;
+    std::unique_ptr<graphite::Window> page_;
 };
 } // namespace cup::platform

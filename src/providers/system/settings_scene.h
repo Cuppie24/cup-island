@@ -37,11 +37,7 @@ namespace settings {
 enum class Kind
 {
     Box,
-    Outline,
     Label,
-    NewLabel,
-    DottedLabel,
-    Icon,
     Picture,
     Clip,
     EndClip,
@@ -63,22 +59,16 @@ struct Mark {
     bool operator==(const Mark&) const = default;
 };
 
-// Marks stay in content coordinates. Moving a layer (scrolling or a page
-// arriving) only changes its offset, so its pixels can be kept.
+// The live preview can redraw its playback strip independently.
 enum class Part : std::size_t
 {
-    Sidebar,
-    Content,
     Preview,
     Playback,
-    Thumb,
-    Overlay,
     Count
 };
 struct Slice {
     Rect frame;
     std::size_t first = 0, last = 0;
-    float offset = 0;
 };
 struct Target {
     Rect rect;
@@ -92,21 +82,17 @@ struct Scene {
     SettingsState state;
     int page = 1, track = 0;
     bool open = true, playing = false, muted = false, repeat = false, shuffle = false;
-    // A stopped session is distinct from pausing a track. The WinUI client
-    // starts with no session. The old standalone player starts paused.
-    bool session = true, panelOnly = false;
-    bool moving = false, searching = false;
+    bool session = false, moving = false;
     std::optional<Vec2> pointer;
     IslandState idleIsland;
     void layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDip = 1);
     void changeSession(bool start);
     void settingChanged(const SettingsState& next);
     bool reduced() const { return state.reducePreview || tokens().reducedMotion; }
-    float scroll = 0, limit = 0, position = 90, duration = 306.5f;
-    std::string query, hover, pressed, focus, toast;
-    Ms now{}, toastUntil{};
+    float position = 0, duration = 306.5f;
+    std::string hover;
+    Ms now{};
     std::map<std::string, Tween> tweens;
-    Color background;
     std::array<Slice, static_cast<std::size_t>(Part::Count)> slices{};
     Slice& slice(Part part) { return slices[static_cast<std::size_t>(part)]; }
     const Slice& slice(Part part) const { return slices[static_cast<std::size_t>(part)]; }
@@ -114,28 +100,21 @@ struct Scene {
     std::vector<Mark> marks;
     std::vector<Target> targets;
     float previewScale = 1;
-    Rect preview{}, slider{}, seek{}, thumb{}, playback{};
+    Rect preview{}, seek{}, playback{};
     std::size_t firstPlayback = 0, lastPlayback = 0;
     void updatePlayback(Ms time);
     std::array<std::optional<CoverTint>, 2> tints;
     float animate(const std::string& id, float value, int milliseconds = 175);
-    void layout(Vec2 size, Ms time);
     void hero(Rect r);
     std::string hit(Vec2 p) const;
-    void navigate(int index);
-    void wheel(float delta, Ms time);
-    void scrollTo(float y);
     bool needsFrames() const;
     void expand(bool expanded);
     void target(Rect r, const std::string& id);
     void box(Rect r, Color c, float radius = 0);
     void text(Rect r, std::string label, Color c, float size = 14, int style = 0);
-    void icon(Rect r, int glyph, Color c, float size = 16);
 
   private:
     float panelScale = 1;
-    Tween scrolling;
-    bool scrollFrame(Ms time);
     std::array<cup::Scene, 3> music;
     int layoutKey = -1, previousGlass = 0;
     float mediaScale = 1;
