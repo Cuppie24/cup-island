@@ -706,6 +706,8 @@ Tokens scaleTokens(const Tokens& t, float displayScale)
         if (auto* f = std::get_if<float Tokens::*>(&field.member)) out.**f *= scale;
         else if (auto* v = std::get_if<Vec2 Tokens::*>(&field.member)) out.**v = { (out.**v).x * scale, (out.**v).y * scale };
     }
+    // XAML lays out Settings at the display scale regardless of island size.
+    out.settingsWindowMinSize = { t.settingsWindowMinSize.x * displayScale, t.settingsWindowMinSize.y * displayScale };
     // Pointer travel should stay predictable when the user resizes the island.
     out.liftStartDistance = t.liftStartDistance * displayScale;
     out.liftAttach = t.liftAttach * displayScale;

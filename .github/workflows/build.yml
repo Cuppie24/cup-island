@@ -43,6 +43,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: settings-test
-          path: build/windows/*.png
+          path: |
+            build/windows/*.png
+            build/windows/edges.txt
           retention-days: 1
           if-no-files-found: error

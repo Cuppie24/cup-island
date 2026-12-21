@@ -27,7 +27,9 @@ void Scene::hero(Rect r)
     const bool floating = s.style == 1 || (s.style == 2 && open);
     prepareMusic();
     auto& player = music[open ? 1 : 0];
-    float k = std::min({480.f / music[1].size.x, (r.width - 14) / music[1].size.x, (r.height - 12) / (music[1].size.y + std::max(20, s.gap) * mediaScale)});
+    // In a short, wide WinUI window the player must clear Start/Stop music.
+    const float bottom = panelOnly ? std::min(64.f, r.height / 4) : 12.f;
+    float k = std::min({480.f / music[1].size.x, (r.width - 14) / music[1].size.x, (r.height - bottom) / (music[1].size.y + std::max(20, s.gap) * mediaScale)});
     previewScale = k;
     Rect goal{-player.size.x / 2, player.handle ? player.offset.y : floating ? float(s.gap) * mediaScale : 0, player.size.x, player.size.y};
     if (to.width == 0 || reduced()) {

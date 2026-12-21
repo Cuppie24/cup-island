@@ -465,6 +465,10 @@ void graphitePreview()
     page.page = 1;
     draw(4600);
     expect(!glow() && page.playing, "WinUI: Appearance shows the chosen theme without stopping playback");
+    page.layoutPanel({440, 350}, Ms{4700}, {});
+    auto card = std::find_if(page.marks.begin(), page.marks.end(), [](const auto& mark) { return mark.kind == settings::Kind::Lens; });
+    expect(card != page.marks.end() && card->rect.y + card->rect.height <= 350 - 60 && action("play"),
+           "WinUI: even the largest floating offset clears Stop music in a wide, short window");
 }
 
 void interruptedPreviewExpansion()

@@ -151,7 +151,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         waitForLayout();
         if (window.scene.page != page || window.selection.ActualWidth() != window.tabs[page].ActualWidth())
             throw std::runtime_error("Wrong active Settings tab");
-        if (page < 2) capture(window.stage,(light?"light-":"dark-")+std::to_string(page));
+        if (page < 2) { auto end = GetTickCount64()+450; settle(window,[&]{return GetTickCount64()>end;}); capture(window.stage,(light?"light-":"dark-")+std::to_string(page)); }
         if (page == 0) {
             bool found = false;
             for (auto const& child : window.panel.Children()) {
@@ -188,19 +188,28 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         SetWindowPos(host.hwnd(), nullptr, 0, 0, width, height, SWP_NOZORDER);
         sync();
         waitForLayout();
-        window.run("page:0");
+        window.navigate(0, false);
         waitForLayout();
         capture(window.stage,(light?"light-":"dark-")+std::to_string(width));
-        window.run("page:3");
+        window.navigate(3, false);
         waitForLayout();
         POINT corner{width - 2, height - 2};
         ClientToScreen(host.hwnd(), &corner);
         auto point = MAKELPARAM(corner.x, corner.y);
         auto target = WindowFromPoint(corner);
+        std::ofstream("edges.txt", std::ios::app) << width << " corner " << (target==host.hwnd()?"host":target==child?"child":IsChild(host.hwnd(), target)?"nested":"outside") << std::endl;
         std::fprintf(stderr,"Corner routed to %s\n", target==child?"child":target==host.hwnd()?"host":"other");
         if (SendMessageW(child, WM_NCHITTEST, 0, point) != HTTRANSPARENT ||
             SendMessageW(host.hwnd(), WM_NCHITTEST, 0, point) != HTBOTTOMRIGHT || window.scene.page != 3)
             throw std::runtime_error("Resizing Settings lost its page or blocked its resize corner");
+    }
+    const auto normal = host.frame();
+    for (bool maximize : {true, false}) {
+        host.toggleMaximized();
+        sync();
+        waitForLayout();
+        if (host.maximized() != maximize || host.frame() != normal)
+            throw std::runtime_error("Maximizing Settings lost the restored window size");
     }
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {
