@@ -12,6 +12,9 @@
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
 #include <cmath>
+#include <dwmapi.h>
+#include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.Graphics.Imaging.h>
 #include <cstdio>
 #include <fstream>
 #include <stdexcept>
@@ -19,6 +22,53 @@
 namespace {
 using namespace cup;
 using namespace cup::platform;
+
+template <class T> auto waitFor(T const& op)
+{
+    while (op.Status() == wf::AsyncStatus::Started) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    return op.GetResults();
+}
+void captureDesktop(HWND hwnd, const std::string& id)
+{
+    using namespace winrt::Windows::Graphics::Imaging;
+    using namespace winrt::Windows::Storage::Streams;
+    RECT r{};
+    GetWindowRect(hwnd, &r);
+    int width = r.right - r.left, height = r.bottom - r.top;
+    DwmFlush();
+    HDC source = GetDC(nullptr), dest = CreateCompatibleDC(source);
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* data = nullptr;
+    auto bitmap = CreateDIBSection(source, &info, DIB_RGB_COLORS, &data, nullptr, 0);
+    auto old = SelectObject(dest, bitmap);
+    auto ok = BitBlt(dest, 0, 0, width, height, source, r.left, r.top, SRCCOPY | CAPTUREBLT);
+    std::vector<uint8_t> pixels;
+    if (ok) pixels.assign(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + width * height * 4);
+    SelectObject(dest, old);
+    DeleteObject(bitmap);
+    DeleteDC(dest);
+    ReleaseDC(nullptr, source);
+    if (!ok) throw std::runtime_error("Unable to capture popup");
+    InMemoryRandomAccessStream stream;
+    auto encoder = waitFor(BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream));
+    encoder.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, width, height, 96, 96, pixels);
+    waitFor(encoder.FlushAsync());
+    stream.Seek(0);
+    auto buf = waitFor(stream.ReadAsync(Buffer(uint32_t(stream.Size())), uint32_t(stream.Size()), InputStreamOptions::None));
+    std::ofstream(id + ".png", std::ios::binary).write(reinterpret_cast<char*>(buf.data()), buf.Length());
+}
 
 void checkLabels(graphite::x::DependencyObject const& node)
 {
@@ -253,6 +303,27 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         }
         auto choices = menu.Content().as<graphite::Stack>();
         settle(window, [&] { return choices.ActualHeight() > 0; });
+        if (!system) {
+            auto finish = GetTickCount64() + 325;
+            settle(window, [&] { return GetTickCount64() >= finish; });
+            captureDesktop(host.hwnd(), light ? "light-popup" : "dark-popup");
+            const float realDpi = window.dpi;
+            for (float sampleDpi : {1.25f, 1.5f}) {
+                window.dpi = sampleDpi;
+                for (auto& ink : window.controlInk) {
+                    auto glyph = ink.image.get();
+                    if (!glyph) continue;
+                    window.drawControlInk(ink, glyph);
+                    if (std::abs(glyph.Width() * sampleDpi - ink.surface.width) > .001 ||
+                        std::abs(glyph.Height() * sampleDpi - ink.surface.height) > .001)
+                        throw std::runtime_error("Settings ink raster does not match the physical layout");
+                }
+                std::ofstream("motion.txt", std::ios::app) << "Verified " << sampleDpi * 100 << "% raster scale, light=" << light << "\n";
+            }
+            window.dpi = realDpi;
+            for (auto& ink : window.controlInk)
+                if (auto glyph = ink.image.get()) window.drawControlInk(ink, glyph);
+        }
         menu.Hide();
     }
     // A theme reveal must survive a second click before the first one ends.

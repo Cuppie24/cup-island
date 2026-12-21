@@ -37,3 +37,14 @@ jobs:
 
       - name: Build and test
         run: ./build.ps1 -Test
+
+      - name: Save Settings icon readbacks
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: settings-test
+          path: |
+            build/windows/*.png
+            build/windows/motion.txt
+          retention-days: 1
+          if-no-files-found: error
