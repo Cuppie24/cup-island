@@ -35,12 +35,12 @@ template <class T> auto waitFor(T const& op)
     }
     return op.GetResults();
 }
-void capture(graphite::Window& win, const std::string& id)
+void capture(graphite::Window& win, const std::string& id, graphite::Element node = nullptr)
 {
     using namespace winrt::Windows::Graphics::Imaging;
     using namespace winrt::Windows::Storage::Streams;
     graphite::media::Imaging::RenderTargetBitmap target;
-    waitFor(target.RenderAsync(win.stage));
+    waitFor(target.RenderAsync(node ? node : win.stage.as<graphite::Element>()));
     auto pixels = waitFor(target.GetPixelsAsync());
     InMemoryRandomAccessStream stream;
     auto encoder = waitFor(BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream));
@@ -285,7 +285,28 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     pause(450);
     capture(window,light?"light":"dark");
     auto& demo=window.samples[2];
-    window.hoverStyle(2,true);
+    auto move = [&](graphite::Element const& node){
+        auto pos=node.TransformToVisual(nullptr).TransformPoint({float(node.ActualWidth()/2),float(node.ActualHeight()/2)});
+        POINT pt{window.viewport.X+LONG(pos.X*window.dpi),window.viewport.Y+LONG(pos.Y*window.dpi)};
+        ClientToScreen(host.hwnd(),&pt);
+        log<<"Target "<<pt.x<<" "<<pt.y<<std::endl;
+        SetCursorPos(pt.x,pt.y);
+    };
+    auto click=[&](graphite::Element const& node){
+        move(node);
+        pause(70);
+        mouse_event(MOUSEEVENTF_LEFTDOWN,0,0,0,0);
+        pause(85);
+        mouse_event(MOUSEEVENTF_LEFTUP,0,0,0,0);
+        pause(65);
+    };
+    int pacing=0;
+    auto token=graphite::media::CompositionTarget::Rendering([&](auto&&, auto&&){++pacing;});
+    auto wallStart=GetTickCount64();
+    pause(450);
+    log<<"Empty XAML rendering callbacks: "<<pacing<<" in "<<GetTickCount64()-wallStart<<"ms"<<std::endl;
+    graphite::media::CompositionTarget::Rendering(token);
+    move(demo.image);
     auto start=GetTickCount64();
     unsigned ticks=0;
     float prev=demo.progress;
@@ -295,7 +316,11 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     });
     log << "Hybrid intermediate updates: " << ticks << " in " << GetTickCount64()-start << "ms" << std::endl;
     capture(window,light?"light-hover":"dark-hover");
-    window.hoverStyle(2,false);
+    move(window.mode);
+    pause(130);
+    log<<"Mouse-out progress at 130 ms: "<<demo.progress<<std::endl;
+    pause(155);
+    log<<"Mouse-out at rest: "<<demo.progress<<std::endl;
     window.run("collapse");
     start=GetTickCount64();
     auto last=window.scene.now;
@@ -305,6 +330,36 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         return !window.scene.moving || GetTickCount64()-start > 1200;
     });
     log << "Preview motion: " << ticks << " in " << GetTickCount64()-start << "ms" << std::endl;
+    move(window.tabs[3]);
+    pause(140);
+    capture(window,light?"light-shortcut-hover":"dark-shortcut-hover");
+    click(window.tabs[3]);
+    log<<"Selected tab after pointer click: "<<window.scene.page<<std::endl;
+    capture(window,light?"light-shortcut-click":"dark-shortcut-click");
+    pause(390);
+    capture(window,light?"light-shortcut-rest":"dark-shortcut-rest");
+    click(window.mode);
+    pause(420);
+    auto menu=window.mode.Flyout().as<graphite::ui::MenuFlyout>();
+    auto system=menu.Items().GetAt(2).as<graphite::ui::RadioMenuFlyoutItem>();
+    log<<"System menu size: "<<system.ActualWidth()<<" x "<<system.ActualHeight()<<std::endl;
+    if(system.ActualWidth()>1){
+        try{
+            auto item=system.as<graphite::Element>();
+            for(int i=0;i<9 && item.Parent();++i){
+                if(auto node=item.Parent().try_as<graphite::Element>(); node && node.ActualWidth()<300) item=node;
+                else break;
+            }
+            capture(window,light?"light-menu":"dark-menu",item);
+        }catch(...){ log<<"Popup render unavailable"<<std::endl; }
+        click(system);
+        pause(150);
+        sync();
+        log<<"System mode on pointer click: "<<window.s.systemTheme<<std::endl;
+    }
+    menu.Hide();
+    pause(250);
+    move(window.tabs[0]);
     window.navigate(3,false);
     sync();
     waitForLayout();
