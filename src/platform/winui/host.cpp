@@ -264,7 +264,7 @@ void Window::sync(int top, SettingsState next)
     if (bounds.Width <= 0 || bounds.Height <= 0) return;
     const bool resized = !ready || bounds != viewport || dpi != scale / 96.f;
     const auto& style = tokens();
-    const bool rasterChanged = dpi != scale / 96.f || art.generation != device.generation() ||
+    const bool rasterChanged = dpi != scale / 96.f || inkGeneration != device.generation() ||
                                lastIconEmbolden != style.windowIconEmbolden || lastTextContrast != style.windowTextContrast;
     const bool theme = ready && next.light != s.light;
     const bool changedMode = ready && next.systemTheme != s.systemTheme;
@@ -277,6 +277,7 @@ void Window::sync(int top, SettingsState next)
         if (shown) source.SiteBridge().Show();
     }
     if (rasterChanged) {
+        inkGeneration = device.generation();
         lastIconEmbolden = style.windowIconEmbolden;
         lastTextContrast = style.windowTextContrast;
         std::erase_if(controlInk, [](const ControlInk& ink) { return !ink.image.get(); });
@@ -406,6 +407,7 @@ void Window::run(std::string message)
         scene.muted = scene.repeat = scene.shuffle = false;
         scene.previewHidden = false;
         scene.volume = 0;
+        lastAudibleVolume = defaultAudibleVolume;
         if (s.reducePreview) act("reduce:0");
         audio.stop();
         scene.expand(false);
@@ -419,10 +421,10 @@ void Window::run(std::string message)
             if (t.name == s.themeName) pale = t.light;
         (pale ? lastLight : lastDark) = s.themeName;
         const auto& saved = pale ? lastDark : lastLight;
-        const auto preferred = saved.empty() ? (pale ? "Graphite" : "Paper") : saved;
+        const auto preferred = saved.empty() ? (pale ? "Midnight" : "Paper") : saved;
         std::string target;
         for (const auto& t : tokens().themes) {
-            if (t.light == pale) continue;
+            if (t.light == pale || !isIslandTheme(t)) continue;
             if (target.empty() || t.name == preferred) target = t.name;
         }
         if (target.empty()) return;

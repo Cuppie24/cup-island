@@ -28,7 +28,8 @@ struct SettingsState {
     bool reducePreview = false;
     bool light = true, systemTheme = false, idle = true, wave = true, cover = false, compact = false, start = false;
     bool undo = false, checking = false, canCheck = false, notes = false, installing = false;
-    bool mandatory = false, download = false, confirm = false;
+    bool mandatory = false, download = false;
+    std::optional<Dialog> confirm;
     std::string themeName, note, version, status, offer, problem;
     std::vector<std::string> keys, defaults;
     std::vector<SettingNotice> notices;
@@ -52,6 +53,7 @@ enum class Kind
     Lens,
     Glow,
     GlowEdge,
+    OpenButton,
     CardGlyph,
     CardText,
     Wave,
@@ -126,7 +128,7 @@ struct Scene {
     std::size_t firstPlayback = 0, lastPlayback = 0;
     void updatePlayback(Ms time);
     std::array<std::optional<CoverTint>, 2> tints;
-    float animate(const std::string& id, float value, int milliseconds = 175);
+    float animate(const std::string& id, float value, int milliseconds = 175, std::optional<Bezier> curve = std::nullopt);
     void layout(Vec2 size, Ms time);
     void hero(Rect r);
     std::string hit(Vec2 p) const;
@@ -150,12 +152,14 @@ struct Scene {
     int layoutKey = -1, previousGlass = 0;
     float mediaScale = 1;
     void prepareMusic();
-    void drawPlayer(Vec2 centre, float scale, Color title, Color fill, Color accent, bool glass, float reveal);
+    void drawPlayer(Vec2 centre, float scale, Color title, Color fill, Color accent, int glass, float reveal);
+    Rect volumePill{}, volumeTrack{}, shuffleIcon{};
     Motion motion{};
     Rect from{}, to{};
     Ms started{}, revealDelay{};
     std::string palette;
     GlowLook albumGlow{{0, 0, 0, 0}};
+    bool albumApplied = false;
     Color progress{}, base{};
 };
 // Physical pixels needed for the full-size player, its flares and floating gap.

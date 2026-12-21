@@ -1,4 +1,5 @@
 #include "providers/system/settings_scene.h"
+#include "core/easing.h"
 #include "core/hit_test.h"
 #include "core/tabs.h"
 #include "providers/system/settings_window.h"
@@ -39,12 +40,12 @@ Color alpha(Color c, float p)
     return c;
 }
 
-float Scene::animate(const std::string& id, float value, int ms)
+float Scene::animate(const std::string& id, float value, int ms, std::optional<Bezier> curve)
 {
     auto& t = tweens.try_emplace(id, Tween{value, value}).first->second;
     auto elapsed = now - t.began;
     float p = t.duration.count() ? std::clamp(float(elapsed.count()) / t.duration.count(), 0.f, 1.f) : 1;
-    float current = std::lerp(t.from, t.to, p * p * (3 - 2 * p));
+    float current = std::lerp(t.from, t.to, curve ? cubicBezierEase(*curve, p) : p * p * (3 - 2 * p));
     if (value != t.to) t = {current, value, now, Ms{ms}};
     if (reduced() || !ms) { t = {value, value}; current = value; }
     if (current != value) moving = true;
@@ -74,7 +75,6 @@ std::string Scene::hit(Vec2 p) const
         if (inCollapseZone(playerInput, p)) return "collapse";
         if (playerInput.tabs) {
             if (const auto* tab = tabAt(*playerInput.tabs, p)) {
-                if (tab->id == "#panel/search") return "collapse";
                 if (tab->id == "#panel/theme") return "islandTheme";
                 if (tab->id == kHideTab) return "previewHide";
                 return "previewNoAction";
@@ -350,10 +350,11 @@ void Scene::layout(Vec2 size, Ms time)
             int i = 0;
             bool pale = false;
             for (const Theme& theme : tokens().themes) {
+                const bool on = s.themeName == theme.name;
+                if (on) pale = theme.light;
+                if (!isIslandTheme(theme)) continue;
                 float cell = w / 7, cx = x + (i % 7 + .5f) * cell, cy = y + (i / 7) * 57;
                 std::string id = "theme:" + theme.name;
-                bool on = s.themeName == theme.name;
-                if (on) pale = theme.light;
                 float a = animate(id, on, 156);
                 box({cx - 27, cy, 54, 23}, theme.island, 12);
                 if (theme.light) marks.push_back({Kind::Outline, {cx - 27, cy, 54, 23}, edge, 12});
@@ -477,15 +478,13 @@ void Scene::layout(Vec2 size, Ms time)
         box({0, 0, size.x, h}, {0, 0, 0, 110});
         float left = size.x / 2 - 202, top = h / 2 - 116;
         box({left, top, 404, 232}, paper, 18);
-        text({left + 25, top + 16, 350, 41}, "Turn on liquid glass?", ink, 21, 1);
-        text({left + 25, top + 59, 354, 94},
-             "This experimental effect uses more GPU and battery while the screen changes. It also hides the island from screenshots and "
-             "recordings.",
-             sub, 15, 4);
+        text({left + 25, top + 16, 350, 41}, s.confirm->title, ink, 21, 1);
+        text({left + 25, top + 59, 354, 94}, s.confirm->message, sub, 15, 4);
         for (int i = 0; i < 2; i++) {
             Rect r{left + 25 + 182 * i, top + 169, 172, 40};
-            box(r, i ? blue : row, 10);
-            text(r, i ? "Turn on" : "Cancel", i ? white : ink, 14, 3);
+            box(r, i && !s.confirm->destructive ? blue : row, 10);
+            Color actionInk = i ? (s.confirm->destructive ? tokens().dangerColor : white) : ink;
+            text(r, i ? s.confirm->confirmLabel : "Cancel", actionInk, 14, 3);
             target(r, i ? "confirm" : "cancel");
         }
     }

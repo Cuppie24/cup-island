@@ -125,10 +125,11 @@ struct Window
     float paintedDpi = 0;
     std::array<StyleSample, 3> samples;
     std::vector<ControlInk> controlInk;
+    std::uint64_t inkGeneration = 0;
     float lastIconEmbolden = -1, lastTextContrast = -1;
     winrt::event_token rendering{};
     bool previewDirty = false;
-    bool startSample = true, volumeDirty = false;
+    bool volumeDirty = false;
     Palette colors = night;
     std::vector<std::function<void()>> bindings;
     std::array<Button, 6> tabs{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
@@ -141,6 +142,8 @@ struct Window
     std::string lastDark, lastLight, down;
     Vec2 pressAt;
     float positionBeforeDrag = 0;
+    static constexpr float defaultAudibleVolume = .45f;
+    float lastAudibleVolume = defaultAudibleVolume;
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action,
            SettingsSurface::Notice post = {});

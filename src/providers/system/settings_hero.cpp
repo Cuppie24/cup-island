@@ -101,9 +101,13 @@ void Scene::hero(Rect r)
         glow = albumGlow.color;
         edge = albumGlow.edge;
     }
+    const bool albumTransition = open && (cover || albumApplied);
+    const Ms fadeFor = !albumTransition ? Ms{165} : s.fade == 0 ? t.recolorSlow : s.fade == 2 ? t.recolorFast : t.recolorMedium;
+    albumApplied = cover;
     auto fade = [&](std::string id, Color c) {
-        int ms = id == "glow" && open && cover ? (s.fade == 0 ? 4000 : s.fade == 1 ? 2000 : 800) : 165;
-        auto channel = [&](char name, int value) { return static_cast<uint8_t>(std::lround(animate(id + name, float(value), ms))); };
+        auto channel = [&](char name, int value) {
+            return static_cast<uint8_t>(std::lround(animate(id + name, float(value), int(fadeFor.count()), t.recolorEase)));
+        };
         return Color{channel('r', c.r), channel('g', c.g), channel('b', c.b), channel('a', c.a)};
     };
     fill = fade("base", fill);
@@ -150,7 +154,7 @@ void Scene::hero(Rect r)
                        ? std::clamp(float((now - started - revealDelay).count()) / std::max(1.f, float(t.contentFadeDuration.count())), 0.f, 1.f)
                        : 1;
     if (reveal < 1) moving = true;
-    if (reveal > 0) drawPlayer({cx, top}, k, title, fill, accent, glass != 0, reveal);
+    if (reveal > 0) drawPlayer({cx, top}, k, title, fill, accent, glass, reveal);
     marks.push_back({Kind::EndClip});
     marks.push_back({Kind::EndClip});
 }

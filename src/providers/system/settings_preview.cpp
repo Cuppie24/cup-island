@@ -72,7 +72,9 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
     target(preview, "collapse");
     hero(preview);
     slice(Part::Preview) = {preview, 0, marks.size()};
-    if (playing && !moving && playback.width > 0) slice(Part::Playback) = {playback, firstPlayback, lastPlayback};
+    // Inline only while the island itself morphs and needs to clip the row.
+    // Hovering or pausing keeps the row on the same pixel grid as playback.
+    if (playback.width > 0 && now - started >= motion.duration) slice(Part::Playback) = {playback, firstPlayback, lastPlayback};
 }
 
 const cup::Scene& Scene::visiblePlayer() const

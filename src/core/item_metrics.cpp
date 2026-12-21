@@ -110,6 +110,11 @@ float wavePhase(float clockTurns, float head, float pull, float shift)
     return turn * (turns - std::floor(turns));
 }
 
+float openButtonWidth(Vec2 size, float fraction)
+{
+    return std::lerp(std::min(size.x, size.y), size.x, fraction);
+}
+
 float waveHeight(bool seekable)
 {
     const Tokens& t = tokens();

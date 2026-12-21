@@ -13,7 +13,7 @@ class SettingsPaint {
     static constexpr int styleWallpaper = -1; // monochrome thumbnail of the preview backdrop
     explicit SettingsPaint(GraphicsDevice& device) : device_(device) {}
     void draw(ID2D1DeviceContext* dc, const settings::Scene& page, float scale, settings::Part part);
-    const ImageData& image(int id);
+    static const ImageData& image(int id);
 
   private:
     void picture(ID2D1DeviceContext* dc, const settings::Mark& mark);
@@ -22,7 +22,6 @@ class SettingsPaint {
     winrt::com_ptr<ID2D1PathGeometry> outline(Rect r, float radius, float ear);
     GraphicsDevice& device_;
     std::uint64_t generation_ = 0;
-    std::map<int, ImageData> images_;
     std::map<int, winrt::com_ptr<ID2D1Bitmap1>> bitmaps_;
     std::map<std::tuple<std::string, int, float, float, float>, winrt::com_ptr<IDWriteTextLayout>> labels_;
     settings::PreviewLens lens_;

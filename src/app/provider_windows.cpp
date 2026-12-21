@@ -198,7 +198,7 @@ void relayout(Shown& s)
         s.scene = windowLayout(chrome, s.window->clientSize(), 0, now, g_hooks.measure, nullptr, maximized);
         s.scene.toastUntil = toastsEnd(w->toasts);
         auto data = g_hooks.settingsState(pale(windowColours().islandColor));
-        data.confirm = bool(w->dialog);
+        data.confirm = w->dialog;
         s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));
         s.settings->syncToasts(s.scene.pane, s.scene.toasts);
         WindowColours colours;
@@ -860,7 +860,9 @@ void applyWindows()
     for (const auto& [key, s] : g_shown)
         if (!findWindow(windows, key)) gone.push_back(key);
     for (const WindowKey& key : gone) {
-        rememberPlace(*g_shown[key]);
+        auto& closing = *g_shown[key];
+        if (closing.settings) ShowWindow(closing.window->hwnd(), SW_HIDE);
+        rememberPlace(closing);
         g_shown.erase(key); // its window is destroyed with it
         platform::logLine("window closed: %s", placeKey(key).c_str());
     }

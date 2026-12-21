@@ -55,7 +55,7 @@ void checkHeader(graphite::Window& window)
     auto origin = title.TransformToVisual(window.root).TransformPoint({0, 0});
     auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
     auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
-    auto symbol = window.mode.Content().try_as<Image>();
+    auto symbol = window.mode.Content().try_as<graphite::Image>();
     if (title.Text() != L"Cup Island" || logo.Visibility() != x::Visibility::Visible || title.ActualWidth() <= 0 ||
         origin.X < 0 || origin.X + title.ActualWidth() > pos.X || pos.X + window.mode.ActualWidth() > firstTab.X ||
         window.mode.ActualWidth() < 32 || window.mode.ActualWidth() > 36 || window.mode.ActualHeight() > 36 ||
@@ -95,7 +95,15 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         throw std::runtime_error("could not create the Settings host");
     std::string answer;
     graphite::Window window(host.hwnd(), device, host.root(), [&](const std::string& command) {
-        if (command == "cancel" || command == "confirm") answer = command;
+        if (command == "cancel" || command == "confirm") {
+            answer = command;
+            if (!storage.questions.empty()) {
+                auto question = std::move(storage.questions.back());
+                storage.questions.pop_back();
+                if (command == "confirm") provider.onAction({provider.id(), {}, question.confirmAction, 0, {}, kSettingsWindowId});
+                return std::string{};
+            }
+        }
         return provider.pageAction(command);
     });
     auto sync = [&] { window.sync(36, provider.pageState(light)); };
@@ -116,6 +124,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     waitForLayout();
     if (!window.scene.session || !window.scene.playing || window.scene.volume != 0)
         throw std::runtime_error("Settings did not start the preview sample at zero volume");
+    settle(window, [&] { return window.scene.position >= .15f; });
     window.run("session");
     for (int page = 0; page < 6; ++page) {
         std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
@@ -231,6 +240,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         window.run(system ? "window:0" : light ? "window:1" : "window:2");
         sync();
         auto menu = window.mode.Flyout().as<graphite::ui::Flyout>();
+        menu.ShowAt(window.mode);
         auto items = menu.Content().as<graphite::Stack>().Children();
         if (items.Size() != 3 || window.s.systemTheme != system || window.root != root ||
             menu.Placement() != graphite::ui::Primitives::FlyoutPlacementMode::Bottom)
@@ -241,7 +251,6 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             if (bool(item.Background().as<graphite::Brush>().Color().A) != active)
                 throw std::runtime_error("The theme dropdown highlights the wrong row");
         }
-        menu.ShowAt(window.mode);
         auto choices = menu.Content().as<graphite::Stack>();
         settle(window, [&] { return choices.ActualHeight() > 0; });
         menu.Hide();
@@ -266,7 +275,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.run("page:1");
     for (bool accept : {false, true}) {
         auto state = provider.pageState(light);
-        state.confirm = true;
+        state.confirm = Dialog{.title = "Turn on liquid glass?", .message = "This effect uses more GPU and battery.", .confirmLabel = "Turn on"};
         answer.clear();
         window.sync(36, state);
         auto card = window.question.Content().as<graphite::Stack>();
@@ -279,6 +288,26 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         graphite::x::Automation::Peers::ButtonAutomationPeer(action).Invoke();
         settle(window, [&] { return !answer.empty(); });
         if (answer != (accept ? "confirm" : "cancel")) throw std::runtime_error("Wrong liquid glass action");
+        sync();
+    }
+    window.run("page:3");
+    window.run("edit:1");
+    window.run("key:Ctrl+Alt+J");
+    for (bool accept : {false, true}) {
+        window.run("resetkeys");
+        auto state = provider.pageState(light);
+        if (state.keys.at(1) != "Ctrl+Alt+J" || storage.questions.size() != 1)
+            throw std::runtime_error("Shortcut reset must ask before changing the saved keys");
+        state.confirm = storage.questions.back();
+        answer.clear();
+        window.sync(36, state);
+        auto card = window.question.Content().as<graphite::Stack>();
+        settle(window, [&] { return card.ActualHeight() > 0; });
+        auto actions = card.Children().GetAt(2).as<graphite::Stack>();
+        graphite::x::Automation::Peers::ButtonAutomationPeer(actions.Children().GetAt(accept ? 1 : 0).as<graphite::Button>()).Invoke();
+        settle(window, [&] { return !answer.empty(); });
+        if (answer != (accept ? "confirm" : "cancel") || (provider.pageState(light).keys.at(1) == "Ctrl+Alt+J") == accept)
+            throw std::runtime_error("Shortcut reset did not respect the dialog answer");
         sync();
     }
     window.run("logs");

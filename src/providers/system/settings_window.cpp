@@ -174,16 +174,16 @@ WindowPage within(WindowPage parent, const char* title, std::string subtitle)
 }
 
 // Every theme, dark ones then light ones under their headings, `picked` ticked; a click sends `action` + its index.
-void themeList(WindowPage& page, const std::string& picked, const char* action)
+void themeList(WindowPage& page, const std::string& picked, const char* action, bool island)
 {
     const auto& themes = tokens().themes;
-    for (const ThemeListRow& r : themeListRows()) {
+    for (const ThemeListRow& r : themeListRows(island)) {
         if (!r.heading.empty()) page.sections.push_back({ .title = r.heading });
         else page.sections.back().rows.push_back(choiceRow(themes[r.theme].name, themes[r.theme].name == picked, action + std::to_string(r.theme), &themes[r.theme]));
     }
 }
 
-void themesPage(WindowPage& page, const SettingsView& v) { themeList(page, v.theme, P::kPickTheme); }
+void themesPage(WindowPage& page, const SettingsView& v) { themeList(page, v.theme, P::kPickTheme, true); }
 
 // The app theme (decisions 150, 226): like Windows, or picked, chosen in
 // place (decision 093); the themes to pick from only while it's Manual.
@@ -192,7 +192,7 @@ void windowThemePage(WindowPage& page, const SettingsView& v)
     WindowThemeMode mode = v.windowTheme.value_or(WindowThemeMode::Manual);
     const char* says = mode == WindowThemeMode::System ? "Light or dark, as Windows' apps are" : "The theme picked below";
     page.sections.push_back({ .rows = { segmentsRow("Colours", says, { "System", "Manual" }, mode == WindowThemeMode::System ? 0u : 1u, P::kPickWindowThemeMode) } });
-    if (mode == WindowThemeMode::Manual) themeList(page, v.windowThemeName, P::kPickWindowTheme);
+    if (mode == WindowThemeMode::Manual) themeList(page, v.windowThemeName, P::kPickWindowTheme, false);
 }
 
 // The island in the music's colours (decisions 052, 053): on or off, in the
@@ -344,14 +344,20 @@ std::string whatsNewPage(const SettingsView& v)
     return ""; // a dev build: no release of its own
 }
 
-std::vector<ThemeListRow> themeListRows()
+bool isIslandTheme(const Theme& theme)
+{
+    // Existing picks can still resolve their original colours.
+    return theme.name != "Graphite";
+}
+
+std::vector<ThemeListRow> themeListRows(bool island)
 {
     const auto& themes = tokens().themes;
     std::vector<ThemeListRow> rows;
     for (bool light : { false, true }) {
         bool headed = false;
         for (std::size_t i = 0; i < themes.size(); ++i) {
-            if (themes[i].light != light) continue;
+            if (themes[i].light != light || (island && !isIslandTheme(themes[i]))) continue;
             if (!headed) rows.push_back({ .heading = light ? "Light" : "Dark" });
             headed = true;
             rows.push_back({ .theme = i });

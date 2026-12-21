@@ -128,6 +128,7 @@ void Window::preview()
             volumeDirty = volumeDirty || scene.volume != level || scene.muted;
             scene.volume = level;
             scene.muted = false;
+            if (level > 0) lastAudibleVolume = level;
         }
         requestPreview();
     };
@@ -205,10 +206,16 @@ void Window::updateMusicButton()
 
 void Window::playback(const std::string& id)
 {
-    startSample = false;
     if (id == "session") scene.changeSession(!scene.session);
     if (id == "play") scene.playing = !scene.playing;
-    if (id == "mute") scene.muted = !scene.muted;
+    if (id == "mute") {
+        if (scene.volume <= 0) {
+            scene.volume = lastAudibleVolume;
+            scene.muted = false;
+        }
+        else
+            scene.muted = !scene.muted;
+    }
     if (id == "repeat") scene.repeat = !scene.repeat;
     if (id == "shuffle") scene.shuffle = !scene.shuffle;
     if (id == "prev" || id == "next") {
@@ -250,8 +257,7 @@ void Window::frame(bool full)
     }
     auto previous = scene.track;
     try {
-        if (std::exchange(startSample, false) && scene.playing) audio.sync(scene, true);
-        if (std::exchange(volumeDirty, false)) audio.setLevel(scene.volume, scene.muted);
+        if (std::exchange(volumeDirty, false)) audio.updateLevel(scene);
         if (scene.playing && !seeking) audio.tick(scene, time);
     }
     catch (const winrt::hresult_error&) {

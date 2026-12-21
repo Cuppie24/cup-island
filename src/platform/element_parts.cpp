@@ -166,7 +166,7 @@ void unroll(Compositor const& c, Visual const& visual, Vec2 size, wfn::float3 at
         return;
     }
     // Scaled about its middle, its left end would move: its offset goes with it, on the same curve (as resizeFrom).
-    wfn::float3 folded{ std::min(1.0f, size.y / size.x), 1.0f, 1.0f }, whole{ 1.0f, 1.0f, 1.0f };
+    wfn::float3 folded{ openButtonWidth(size, 0) / size.x, 1.0f, 1.0f }, whole{ 1.0f, 1.0f, 1.0f };
     wfn::float3 foldedAt{ at.x - size.x / 2 * (1 - folded.x), at.y, 0.0f };
     Ms duration = atLeast1(t.openButtonDuration);
     auto batch = c.CreateScopedBatch(CompositionBatchTypes::Animation);

@@ -233,7 +233,7 @@ struct DirectPage {
             float by = (key == VK_DOWN || key == VK_UP) ? 50.f : size.y * .8f;
             ui.wheel(key == VK_UP || key == VK_PRIOR ? -by : by, currentTime());
         }
-        else return ui.state.confirm || ui.searching;
+        else return ui.state.confirm.has_value() || ui.searching;
         render();
         return true;
     }

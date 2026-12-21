@@ -29,6 +29,7 @@ void Window::contents()
         text.Children().Append(label("Reset shortcuts", colors.ink, 13, 600));
         reset.Content(text);
         add(title, reset, 1);
+        bindings.push_back([this, reset] { reset.IsEnabled(s.keys != s.defaults); });
     }
     switch (scene.page) {
     case 0:
@@ -186,7 +187,7 @@ void Window::appearance()
         });
         panel.Children().Append(choices);
         for (auto& theme : tokens().themes) {
-            if (theme.light != light) continue;
+            if (theme.light != light || !isIslandTheme(theme)) continue;
             auto b = button(theme.name, "theme:" + theme.name, true);
             Color ink = light ? Color{25, 32, 45} : Color{};
             Color controls = ink;

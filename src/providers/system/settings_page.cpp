@@ -135,7 +135,6 @@ std::string SettingsProvider::pageAction(const std::string& message)
     else if (message == "releases" && hooks_.openPage) hooks_.openPage("https://github.com/Cuppie24/cup-island/releases");
     else if (message == "cancel") keysPressed(std::nullopt);
     else if (message == "resetkeys") {
-        if (shortcuts_ != defaultBindings()) beforeReset_ = shortcuts_;
         press(P::kResetShortcuts);
     } else if (message == "undokeys" && beforeReset_) {
         stopRecording();

@@ -131,6 +131,9 @@ void runShortcutSettingsTests()
     expect(keysOf() == "Ctrl+Alt+Q" && noteOf() == "Ctrl+Q is already Open the activity", "reset: a row whose default another command has aborts, saying why");
     pressKeys(std::string(settings_action::kEditShortcut) + "0");
     pressKeys(settings_action::kResetShortcuts);
+    expect(keysOf() == "Ctrl+Alt+Q" && sh.questions.back().confirmAction == settings_action::kConfirmResetShortcuts,
+           "reset all: custom bindings remain in effect until confirmation");
+    pressKeys(settings_action::kConfirmResetShortcuts);
     expect(!capturing && keysOf() == "Ctrl+Q" && keysIn(windowRow(sh, "Open the activity")) == "Ctrl+Alt+Q" &&
                chordText(registered[Command::OpenIsland]) == "Ctrl+Q" && chordText(registered[Command::OpenActivity]) == "Ctrl+Alt+Q" &&
                savedKeys == "home=Ctrl+Q\nactivity=Ctrl+Alt+Q\nsearch=Double Ctrl\nhide=Ctrl+Alt+H\n" && noteOf().empty(),
