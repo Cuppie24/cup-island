@@ -11,6 +11,8 @@
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
 #include <cmath>
+#include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.Graphics.Imaging.h>
 #include <cstdio>
 #include <fstream>
 #include <stdexcept>
@@ -18,6 +20,35 @@
 namespace {
 using namespace cup;
 using namespace cup::platform;
+
+template <class T> auto waitFor(T const& op)
+{
+    while (op.Status() == wf::AsyncStatus::Started) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    return op.GetResults();
+}
+void capture(graphite::Window& win, const std::string& id, graphite::Element node = nullptr)
+{
+    using namespace winrt::Windows::Graphics::Imaging;
+    using namespace winrt::Windows::Storage::Streams;
+    graphite::media::Imaging::RenderTargetBitmap target;
+    waitFor(target.RenderAsync(node ? node : win.stage.as<graphite::Element>()));
+    auto pixels = waitFor(target.GetPixelsAsync());
+    InMemoryRandomAccessStream stream;
+    auto encoder = waitFor(BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream));
+    encoder.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, target.PixelWidth(), target.PixelHeight(), 96, 96,
+                         winrt::array_view<const uint8_t>(pixels.data(), pixels.data() + pixels.Length()));
+    waitFor(encoder.FlushAsync());
+    stream.Seek(0);
+    auto buf = waitFor(stream.ReadAsync(Buffer(uint32_t(stream.Size())), uint32_t(stream.Size()), InputStreamOptions::None));
+    std::ofstream(id + ".png", std::ios::binary).write(reinterpret_cast<char*>(buf.data()), buf.Length());
+}
 
 void checkLabels(graphite::x::DependencyObject const& node)
 {
@@ -112,7 +143,84 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     waitForLayout();
     if (!window.scene.session || !window.scene.playing || window.scene.volume != 0)
         throw std::runtime_error("Settings did not start the preview sample at zero volume");
+    auto pause = [&](unsigned wait) {
+        const auto until = GetTickCount64() + wait;
+        settle(window, [&] { return GetTickCount64() >= until; });
+    };
+    auto move = [&](winrt::Windows::Foundation::Point p) {
+        POINT pt{window.viewport.X + LONG(p.X * window.dpi), window.viewport.Y + LONG(p.Y * window.dpi)};
+        ClientToScreen(host.hwnd(), &pt);
+        mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, (pt.x * 65536 + 32768) / GetSystemMetrics(SM_CXSCREEN),
+                    (pt.y * 65536 + 32768) / GetSystemMetrics(SM_CYSCREEN), 0, 0);
+    };
+    auto controlPoint = [&](Glyph glyph) -> winrt::Windows::Foundation::Point {
+        for (const auto& mark : window.scene.marks)
+            if (mark.kind == settings::Kind::CardGlyph && mark.style == int(glyph)) {
+                auto pos = window.picture.TransformToVisual(window.stage).TransformPoint({0, 0});
+                return {pos.X + mark.rect.x + mark.rect.width / 2, pos.Y + mark.rect.y + mark.rect.height / 2};
+            }
+        throw std::runtime_error("Missing preview glyph");
+    };
+    auto click = [&](winrt::Windows::Foundation::Point p) {
+        move(p);
+        pause(60);
+        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+        pause(50);
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+        pause(80);
+    };
+    std::ofstream report("motion.txt", std::ios::app);
+    report << "Light " << light << ": autoplay " << window.scene.playing << " level " << window.scene.volume << std::endl;
+    window.run("cover:1");
+    window.run("page:2");
+    sync();
+    waitForLayout();
+    pause(500);
+    move(controlPoint(Glyph::Muted));
+    pause(300);
+    report << "Volume open with real hover " << window.scene.volumeHover.open << std::endl;
+    capture(window, light ? "light-controls" : "dark-controls");
+    for (auto hit : window.scene.targets) {
+        if (hit.action != "volume") continue;
+        auto p = window.picture.TransformToVisual(window.stage).TransformPoint({0, 0});
+        click({p.X + hit.rect.x + hit.rect.width / 2, p.Y + hit.rect.y + hit.rect.height / 2});
+        break;
+    }
+    report << "Volume after slider click " << window.scene.volume << std::endl;
+    auto track = window.scene.seek;
+    auto origin = window.picture.TransformToVisual(window.stage).TransformPoint({0, 0});
+    move({origin.X + track.x + .4f * track.width, origin.Y + track.y + track.height / 2});
+    pause(80);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    pause(60);
+    move({origin.X + track.x + .7f * track.width, origin.Y + track.y + track.height / 2});
+    pause(110);
+    report << "Seeking " << window.seeking << " position " << window.scene.position << std::endl;
+    capture(window, light ? "light-seek" : "dark-seek");
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    pause(80);
+    click(controlPoint(Glyph::Eye));
+    report << "Hide toggle " << window.scene.previewHidden << std::endl;
+    click(controlPoint(Glyph::Search));
+    report << "Open after search " << window.scene.open << std::endl;
+    window.scene.previewHidden = false;
+    window.scene.expand(true);
     window.run("session");
+    window.run("page:0");
+    sync();
+    waitForLayout();
+    move({120, 50});
+    pause(420);
+    capture(window, light ? "light-notch-compact" : "dark-notch-compact");
+    const auto notch = window.samples[0].image;
+    auto pos = notch.TransformToVisual(window.stage).TransformPoint({float(notch.ActualWidth() / 2), float(notch.ActualHeight() / 2)});
+    click(pos);
+    sync();
+    pause(370);
+    report << "Notch hover " << window.samples[0].progress << " selected " << (window.s.style == 0) << std::endl;
+    capture(window, light ? "light-notch-expanded" : "dark-notch-expanded");
+    move({130, 58});
+    pause(380);
     for (int page = 0; page < 6; ++page) {
         std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
         // Appearance is the initial page. Navigate explicitly to Behaviour
