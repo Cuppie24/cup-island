@@ -188,12 +188,15 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         SetWindowPos(host.hwnd(), nullptr, 0, 0, width, height, SWP_NOZORDER);
         sync();
         waitForLayout();
+        // Windows may clamp the requested width to the monitor's tracking limit.
+        RECT bounds{};
+        GetClientRect(host.hwnd(), &bounds);
         window.navigate(0, false);
         waitForLayout();
         capture(window.stage,(light?"light-":"dark-")+std::to_string(width));
         window.navigate(3, false);
         waitForLayout();
-        POINT corner{width - 2, height - 2};
+        POINT corner{bounds.right - 2, bounds.bottom - 2};
         ClientToScreen(host.hwnd(), &corner);
         auto point = MAKELPARAM(corner.x, corner.y);
         auto target = WindowFromPoint(corner);
