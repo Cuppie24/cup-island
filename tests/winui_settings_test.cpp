@@ -12,6 +12,9 @@
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
 #include <cmath>
+#include <dwmapi.h>
+#include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.Graphics.Imaging.h>
 #include <cstdio>
 #include <fstream>
 #include <stdexcept>
@@ -19,6 +22,70 @@
 namespace {
 using namespace cup;
 using namespace cup::platform;
+
+template <class T> auto waitFor(T const& op)
+{
+    while (op.Status() == wf::AsyncStatus::Started) {
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+    return op.GetResults();
+}
+void capture(graphite::Window& win, const std::string& id, graphite::Element node = nullptr)
+{
+    using namespace winrt::Windows::Graphics::Imaging;
+    using namespace winrt::Windows::Storage::Streams;
+    graphite::media::Imaging::RenderTargetBitmap target;
+    waitFor(target.RenderAsync(node ? node : win.stage.as<graphite::Element>()));
+    auto pixels = waitFor(target.GetPixelsAsync());
+    InMemoryRandomAccessStream stream;
+    auto encoder = waitFor(BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream));
+    encoder.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, target.PixelWidth(), target.PixelHeight(), 96, 96,
+                         winrt::array_view<const uint8_t>(pixels.data(), pixels.data() + pixels.Length()));
+    waitFor(encoder.FlushAsync());
+    stream.Seek(0);
+    auto buf = waitFor(stream.ReadAsync(Buffer(uint32_t(stream.Size())), uint32_t(stream.Size()), InputStreamOptions::None));
+    std::ofstream(id + ".png", std::ios::binary).write(reinterpret_cast<char*>(buf.data()), buf.Length());
+}
+
+void captureDesktop(HWND hwnd, const std::string& id)
+{
+    using namespace winrt::Windows::Graphics::Imaging;
+    using namespace winrt::Windows::Storage::Streams;
+    RECT r{};
+    GetWindowRect(hwnd, &r);
+    int width = r.right - r.left, height = r.bottom - r.top;
+    DwmFlush();
+    HDC source = GetDC(nullptr), dest = CreateCompatibleDC(source);
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* data = nullptr;
+    auto bitmap = CreateDIBSection(source, &info, DIB_RGB_COLORS, &data, nullptr, 0);
+    auto old = SelectObject(dest, bitmap);
+    auto ok = BitBlt(dest, 0, 0, width, height, source, r.left, r.top, SRCCOPY | CAPTUREBLT);
+    std::vector<uint8_t> pixels;
+    if (ok) pixels.assign(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + width * height * 4);
+    SelectObject(dest, old);
+    DeleteObject(bitmap);
+    DeleteDC(dest);
+    ReleaseDC(nullptr, source);
+    if (!ok) throw std::runtime_error("Unable to capture popup");
+    InMemoryRandomAccessStream stream;
+    auto encoder = waitFor(BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream));
+    encoder.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, width, height, 96, 96, pixels);
+    waitFor(encoder.FlushAsync());
+    stream.Seek(0);
+    auto buf = waitFor(stream.ReadAsync(Buffer(uint32_t(stream.Size())), uint32_t(stream.Size()), InputStreamOptions::None));
+    std::ofstream(id + ".png", std::ios::binary).write(reinterpret_cast<char*>(buf.data()), buf.Length());
+}
 
 void checkLabels(graphite::x::DependencyObject const& node)
 {
@@ -86,10 +153,14 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     provider.start(storage);
     provider.onAction({provider.id(), SettingsProvider::kPanelId, settings_action::kOpenWindow, 0});
     ProviderWindow host;
+    std::optional<Vec2> overlayPoint, toastRelease;
     const auto& spec = storage.windowSpec.value();
     graphite::Window* client = nullptr;
     if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, spec.minSize.value(), false,
-                     spec.resizable, spec.maximizable, {.onResized = [&](Vec2) {
+                     spec.resizable, spec.maximizable, {
+                         .onPointerMoved = [&](Vec2 p) { overlayPoint = p; },
+                         .onPressRelease = [&](Vec2 p, bool inside) { if (inside) toastRelease = p; },
+                         .onResized = [&](Vec2) {
                          if (client) client->sync(36, provider.pageState(light));
                      }}))
         throw std::runtime_error("could not create the Settings host");
@@ -101,6 +172,14 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     auto sync = [&] { window.sync(36, provider.pageState(light)); };
     client = &window;
     host.raiseToastsAboveChildren();
+    auto pause = [&](unsigned ms) {
+        const auto until = GetTickCount64() + ms;
+        settle(window, [&] { return GetTickCount64() >= until; });
+    };
+    auto paper = [&] {
+        auto rgb = window.colors.paper;
+        host.setClientPaper(Color{uint8_t(rgb >> 16), uint8_t(rgb >> 8), uint8_t(rgb)});
+    };
     auto waitForLayout = [&] {
         settle(window, [&] {
             return window.stage.XamlRoot() && window.art.source && window.panel.ActualHeight() > 0 && IsWindowVisible(host.hwnd()) &&
@@ -185,6 +264,11 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     graphite::Surface surface;
     surface.draw(device, window.paint, graphite::Image(), empty, settings::Part::Preview, 1);
 
+    window.navigate(0, false);
+    sync();
+    waitForLayout();
+    pause(400);
+    capture(window, light ? "light-controls" : "dark-controls");
     window.run("hidekeys");
     window.stage.UpdateLayout();
     if (window.scene.page != 3 || !window.hideKeys) throw std::runtime_error("Shortcut link did not navigate");
@@ -244,6 +328,11 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         menu.ShowAt(window.mode);
         auto choices = menu.Content().as<graphite::Stack>();
         settle(window, [&] { return choices.ActualHeight() > 0; });
+        if (!system) {
+            paper();
+            pause(400);
+            captureDesktop(host.hwnd(), light ? "light-popup" : "dark-popup");
+        }
         menu.Hide();
     }
     // A theme reveal must survive a second click before the first one ends.
@@ -293,10 +382,26 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     toast.until = time + toast.duration;
     toastWindow.toasts.push_back(toast);
     auto toastScene = windowLayout(toastWindow, host.clientSize(), 0, time, [&](const Text& t) { return measureText(device.dwrite(), t); });
+    paper();
     host.draw(toastScene, time);
     window.syncToasts(toastScene.pane, toastScene.toasts);
     if (toastScene.toasts.size() != 1 || window.toastCanvas.Children().Size() != 1)
         throw std::runtime_error("The native Settings page lost its host toast or pointer target");
+    pause(420);
+    captureDesktop(host.hwnd(), light ? "light-toast" : "dark-toast");
+    const auto arect = toastScene.toasts[0].frame;
+    POINT pt{LONG(toastScene.pane.x + arect.x + arect.width / 2), LONG(toastScene.pane.y + arect.y + arect.height / 2)};
+    ClientToScreen(host.hwnd(), &pt);
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, (pt.x * 65536 + 32768) / GetSystemMetrics(SM_CXSCREEN),
+                (pt.y * 65536 + 32768) / GetSystemMetrics(SM_CYSCREEN), 0, 0);
+    pause(110);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    pause(80);
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    pause(80);
+    auto report = std::ofstream("motion.txt", std::ios::app);
+    report << "Light " << light << " DPI " << window.dpi << " toast origin " << arect.x << "," << arect.y
+           << " hover forwarded " << bool(overlayPoint) << " click forwarded " << bool(toastRelease) << std::endl;
     window.syncToasts(toastScene.pane, {});
     if (window.toastCanvas.Children().Size() != 0) throw std::runtime_error("A dismissed toast still covers the Settings page");
     provider.stop();
