@@ -54,6 +54,17 @@ Columns columns(const OpenWindow& w, float width)
 
 } // namespace
 
+Rect addWindowThemeButton(WindowScene& scene, Glyph glyph)
+{
+    Placed theme = scene.chrome.front();
+    theme.key = "chrome/theme/0";
+    theme.frame.x -= theme.frame.width;
+    theme.hitFrame = theme.frame;
+    theme.item = Button{ .glyph = glyph, .actionId = "window.theme", .compact = true };
+    scene.chrome.push_back(std::move(theme));
+    return scene.chrome.back().frame;
+}
+
 WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, const MeasureText& measure, const WindowTyping* typing,
                          bool maximized)
 {

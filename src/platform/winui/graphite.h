@@ -93,6 +93,10 @@ struct StyleSample
     float progress = 0;
 };
 
+Button styledButton(const std::string& text, const Palette& colors, bool light, bool quiet);
+void paintControlInk(GraphicsDevice& device, SettingsPaint& paint, float dpi, ControlInk& ink, const Image& image);
+ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings::Mark)> render,
+                            std::function<void(int)> choose);
 void ensureRuntime();
 void shutdownRuntime();
 
@@ -116,7 +120,15 @@ struct Window
     ui::ScrollViewer scroll{nullptr};
     Stack panel{nullptr};
     Image picture{nullptr}, band{nullptr}, musicIcon{nullptr};
-    Button music{nullptr}, mode{nullptr}, hideKeys{nullptr};
+    Button music{nullptr}, hideKeys{nullptr};
+    ui::Border themeAnchor{nullptr};
+    ui::Flyout themeFlyout{nullptr};
+    Rect themeFrame{};
+    wf::Point themeCentre() const
+    {
+        // The caption sits above the XAML island. Convert client pixels to island DIPs.
+        return {(themeFrame.x + themeFrame.width / 2 - viewport.X) / dpi, -themeFrame.height / (2 * dpi)};
+    }
     Label musicCaption{nullptr};
     ui::Canvas toastCanvas{nullptr};
     std::map<std::uint64_t, ui::Border> toastTargets;
@@ -148,7 +160,7 @@ struct Window
     Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action,
            SettingsSurface::Notice post = {});
     ~Window();
-    void sync(int top, SettingsState state);
+    void sync(Rect themeButton, SettingsState state);
     void updateMinimum(int top, float displayScale);
     void visible(bool value);
     void build(bool reveal);
@@ -168,6 +180,7 @@ struct Window
     void stylePreview(int style, float progress);
     void hoverStyle(int style, bool enter);
     void themeMenu();
+    void showThemeMenu();
     Image glyph(int code, unsigned ink, float size = 16);
     Image windowInk(settings::Mark mark);
     void drawControlInk(ControlInk& ink, const Image& image);

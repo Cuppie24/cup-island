@@ -1,6 +1,7 @@
 #include "platform/settings_surface.h"
 #ifdef CUP_WINUI_SETTINGS
 #include "platform/winui/graphite.h"
+#include <winrt/Microsoft.UI.Interop.h>
 #endif
 #include "platform/settings_media.h"
 #include "platform/settings_layers.h"
@@ -342,6 +343,86 @@ struct DirectPage {
 
 } // namespace
 
+struct ThemePopup::Host {
+#ifdef CUP_WINUI_SETTINGS
+    graphite::host::DesktopWindowXamlSource source;
+    graphite::Grid root;
+    graphite::ui::Border anchor;
+    graphite::ui::Flyout menu{nullptr};
+
+    ~Host() { guardedTask("Closing theme popup", [&] { source.Close(); }); }
+#endif
+};
+
+ThemePopup::ThemePopup() = default;
+ThemePopup::~ThemePopup() = default;
+
+void ThemePopup::show(HWND parent, GraphicsDevice& device, Rect button, bool light, bool system,
+                      std::function<void(int)> choose)
+{
+    const int centre = int(button.x + button.width / 2);
+    const int top = int(button.height);
+#ifdef CUP_WINUI_SETTINGS
+    bool opened = false;
+    guardedTask("Opening timer theme menu", [&] {
+        if (!host_) {
+            graphite::ensureRuntime();
+            auto host = std::make_unique<Host>();
+            host->source.Initialize(winrt::Microsoft::UI::GetWindowIdFromWindow(parent));
+            host->anchor.Width(1);
+            host->anchor.Height(1);
+            host->anchor.HorizontalAlignment(graphite::H::Left);
+            host->anchor.VerticalAlignment(graphite::V::Top);
+            host->root.Children().Append(host->anchor);
+            host->source.Content(host->root);
+            host_ = std::move(host);
+        }
+        auto& h = *host_;
+        if (h.menu && h.menu.IsOpen()) {
+            h.menu.Hide();
+            opened = true;
+            return;
+        }
+        RECT client{};
+        GetClientRect(parent, &client);
+        const float scale = GetDpiForWindow(parent) / 96.f;
+        auto bridge = h.source.SiteBridge();
+        bridge.MoveAndResize({0, top, client.right, client.bottom - top});
+        h.anchor.Margin({centre / scale, 0, 0, 0});
+        h.root.RequestedTheme(light ? graphite::x::ElementTheme::Light : graphite::x::ElementTheme::Dark);
+        h.menu = graphite::makeThemeFlyout(light, system, [&device, scale](settings::Mark mark) {
+            graphite::Image image;
+            image.Stretch(graphite::media::Stretch::Fill);
+            image.IsHitTestVisible(false);
+            graphite::ControlInk ink{winrt::make_weak(image), std::move(mark)};
+            SettingsPaint paint(device);
+            graphite::paintControlInk(device, paint, scale, ink, image);
+            return image;
+        }, choose);
+        h.menu.Closed([weak = winrt::make_weak(h.source)](auto&&, auto&&) {
+            if (auto source = weak.get()) source.SiteBridge().Hide();
+        });
+        bridge.Show();
+        h.root.UpdateLayout();
+        h.menu.ShowAt(h.anchor);
+        opened = true;
+    });
+    if (opened) return;
+    host_.reset();
+#endif
+    // Keep all three choices available when the Windows App SDK cannot start.
+    auto menu = CreatePopupMenu();
+    if (!menu) return;
+    const int selected = system ? 0 : light ? 1 : 2;
+    constexpr const wchar_t* labels[]{L"System", L"Light", L"Dark"};
+    for (int i : {1, 2, 0}) AppendMenuW(menu, MF_STRING | (i == selected ? MF_CHECKED : 0), i + 1, labels[i]);
+    POINT at{centre, top};
+    ClientToScreen(parent, &at);
+    int id = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_CENTERALIGN | TPM_NONOTIFY, at.x, at.y, 0, parent, nullptr);
+    DestroyMenu(menu);
+    if (id && id - 1 != selected) choose(id - 1);
+}
+
 // The host registers the HWND before constructing the client. A failed XAML
 // startup must still leave it with a usable client on the very first click.
 struct SettingsSurface::Page {
@@ -377,13 +458,24 @@ void SettingsSurface::shutdown()
     guardedTask("stopping WinUI Settings", graphite::shutdownRuntime);
 #endif
 }
-void SettingsSurface::sync(int top, SettingsState state)
+void SettingsSurface::showThemeMenu()
+{
+#ifdef CUP_WINUI_SETTINGS
+    if (page_->native) {
+        guardedTask("Opening window theme menu", [&] { page_->native->showThemeMenu(); });
+        return;
+    }
+#endif
+    if (!page_->direct->ui.state.confirm) page_->direct->activate("window");
+}
+
+void SettingsSurface::sync(Rect themeButton, SettingsState state)
 {
 #ifdef CUP_WINUI_SETTINGS
     if (page_->native) {
         bool drawn = false;
         guardedTask("drawing WinUI Settings, falling back to Direct2D on failure", [&] {
-            page_->native->sync(top, state);
+            page_->native->sync(themeButton, state);
             drawn = true;
         });
         if (drawn) return;
@@ -392,7 +484,7 @@ void SettingsSurface::sync(int top, SettingsState state)
         page_->direct = page_->fallback();
     }
 #endif
-    page_->direct->resize(top, std::move(state));
+    page_->direct->resize(static_cast<int>(themeButton.height), std::move(state));
 }
 void SettingsSurface::visible(bool shown)
 {

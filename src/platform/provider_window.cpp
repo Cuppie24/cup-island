@@ -6,6 +6,7 @@
 #include "platform/element_parts.h"
 #include "platform/log.h"
 #include "platform/render_layer.h"
+#include "platform/theme_reveal.h"
 
 #include <dwmapi.h>
 
@@ -154,8 +155,17 @@ bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& composito
     normal_ = frame;
 
     target_ = createWindowTarget(compositor_, hwnd_, false); // Child HWNDs (Settings) paint above the scene.
-    root_ = compositor_.CreateContainerVisual();
-    target_.Root(root_);
+    auto stage = compositor_.CreateContainerVisual();
+    target_.Root(stage);
+    root_ = layer(compositor_, stage);
+    buildLayers();
+    background_.Size(toFloat2(clientSize()));
+    return true;
+}
+
+void ProviderWindow::buildLayers()
+{
+    auto& device = *device_;
     background_ = colourRect(compositor_, {}, tokens().islandColor);
     root_.Children().InsertAtTop(background_);
     paneBackground_ = colourRect(compositor_, {}, tokens().windowPaneColor);
@@ -182,7 +192,6 @@ bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& composito
     focusLayer_ = layer(compositor_, root_); // the keyboard's ring, over everything
     menu_.build(compositor_, device, root_);  // a card's menu (decision 142), over even that
     wheel_.build(compositor_, device, root_); // a chip's wheel (decision 213), likewise
-    background_.Size(toFloat2(clientSize())); // its colour from the start: it can show before its content is drawn
     sidebar_.init(compositor_, device, sidebarLayer_);
     page_.init(compositor_, device, pageLayer_);
     footer_.init(compositor_, device, footerLayer_);
@@ -190,12 +199,34 @@ bool ProviderWindow::create(HINSTANCE instance, wuc::Compositor const& composito
     // A window's text, either theme, without the island's edge contrast (decision 218).
     for (ElementVisuals* v : { &sidebar_, &page_, &footer_, &chrome_, &floating_.elements(), &dialog_ }) v->setWindowText();
     menu_.setWindowText();
-    return true;
+}
+
+void ProviderWindow::beginThemeReveal(Rect button, Ms now)
+{
+    if (!hwnd_ || !IsWindowVisible(hwnd_) || IsIconic(hwnd_) || button.width <= 0) return;
+    // Render the outgoing palette once. Keep the live scene, input and timer
+    // running above it while the clip exposes the incoming palette.
+    ProviderWindow previous;
+    previous.compositor_ = compositor_;
+    previous.device_ = device_;
+    previous.root_ = compositor_.CreateContainerVisual();
+    previous.buildLayers();
+    previous.draw(scene_, now);
+
+    auto stage = root_.Parent();
+    auto batch = compositor_.CreateScopedBatch(wuc::CompositionBatchTypes::Animation);
+    auto clip = revealTheme(root_, {button.x + button.width / 2, button.height / 2}, scene_.size);
+    batch.End();
+    stage.Children().InsertBelow(previous.root_, root_);
+    batch.Completed([root = root_, old = previous.root_, clip](auto&&, auto&&) {
+        if (auto parent = old.Parent()) parent.Children().Remove(old);
+        if (root.Clip() == clip) root.Clip(nullptr);
+    });
 }
 
 void ProviderWindow::draw(const WindowScene& scene, Ms now)
 {
-    if (scene.title != scene_.title || title_.empty()) { // not on every frame of a resize
+    if (hwnd_ && (scene.title != scene_.title || title_.empty())) { // not on every frame of a resize
         title_ = winrt::to_hstring(scene.title).c_str();
         SetWindowTextW(hwnd_, title_.c_str()); // the taskbar's and Alt-Tab's name
     }

@@ -6,6 +6,18 @@
 #include <memory>
 
 namespace cup::platform {
+// A native window without a XAML page hosts the shared flyout only while open.
+class ThemePopup {
+  public:
+    ThemePopup();
+    ~ThemePopup();
+    void show(HWND parent, GraphicsDevice& device, Rect button, bool light, bool system,
+              std::function<void(int)> choose);
+  private:
+    struct Host;
+    std::unique_ptr<Host> host_;
+};
+
 class SettingsSurface {
   public:
     using Action = std::function<std::string(const std::string&)>;
@@ -14,7 +26,8 @@ class SettingsSurface {
     ~SettingsSurface();
     SettingsSurface(const SettingsSurface&) = delete;
     SettingsSurface& operator=(const SettingsSurface&) = delete;
-    void sync(int top, SettingsState state);
+    void sync(Rect themeButton, SettingsState state);
+    void showThemeMenu();
     void syncToasts(Rect pane, const std::vector<ToastScene>& toasts);
     std::optional<Color> paperColor() const;
     void visible(bool shown);

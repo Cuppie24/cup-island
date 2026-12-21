@@ -99,7 +99,7 @@ void arrive(Element const& element, int direction)
     });
 }
 
-Button Window::button(const std::string& text, const std::string& action, bool quiet)
+Button styledButton(const std::string& text, const Palette& colors, bool light, bool quiet)
 {
     Button b;
     name(b, text);
@@ -116,12 +116,18 @@ Button Window::button(const std::string& text, const std::string& action, bool q
     b.BorderBrush(brush(colors.outline, quiet ? 0 : 150));
     b.BorderThickness({1, 1, 1, 1});
     b.Foreground(brush(colors.ink));
-    const auto shade = s.light ? 0u : 0xffffffu;
+    const auto shade = light ? 0u : 0xffffffu;
     auto resource = [&](const wchar_t* key, Brush const& value) { b.Resources().Insert(winrt::box_value(winrt::hstring(key)), value); };
     resource(L"ButtonBackgroundPointerOver", brush(shade, 20));
     resource(L"ButtonBackgroundPressed", brush(shade, 28));
     resource(L"ButtonBorderBrushPointerOver", brush(colors.outline, quiet ? 0 : 255));
     resource(L"ButtonBorderBrushPressed", brush(colors.outline, quiet ? 0 : 255));
+    return b;
+}
+
+Button Window::button(const std::string& text, const std::string& action, bool quiet)
+{
+    auto b = styledButton(text, colors, s.light, quiet);
     if (!action.empty())
         b.Click([this, life = alive, action](auto&&, auto&&) {
             if (*life) guardedTask("WinUI settings action", [&] { run(action); });

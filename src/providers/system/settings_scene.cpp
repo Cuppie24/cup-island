@@ -225,12 +225,7 @@ void Scene::layout(Vec2 size, Ms time)
         target(r, id);
     }
     box({16, 314, bar - 37, 1}, edge);
-    text({14, h - 55, bar - 75, 36}, s.version, sub, 12);
-    Rect mode{bar - 56, h - 55, 36, 36};
-    box(mode, hover == "window" ? active : paper, 10);
-    marks.push_back({Kind::Outline, mode, edge, 10});
-    icon(mode, s.systemTheme ? 0xe7f4 : s.light ? 0xe706 : 0xe708, ink, 17);
-    target(mode, "window");
+    text({14, h - 55, bar - 28, 36}, s.version, sub, 12);
 
     slice(Part::Sidebar) = {{0, 0, bar + 1, h}, 0, marks.size()};
     const auto content = marks.size(), pageTargets = targets.size();

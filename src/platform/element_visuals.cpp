@@ -680,6 +680,9 @@ bool ElementVisuals::update(View& view, const Placed& placed, Ms now)
     if (greyNow(placed) != view.grey) setGrey(view, !view.grey); // its tab became the one shown, or stopped being it
     else if (recoloured) recolor(view); // redraws its pixels too (a new picture: already in its fresh surface)
     if (!changed) return false;
+    // Fade the new theme symbol without disturbing the caption button's hover surface.
+    if (placed.key == "chrome/theme/0" && view.glyphHost && !tokens().reducedMotion)
+        fadeIn(compositor_, view.glyphHost, 1.0f, Ms{ 0 }, false);
     if (view.toggle.knob) slideSwitch(compositor_, view.toggle, pixelSize(sizeOf(placed)), std::get<Switch>(placed.item).on);
     if (view.segments.pill) slideSegments(compositor_, view.segments, pixelSize(sizeOf(placed)), std::get<Segments>(placed.item));
     if (view.highlight && focusedField(placed.item) != wasFocused) // focus came or went: background follows (or hover keeps it)

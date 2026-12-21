@@ -89,6 +89,7 @@ const wchar_t* codepoint(Glyph glyph)
     case Glyph::Home: return L"\uE80F";
     case Glyph::Eye:
     case Glyph::EyeOff: return L"\uE890"; // View
+    case Glyph::SystemTheme: return L"\uE7F4"; // Monitor
     case Glyph::Sun: return L"\uE706";  // Brightness
     case Glyph::Moon: return L"\uE708"; // QuietHours (crescent)
     case Glyph::Copy: return L"\uE8C8";

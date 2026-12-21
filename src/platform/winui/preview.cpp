@@ -64,6 +64,11 @@ Image Window::windowInk(settings::Mark mark)
 
 void Window::drawControlInk(ControlInk& ink, const Image& image)
 {
+    paintControlInk(device, paint, dpi, ink, image);
+}
+
+void paintControlInk(GraphicsDevice& device, SettingsPaint& paint, float dpi, ControlInk& ink, const Image& image)
+{
     auto mark = ink.mark;
     mark.rect.width = std::round(mark.rect.width * dpi);
     mark.rect.height = std::round(mark.rect.height * dpi);

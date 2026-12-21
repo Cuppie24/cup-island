@@ -28,7 +28,7 @@ LRESULT CALLBACK messages(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, D
     }
     if (msg == WM_DPICHANGED) {
         const auto result = DefSubclassProc(hwnd, msg, wp, lp);
-        if (window.ready) guardedTask("Settings display scale", [&] { window.sync(window.viewport.Y, window.s); });
+        if (window.ready) guardedTask("Settings display scale", [&] { window.sync(window.themeFrame, window.s); });
         return result;
     }
     if (msg != WM_TIMER || wp != timerId) return DefSubclassProc(hwnd, msg, wp, lp);
@@ -114,6 +114,10 @@ Window::Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& 
         else if (key == VK_TAB && GetKeyState(VK_CONTROL) < 0) {
             navigate((scene.page + (GetKeyState(VK_SHIFT) < 0 ? 5 : 1)) % 6);
             tabs[scene.page].Focus(x::FocusState::Keyboard);
+            e.Handled(true);
+        }
+        else if (key == 'T' && GetKeyState(VK_CONTROL) < 0) {
+            showThemeMenu();
             e.Handled(true);
         }
         else if (key == 'W' && GetKeyState(VK_CONTROL) < 0) {
@@ -250,8 +254,9 @@ void Window::updateMinimum(int top, float displayScale)
     });
 }
 
-void Window::sync(int top, SettingsState next)
+void Window::sync(Rect themeButton, SettingsState next)
 {
+    const int top = static_cast<int>(themeButton.height);
     RECT client{};
     GetClientRect(parent, &client);
     if (client.right <= 0 || client.bottom <= top) return;
@@ -275,6 +280,10 @@ void Window::sync(int top, SettingsState next)
         paper.Size({float(client.right), float(client.bottom - top)});
         source.SiteBridge().MoveAndResize(bounds);
         if (shown) source.SiteBridge().Show();
+    }
+    if (resized || themeFrame != themeButton) {
+        themeFrame = themeButton;
+        if (themeAnchor) themeAnchor.Margin({themeCentre().X, 0, 0, 0});
     }
     if (rasterChanged) {
         inkGeneration = device.generation();
