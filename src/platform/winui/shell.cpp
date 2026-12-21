@@ -72,7 +72,7 @@ void Window::build(bool reveal)
     root.Background(brush(colors.paper));
     rowHeight(root, 62);
     rowHeight(root, -1);
-    auto header = columns({-1, 0, 34}, 12);
+    auto header = columns({0, -1, 34}, 12);
     header.Margin({22, 0, 22, 0});
     auto logo = brand(colors);
     add(header, logo);
@@ -102,9 +102,16 @@ void Window::build(bool reveal)
         menu.Children().Append(tab);
     }
     add(nav, menu);
-    add(header, nav, 1);
+    // Keep all six tabs reachable if Windows constrains the work area.
+    ui::Viewbox bar;
+    bar.Stretch(media::Stretch::Uniform);
+    bar.HorizontalAlignment(H::Right);
+    bar.MaxHeight(34);
+    bar.Child(nav);
+    add(header, bar, 1);
     mode = button(s.light ? "Switch settings to dark mode" : "Switch settings to light mode", "window", true);
     mode.Padding({});
+    mode.Width(34);
     mode.Height(34);
     mode.Content(glyph(s.light ? 0xe708 : 0xe706, colors.sub, 18));
     ui::ToolTipService::SetToolTip(mode, winrt::box_value(s.light ? L"Switch settings to dark mode" : L"Switch settings to light mode"));
@@ -143,6 +150,7 @@ void Window::build(bool reveal)
     show(toast, false);
     add(root, box, 0, 1);
     refreshPanel();
+    update();
     selectTab(false);
     add(stage, root);
     root.UpdateLayout();
@@ -184,7 +192,6 @@ void Window::refreshPanel()
     panel.Margin({5, 0, 13, 10});
     contents();
     scroll.Content(panel);
-    scroll.ScrollToVerticalOffset(0);
 }
 
 void Window::update()

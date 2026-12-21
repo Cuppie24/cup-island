@@ -1,5 +1,6 @@
 #include "platform/winui/graphite.h"
 #include "platform/watchdog.h"
+#include <cmath>
 
 namespace cup::platform::graphite
 {
@@ -83,14 +84,20 @@ void slide(Element const& element, float xPos, bool animate)
 
 void arrive(Element const& element, int direction)
 {
+    // Accessing the backing visual rules out XAML TranslationTransition
+    // on this element. Run both animations on the composition visual.
+    host::ElementCompositionPreview::SetIsTranslationEnabled(element, true);
     auto visual = host::ElementCompositionPreview::GetElementVisual(element);
     auto fade = visual.Compositor().CreateScalarKeyFrameAnimation();
     fade.InsertKeyFrame(0, .25f);
     fade.InsertKeyFrame(1, 1);
     fade.Duration(230ms);
     visual.StartAnimation(L"Opacity", fade);
-    slide(element, 12.f * direction, false);
-    slide(element, 0, true);
+    auto move = visual.Compositor().CreateVector3KeyFrameAnimation();
+    move.InsertKeyFrame(0, {12.f * direction, 0, 0});
+    move.InsertKeyFrame(1, {0, 0, 0});
+    move.Duration(300ms);
+    visual.StartAnimation(L"Translation", move);
 }
 
 Button Window::button(const std::string& text, const std::string& action, bool quiet)
@@ -151,14 +158,21 @@ void Window::badge(const Stack& line, const std::string& key)
 Grid Window::row(std::string title, std::string detail, const Element& control, const std::string& key)
 {
     auto g = columns({-1, 0}, 12);
-    g.MinHeight(66);
+    const bool dependent = key == "compact" || key == "fade";
+    if (dependent) g.Margin({22, 0, 0, 0});
+    g.MinHeight(detail.empty() ? 52 : 66);
     g.Padding({0, 9, 0, 9});
     Stack lines;
     lines.VerticalAlignment(V::Center);
     lines.Spacing(3);
-    auto caption = horizontal(8);
-    caption.Children().Append(label(title, colors.ink, 14, 500));
-    badge(caption, key);
+    // A horizontal StackPanel measures the title at infinite width and
+    // lets long text collide with the control when the window is narrow.
+    auto caption = columns({-1, 0}, 8);
+    caption.HorizontalAlignment(H::Left);
+    add(caption, label(title, colors.ink, dependent ? 14 : 15, dependent ? 500 : 550));
+    auto marks = horizontal();
+    badge(marks, key);
+    add(caption, marks, 1);
     lines.Children().Append(caption);
     if (!detail.empty()) lines.Children().Append(label(detail, colors.sub, 13));
     add(g, lines);
@@ -181,6 +195,8 @@ void Window::toggle(std::string title, std::string detail, std::string key, cons
     auto b = button(title, {}, true);
     b.Padding({});
     b.BorderThickness({});
+    b.Height(32);
+    b.CornerRadius({10, 10, 10, 10});
     ui::Border track, knob;
     track.Width(34);
     track.Height(20);
@@ -252,6 +268,70 @@ void Window::segments(std::string title, std::string detail, std::string key, co
             x::Automation::AutomationProperties::SetItemStatus(options[i], value == i ? L"Selected" : L"");
         }
         last = value;
+    });
+}
+
+void Window::floatingOffset()
+{
+    auto range = horizontal(9);
+    ui::Slider slider;
+    name(slider, "Floating offset");
+    slider.Width(140);
+    slider.Foreground(brush(colors.accent));
+    slider.IsThumbToolTipEnabled(false); // The stepper already shows the exact offset.
+    const auto track = brush(s.light ? 0xdededc : 0x48494d);
+    slider.Background(track);
+    for (auto suffix : {L"", L"PointerOver", L"Pressed"}) {
+        auto resource = [&](std::wstring key, Brush const& color) {
+            slider.Resources().Insert(winrt::box_value(winrt::hstring(key + suffix)), color);
+        };
+        resource(L"SliderTrackValueFill", brush(colors.accent));
+        resource(L"SliderTrackFill", track);
+        resource(L"SliderThumbBackground", brush(0xffffff));
+    }
+    slider.Resources().Insert(winrt::box_value(L"SliderOuterThumbBackground"), brush(colors.accent, 56));
+    slider.Resources().Insert(winrt::box_value(L"SliderThumbBorderBrush"), brush(0, 0));
+    slider.Minimum(kMinOffset);
+    slider.Maximum(kMaxOffset);
+    slider.StepFrequency(1);
+    slider.Value(s.gap);
+    slider.ValueChanged([this, life = alive](auto&&, ui::Primitives::RangeBaseValueChangedEventArgs const& e) {
+        if (*life && !updating) run("gap:" + std::to_string(int(std::round(e.NewValue()))));
+    });
+    range.Children().Append(slider);
+    auto less = button("−", "less", true), more = button("+", "more", true);
+    for (auto const& button : {less, more}) {
+        button.Width(30);
+        button.Height(30);
+        button.Padding({});
+        button.FontSize(16);
+    }
+    name(less, "Decrease offset");
+    name(more, "Increase offset");
+    auto step = horizontal();
+    step.CornerRadius({7, 7, 7, 7});
+    step.Background(brush(colors.control));
+    step.BorderBrush(brush(colors.outline));
+    step.BorderThickness({1, 1, 1, 1});
+    auto amount = label("", colors.ink, 13);
+    amount.Width(46);
+    amount.TextAlignment(x::TextAlignment::Center);
+    step.Children().Append(less);
+    step.Children().Append(amount);
+    step.Children().Append(more);
+    range.Children().Append(step);
+    auto gap = row("Floating offset", "Distance from the top of the screen", range);
+    gap.SizeChanged([slider](auto&&, x::SizeChangedEventArgs const& e) {
+        slider.Width(std::clamp(double(e.NewSize().Width) - 342, 88., 140.));
+    });
+    auto description = gap.Children().GetAt(0).as<Stack>().Children().GetAt(1).as<Label>();
+    bindings.push_back([this, gap, slider, amount, less, more, description] {
+        description.Text(s.style == 2 ? L"Gap above the expanded island" : L"Distance from the top of the screen");
+        show(gap, s.style != 0);
+        if (slider.Value() != s.gap) slider.Value(s.gap);
+        amount.Text(str(std::to_string(s.gap) + " px"));
+        less.IsEnabled(s.gap > kMinOffset);
+        more.IsEnabled(s.gap < kMaxOffset);
     });
 }
 } // namespace cup::platform::graphite

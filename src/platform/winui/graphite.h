@@ -133,6 +133,7 @@ struct Window
     void segments(std::string title, std::string detail, std::string key, const int& value, std::vector<std::string> labels);
     void contents();
     void behaviour();
+    void floatingOffset();
     void appearance();
     void shortcuts();
     void updates();

@@ -134,10 +134,11 @@ std::string SettingsProvider::pageAction(const std::string& message)
     else if (message == "releases" && hooks_.openPage) hooks_.openPage("https://github.com/Cuppie24/cup-island/releases");
     else if (message == "cancel") keysPressed(std::nullopt);
     else if (message == "resetkeys") {
-        beforeReset_ = shortcuts_;
+        if (shortcuts_ != defaultBindings()) beforeReset_ = shortcuts_;
         press(P::kResetShortcuts);
     } else if (message == "undokeys" && beforeReset_) {
         stopRecording();
+        shortcutNote_.clear();
         shortcuts_ = *beforeReset_;
         beforeReset_.reset();
         host_->save(kShortcutsKey, saveBindings(shortcuts_));
@@ -175,10 +176,8 @@ std::string SettingsProvider::pageAction(const std::string& message)
             if (hooks_.setGlassStyle) press(P::kPickGlass + arg);
             else if (value <= 1 && glass_ != bool(value)) press(P::kToggleGlass);
         } else if (key == "edit" && static_cast<std::size_t>(value) < commands().size()) {
-            beforeReset_.reset();
             press(P::kEditShortcut + arg);
         } else if (key == "resetkey" && static_cast<std::size_t>(value) < commands().size()) {
-            beforeReset_.reset();
             press(P::kResetShortcut + arg);
         } else if (key == "page" && value <= 5) {
             if (value != 3) keysPressed(std::nullopt);

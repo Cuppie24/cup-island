@@ -1,8 +1,21 @@
 #include "platform/winui/graphite.h"
-#include <winrt/Microsoft.UI.Xaml.Shapes.h>
+#include <cmath>
 
 namespace cup::platform::graphite
 {
+namespace
+{
+std::string shortcutLabel(const std::string& chord)
+{
+    std::string label;
+    for (char c : chord) {
+        if (c == '+') label += " + ";
+        else label += c;
+    }
+    return label;
+}
+} // namespace
+
 void Window::contents()
 {
     auto title = columns({-1, 0});
@@ -55,6 +68,7 @@ void Window::behaviour()
 {
     heading("Island style", "style");
     auto choices = columns({-1, -1, -1}, 12);
+    name(choices, "Island style");
     choices.Margin({0, 9, 0, 12});
     panel.Children().Append(choices);
     const char* names[]{"Notch", "Floating", "Hybrid"};
@@ -66,11 +80,16 @@ void Window::behaviour()
         b.Padding({4, 4, 4, 10});
         b.HorizontalAlignment(H::Stretch);
         b.HorizontalContentAlignment(H::Stretch);
+        b.VerticalAlignment(V::Stretch);
+        b.VerticalContentAlignment(V::Top);
         b.CornerRadius({13, 13, 13, 13});
         Stack content;
         Image art;
         art.Stretch(media::Stretch::Fill);
-        art.Height(96);
+        // Preserve the 168:96 sample at the actual width of each card.
+        content.SizeChanged([art](auto&&, x::SizeChangedEventArgs const& e) {
+            art.Height(std::round(e.NewSize().Width * 96 / 168));
+        });
         stylePreview(art, i, false);
         content.Children().Append(art);
         b.PointerEntered([this, life = alive, art, i](auto&&, auto&&) {
@@ -95,46 +114,11 @@ void Window::behaviour()
             auto outline = brush(colors.accent, s.style == i ? 255 : 0);
             b.BorderBrush(outline);
             b.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPointerOver"), outline);
+            b.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPressed"), outline);
             x::Automation::AutomationProperties::SetItemStatus(b, s.style == i ? L"Selected" : L"");
         });
     }
-    auto range = horizontal(9);
-    ui::Slider slider;
-    name(slider, "Floating offset");
-    slider.Width(140);
-    slider.Minimum(kMinOffset);
-    slider.Maximum(kMaxOffset);
-    slider.StepFrequency(1);
-    slider.Value(s.gap);
-    slider.ValueChanged([this, life = alive](auto&&, ui::Primitives::RangeBaseValueChangedEventArgs const& e) {
-        if (*life && !updating) run("gap:" + std::to_string(int(std::round(e.NewValue()))));
-    });
-    range.Children().Append(slider);
-    auto less = button("−", "less", true), more = button("+", "more", true);
-    name(less, "Decrease offset");
-    name(more, "Increase offset");
-    auto step = horizontal();
-    step.CornerRadius({7, 7, 7, 7});
-    step.Background(brush(colors.control));
-    step.BorderBrush(brush(colors.outline));
-    step.BorderThickness({1, 1, 1, 1});
-    auto amount = label("", colors.ink, 13);
-    amount.Width(46);
-    amount.TextAlignment(x::TextAlignment::Center);
-    step.Children().Append(less);
-    step.Children().Append(amount);
-    step.Children().Append(more);
-    range.Children().Append(step);
-    auto gap = row("Floating offset", "Distance from the top of the screen", range);
-    auto description = gap.Children().GetAt(0).as<Stack>().Children().GetAt(1).as<Label>();
-    bindings.push_back([this, gap, slider, amount, less, more, description] {
-        description.Text(s.style == 2 ? L"Gap above the expanded island" : L"Distance from the top of the screen");
-        show(gap, s.style != 0);
-        if (slider.Value() != s.gap) slider.Value(s.gap);
-        amount.Text(str(std::to_string(s.gap) + " px"));
-        less.IsEnabled(s.gap > kMinOffset);
-        more.IsEnabled(s.gap < kMaxOffset);
-    });
+    floatingOffset();
     row("Island position", "Move the island to the middle", button("Centre island", "center"));
     heading("Visibility");
     toggle("Hide when idle", "Show a thin line when there are no activities", "idle", s.idle);
@@ -146,7 +130,7 @@ void Window::behaviour()
     ui::ToolTipService::SetToolTip(go, winrt::box_value(L"Go to Shortcuts"));
     jump.Children().Append(go);
     bindings.push_back([this, shortcut] {
-        if (s.keys.size() > 3) shortcut.Text(str(s.keys[3]));
+        shortcut.Text(str(s.keys.size() > 3 ? shortcutLabel(s.keys[3]) : ""));
     });
     row("Hide shortcut", "", jump);
 }
@@ -158,15 +142,36 @@ void Window::appearance()
         auto heading = label(light ? "Light" : "Dark", colors.sub, 13, 600);
         heading.Margin({0, light ? 18.0 : 5.0, 0, 10});
         panel.Children().Append(heading);
-        int i = 0;
-        Grid line{nullptr};
+        Grid choices;
+        choices.ColumnSpacing(10);
+        choices.RowSpacing(10);
+        choices.Margin({0, 0, 0, 8});
+        choices.SizeChanged([](auto&& sender, x::SizeChangedEventArgs const& e) {
+            // Leave room for the complete theme name, its waveform and the
+            // selection ring. Reflow the existing buttons so focus survives.
+            auto grid = sender.template as<Grid>();
+            const auto width = e.NewSize().Width;
+            const unsigned count = width >= 535 ? 4 : width >= 400 ? 3 : width >= 260 ? 2 : 1;
+            if (grid.ColumnDefinitions().Size() == count) return;
+            grid.ColumnDefinitions().Clear();
+            grid.RowDefinitions().Clear();
+            for (unsigned i = 0; i < count; ++i) grid.ColumnDefinitions().Append(ui::ColumnDefinition());
+            unsigned i = 0;
+            for (auto const& tile : grid.Children()) {
+                if (i % count == 0) {
+                    ui::RowDefinition row;
+                    row.Height({1, x::GridUnitType::Auto});
+                    grid.RowDefinitions().Append(row);
+                }
+                auto element = tile.template as<Element>();
+                Grid::SetRow(element, i / count);
+                Grid::SetColumn(element, i % count);
+                ++i;
+            }
+        });
+        panel.Children().Append(choices);
         for (auto& theme : tokens().themes) {
             if (theme.light != light) continue;
-            if (i % 4 == 0) {
-                line = columns({-1, -1, -1, -1}, 9);
-                line.Margin({0, 0, 0, 8});
-                panel.Children().Append(line);
-            }
             auto b = button(theme.name, "theme:" + theme.name, true);
             Color ink = light ? Color{25, 32, 45} : Color{};
             Color controls = ink;
@@ -174,9 +179,10 @@ void Window::appearance()
                 if (c.token == "titleTextColor") ink = c.color;
                 if (c.token == "buttonColor") controls = c.color;
             }
-            auto body = columns({-1, 0}, 2);
+            auto body = columns({-1, 0}, 8);
             auto text = label(theme.name, 0, 13, 500);
             text.TextWrapping(x::TextWrapping::NoWrap);
+            text.TextTrimming(x::TextTrimming::CharacterEllipsis);
             text.Foreground(Brush(toUiColor(ink)));
             add(body, text);
             auto wave = horizontal(2);
@@ -206,7 +212,7 @@ void Window::appearance()
             outline.Padding({2, 2, 2, 2});
             outline.Margin({-4, -4, -4, -4});
             outline.Child(b);
-            add(line, outline, i++ % 4);
+            add(choices, outline);
             bindings.push_back([this, b, outline, id = theme.name] {
                 outline.BorderBrush(brush(colors.accent, s.themeName == id ? 255 : 0));
                 x::Automation::AutomationProperties::SetItemStatus(b, s.themeName == id ? L"Selected" : L"");
@@ -239,7 +245,8 @@ void Window::shortcuts()
         keys.Children().Append(edit);
         if (i == 3) hideKeys = edit;
         bindings.push_back([this, edit, reset, i] {
-            edit.Content(winrt::box_value(str(s.record == i ? "Press keys… Esc to cancel" : s.keys.at(i))));
+            const auto text = s.record == i ? "Press keys… Esc to cancel" : shortcutLabel(s.keys.at(i));
+            edit.Content(winrt::box_value(str(text)));
             show(reset, i < int(s.defaults.size()) && s.keys[i] != s.defaults[i] && s.record != i);
         });
         row(names[i], "", keys);
@@ -251,7 +258,7 @@ void Window::shortcuts()
     add(message, undo, 1);
     panel.Children().Append(message);
     bindings.push_back([this, note, undo] {
-        note.Text(str(s.note));
+        note.Text(str(s.undo && s.note.empty() ? "Shortcuts reset to defaults" : s.note));
         show(undo, s.undo);
     });
     heading("On the island");

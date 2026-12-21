@@ -178,9 +178,10 @@ void Window::sync(int top, SettingsState next)
         ready = true;
         build(theme && motion());
     }
-    else if (rebuild)
-        refreshPanel();
-    update();
+    else {
+        if (rebuild) refreshPanel();
+        update();
+    }
     if (s.confirm && !question)
         confirm();
     else if (!s.confirm && question) {
@@ -208,12 +209,14 @@ void Window::confirm()
 
 void Window::navigate(int index, bool animate)
 {
+    if (index == scene.page || index < 0 || index >= int(tabs.size()) || s.confirm) return;
     int direction = index > scene.page ? 1 : -1;
     scene.page = index;
     if (index == 1 || index == 2) scene.expand(true);
     act("page:" + std::to_string(index));
     refreshPanel();
     update();
+    scroll.ChangeView(nullptr, winrt::box_value(0.).as<wf::IReference<double>>(), nullptr, true);
     selectTab(animate && motion());
     if (animate && motion()) arrive(panel, direction);
     frame(true);
@@ -251,7 +254,7 @@ void Window::run(std::string message)
         scene.muted = scene.repeat = scene.shuffle = false;
         if (s.reducePreview) act("reduce:0");
         audio.stop();
-        scene.expand(true);
+        scene.expand(false);
         update();
         notify("Preview reset");
         return frame(true);
@@ -261,9 +264,14 @@ void Window::run(std::string message)
         for (const auto& t : tokens().themes)
             if (t.name == s.themeName) pale = t.light;
         (pale ? lastLight : lastDark) = s.themeName;
-        std::string target = pale ? lastDark : lastLight;
-        for (const auto& t : tokens().themes)
-            if (t.light != pale && target.empty()) target = t.name;
+        const auto& saved = pale ? lastDark : lastLight;
+        const auto preferred = saved.empty() ? (pale ? "Graphite" : "Paper") : saved;
+        std::string target;
+        for (const auto& t : tokens().themes) {
+            if (t.light == pale) continue;
+            if (target.empty() || t.name == preferred) target = t.name;
+        }
+        if (target.empty()) return;
         message = "theme:" + target;
     }
     if (message == "window") message = s.light ? "window:2" : "window:1";

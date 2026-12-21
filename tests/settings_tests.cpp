@@ -440,6 +440,30 @@ void graphitePreview()
     state.compact=!state.compact;
     page.settingChanged(state);
     expect(!page.open, "WinUI: a pill-only preference preserves the collapsed view");
+    auto lens = [&] {
+        for (const auto& mark : page.marks)
+            if (mark.kind == settings::Kind::Lens) return mark.color;
+        return Color{};
+    };
+    draw(3000);
+    expect(page.moving && lens() != Color{}, "WinUI: a full-size card does not flash white on its way to the idle line");
+    draw(4400);
+    expect(!page.moving && lens() == Color{}, "WinUI: only the finished handle is white");
+
+    page.state.reducePreview = true;
+    page.state.cover = true;
+    page.tints[0] = CoverTint{{240, 30, 0}};
+    page.changeSession(true);
+    page.expand(true);
+    auto glow = [&] {
+        return std::any_of(page.marks.begin(), page.marks.end(), [](const auto& m) { return m.kind == settings::Kind::Glow; });
+    };
+    page.page = 2;
+    draw(4500);
+    expect(glow(), "WinUI: Music demonstrates album colours");
+    page.page = 1;
+    draw(4600);
+    expect(!glow() && page.playing, "WinUI: Appearance shows the chosen theme without stopping playback");
 }
 
 void sharedSettingsPreview()
@@ -650,6 +674,10 @@ void interactiveSettings()
     settings.pageAction("reduce:1");
     expect(settings.pageState(false).reducePreview && host.store[SettingsProvider::kPreviewMotionKey] == "on",
            "WinUI: remember the window motion choice");
+    settings.pageAction("resetkeys");
+    settings.pageAction("edit:1");
+    settings.pageAction("cancel");
+    expect(settings.pageState(false).undo, "settings page: repeated reset and cancelling a recording preserve undo");
     settings.pageAction("undokeys");
     expect(settings.pageState(false).keys.at(1) == "Ctrl+Alt+J", "settings page: undo restores the saved keys");
     settings.onWindowClosed(kSettingsWindowId);

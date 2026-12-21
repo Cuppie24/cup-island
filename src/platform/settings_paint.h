@@ -10,6 +10,7 @@ ImageData settingsImage(int resource);
 
 class SettingsPaint {
   public:
+    static constexpr int styleWallpaper = -1; // monochrome thumbnail of the preview backdrop
     explicit SettingsPaint(GraphicsDevice& device) : device_(device) {}
     void draw(ID2D1DeviceContext* dc, const settings::Scene& page, float scale, settings::Part part);
     const ImageData& image(int id);
