@@ -77,6 +77,8 @@ struct Surface
     void draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part, float scale);
 };
 
+void ensureRuntime();
+
 struct Window
 {
     HWND parent;

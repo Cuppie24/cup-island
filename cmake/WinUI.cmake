@@ -47,3 +47,10 @@ target_sources(CupIsland PRIVATE "${manifest}"
     src/platform/winui/pages.cpp src/platform/winui/preview.cpp)
 add_custom_command(TARGET CupIsland POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${runtime}" "$<TARGET_FILE_DIR:CupIsland>" VERBATIM)
+set_property(SOURCE src/platform/settings_surface.cpp APPEND PROPERTY COMPILE_DEFINITIONS CUP_WINUI_SETTINGS)
+if(CUP_BUILD_TESTS)
+    target_sources(CupIsland PRIVATE tests/winui_settings_test.cpp)
+    set_property(SOURCE src/app/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS CUP_TEST_WINUI)
+    add_test(NAME winui_settings COMMAND CupIsland --test-settings)
+    set_tests_properties(winui_settings PROPERTIES TIMEOUT 45)
+endif()

@@ -13,6 +13,12 @@ CMake stages the x64 framework files, resources and Visual C++ runtime beside Cu
 * The preview has a separate drawing target for playback updates. Its wallpaper and glass come from the bundled image. The preview represents the player and idle states. Its search, timer, task and settings icons are illustrative.
 * **General → Preview → Reset** resets sample playback and the preview motion preference. Live settings and global hotkeys are retained. **Shortcuts → Reset shortcuts** resets the global bindings and offers Undo.
 
+## Startup and recovery
+
+The Win32 host has no generated App.xaml. Its application forwards XAML type queries to WinUI's metadata provider before loading the control resources. The resources live for the UI thread's lifetime, across Settings windows. If WinUI startup or layout fails, the log records the exception and the existing Direct2D client takes over in the same window.
+
+The Windows test suite runs `CupIsland.exe --test-settings` from the build output. It opens the WinUI client directly, visits all six tabs, checks the preview and reopens the window in the opposite theme. This runs before the single-instance lock, user settings, hotkeys and updater are started. The test fails if WinUI itself cannot open, even if the Direct2D client works.
+
 ## Windows checks
 
 1. Open Settings from the gear, close it and open it again. Check window placement, keyboard navigation and the six tabs at 100%, 125% and 150% display scaling.
