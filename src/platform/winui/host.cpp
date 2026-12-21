@@ -7,6 +7,7 @@
 #include <winrt/Microsoft.UI.Xaml.XamlTypeInfo.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <cmath>
+#include <tuple>
 
 namespace cup::platform::graphite
 {
@@ -15,9 +16,27 @@ namespace
 constexpr UINT_PTR timerId = 0x435550;
 LRESULT CALLBACK messages(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data)
 {
+    auto& window = *reinterpret_cast<Window*>(data);
+    if (msg == WM_GETMINMAXINFO) {
+        const auto result = DefSubclassProc(hwnd, msg, wp, lp);
+        auto& info = *reinterpret_cast<MINMAXINFO*>(lp);
+        info.ptMinTrackSize.x = std::max(info.ptMinTrackSize.x, LONG(window.minTrack.x));
+        info.ptMinTrackSize.y = std::max(info.ptMinTrackSize.y, LONG(window.minTrack.y));
+        return result;
+    }
+    if (msg == WM_DPICHANGED) {
+        const auto result = DefSubclassProc(hwnd, msg, wp, lp);
+        if (window.ready) guardedTask("Settings display scale", [&] { window.sync(window.viewport.Y, window.s); });
+        return result;
+    }
     if (msg != WM_TIMER || wp != timerId) return DefSubclassProc(hwnd, msg, wp, lp);
-    guardedTask("WinUI preview", [&] { reinterpret_cast<Window*>(data)->frame(); });
+    guardedTask("WinUI preview", [&] { window.frame(); });
     return 0;
+}
+
+auto updateRows(const SettingsState& s)
+{
+    return std::tie(s.offer, s.installing, s.problem, s.mandatory, s.download, s.canCheck, s.checking, s.status, s.version, s.notes);
 }
 
 // A code-only Win32 host has no App.xaml compiler to generate this adapter.
@@ -189,6 +208,43 @@ void Window::visible(bool value)
     }
 }
 
+void Window::updateMinimum(int top, float displayScale)
+{
+    const auto island = settings::panelIslandExtent();
+    // DIPs around the pane, between the two columns, and for the settings.
+    constexpr float widthOutsidePreview = 12 + 14 + 24 + 420;
+    // Resize edge, top tabs, pane margins and Start/Stop music with clearance.
+    constexpr float heightOutsideIsland = 6 + 56 + 12 + 14 + 64;
+    const double width = std::ceil(island.x / displayScale + 14);
+    if (previewWidth != width) {
+        previewWidth = width;
+        if (previewColumn) previewColumn.MinWidth(width);
+    }
+    const auto base = tokens().settingsWindowMinSize;
+    const Vec2 minimum{std::ceil(std::max(base.x, (float(width) + widthOutsidePreview) * displayScale)),
+                       std::ceil(std::max(base.y, top + island.y + heightOutsideIsland * displayScale))};
+    if (minTrack == minimum) return;
+    minTrack = minimum;
+
+    // Old saved bounds may be smaller. Resize after the current layout pass
+    // so WM_SIZE can safely lay out the provider window at the new dimensions.
+    winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread().TryEnqueue([this, life = alive] {
+        if (!*life || IsZoomed(parent) || IsIconic(parent)) return;
+        RECT r{};
+        if (!GetWindowRect(parent, &r)) return;
+        const LONG w = std::max(r.right - r.left, LONG(minTrack.x));
+        const LONG h = std::max(r.bottom - r.top, LONG(minTrack.y));
+        if (w == r.right - r.left && h == r.bottom - r.top) return;
+        MONITORINFO monitor{sizeof(MONITORINFO)};
+        if (GetMonitorInfoW(MonitorFromWindow(parent, MONITOR_DEFAULTTONEAREST), &monitor)) {
+            const auto& work = monitor.rcWork;
+            r.left = std::clamp(r.left, work.left, std::max(work.left, work.right - w));
+            r.top = std::clamp(r.top, work.top, std::max(work.top, work.bottom - h));
+        }
+        SetWindowPos(parent, nullptr, r.left, r.top, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    });
+}
+
 void Window::sync(int top, SettingsState next)
 {
     RECT client{};
@@ -197,6 +253,7 @@ void Window::sync(int top, SettingsState next)
     // Reserve real HWND space for the native resize loop. A XAML input
     // child can consume the press even when its bridge returns HTTRANSPARENT.
     const auto scale = GetDpiForWindow(parent);
+    updateMinimum(top, scale / 96.f);
     const int edge = IsZoomed(parent) ? 0 : MulDiv(6, scale, 96);
     const winrt::Windows::Graphics::RectInt32 bounds{edge, top, client.right - 2 * edge, client.bottom - top - edge};
     if (bounds.Width <= 0 || bounds.Height <= 0) return;
@@ -215,12 +272,12 @@ void Window::sync(int top, SettingsState next)
         const auto rgb = (next.light ? day : night).paper;
         paper.Brush(paper.Compositor().CreateColorBrush(brush(rgb).Color()));
     }
-    const bool rebuild = ready && ((scene.page == 1 && s.glassMax != next.glassMax) || (scene.page == 5 && s != next));
+    const bool rebuild = ready && ((scene.page == 1 && s.glassMax != next.glassMax) ||
+                                   (scene.page == 5 && updateRows(s) != updateRows(next)));
     if (ready && s == next && art.generation == device.generation()) {
         if (resized) requestPreview();
         return;
     }
-    const bool dragging = ready && next.gap != s.gap && !theme;
     scene.settingChanged(next);
     if (!ready || theme) {
         ready = true;
@@ -237,8 +294,7 @@ void Window::sync(int top, SettingsState next)
         question.Hide();
         question = nullptr;
     }
-    if (dragging) requestPreview();
-    else frame(true);
+    requestPreview();
 }
 
 void Window::navigate(int index, bool animate)
@@ -248,12 +304,12 @@ void Window::navigate(int index, bool animate)
     scene.page = index;
     if (index == 1 || index == 2) scene.expand(true);
     act("page:" + std::to_string(index));
-    refreshPanel();
+    const bool transition = animate && motion();
+    refreshPanel(transition ? direction : 0);
     update();
     scroll.ChangeView(nullptr, winrt::box_value(0.).as<wf::IReference<double>>(), nullptr, true);
-    selectTab(animate && motion());
-    if (animate && motion()) arrive(panel, direction);
-    frame(true);
+    selectTab(transition);
+    requestPreview();
 }
 
 void Window::notify(const std::string& message)

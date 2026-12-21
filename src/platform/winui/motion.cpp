@@ -19,6 +19,7 @@ void Window::themeMenu()
     for (int i : {1, 2, 0}) {
         ui::RadioMenuFlyoutItem item;
         item.Text(str(titles[i]));
+        item.FontWeight({600});
         item.Icon(glyph(icons[i], colors.sub, 15));
         item.RequestedTheme(root.RequestedTheme());
         item.IsChecked(i == selected);

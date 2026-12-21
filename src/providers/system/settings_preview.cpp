@@ -1,5 +1,9 @@
 #include "providers/system/settings_scene.h"
 #include "providers/system/settings_window.h"
+#include "core/slot_layout.h"
+#include "providers/media/now_playing.h"
+
+#include <algorithm>
 
 namespace cup::settings
 {
@@ -24,9 +28,10 @@ void Scene::changeSession(bool start)
 
 // WinUI owns scrolling and navigation. This viewport has one persistent
 // scene, with its own clock, activity and hover state, across all six pages.
-void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock)
+void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDip)
 {
     panelOnly = true;
+    panelScale = 1 / pixelsPerDip;
     now = time;
     moving = false;
     slices = {};
@@ -43,8 +48,8 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock)
         idle.visibility.idle = state.idle;
         idle = reduce(idle, clock, time);
         auto pill = cup::layout(idle, time);
-        if (pointer && previewScale > 0) {
-            Vec2 p{(pointer->x - size.x / 2) / previewScale + pill.offset.x + pill.size.x / 2, pointer->y / previewScale};
+        if (pointer) {
+            Vec2 p{(pointer->x - size.x / 2) / panelScale + pill.offset.x + pill.size.x / 2, pointer->y / panelScale};
             idle = reduce(idle, HandleHovered{pillHitBounds(pill).contains(p) || inHandleGrace(idle, pill, p)}, time);
         }
         else
@@ -57,5 +62,16 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock)
     hero(preview);
     slice(Part::Preview) = {preview, 0, marks.size()};
     if (playing && !moving && playback.width > 0) slice(Part::Playback) = {playback, firstPlayback, lastPlayback};
+}
+
+Vec2 panelIslandExtent()
+{
+    const auto& t = tokens();
+    static const Content playing = nowPlayingContent(NowPlaying{.timeline = {.duration = Ms{1000}}, .canSeek = true});
+    static const Content empty = nothingPlayingContent();
+    const float card = std::max(standardCardHeight({.content = &playing}, t.expandedSize, t.canvas.y, estimateTextWidth),
+                                centredCardHeight({.content = &empty}, t.expandedSize, t.canvas.y, estimateTextWidth));
+    const float tabs = std::max(0.f, t.tabRowInset + t.tabHeight + t.tabRowGap - t.expandedPadding);
+    return {t.expandedSize.x + 2 * t.flareRadius, card + tabs + t.floatingGap * kMaxOffset / kDefaultOffset};
 }
 } // namespace cup::settings

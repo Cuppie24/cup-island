@@ -465,10 +465,15 @@ void graphitePreview()
     page.page = 1;
     draw(4600);
     expect(!glow() && page.playing, "WinUI: Appearance shows the chosen theme without stopping playback");
-    page.layoutPanel({440, 350}, Ms{4700}, {});
-    auto card = std::find_if(page.marks.begin(), page.marks.end(), [](const auto& mark) { return mark.kind == settings::Kind::Lens; });
-    expect(card != page.marks.end() && card->rect.y + card->rect.height <= 350 - 60 && action("play"),
-           "WinUI: even the largest floating offset clears Stop music in a wide, short window");
+    for (float dpi : {1.f, 1.25f, 1.5f}) {
+        auto extent = settings::panelIslandExtent();
+        Vec2 size{extent.x / dpi + 14, extent.y / dpi + 64};
+        page.layoutPanel(size, Ms{4700}, {}, dpi);
+        auto card = std::find_if(page.marks.begin(), page.marks.end(), [](const auto& mark) { return mark.kind == settings::Kind::Lens; });
+        expect(card != page.marks.end() && std::abs(card->rect.width * dpi - tokens().expandedSize.x) < .01 &&
+                   card->rect.y + card->rect.height <= size.y - 63 && action("play"),
+               "WinUI: the full-size island clears Stop music at the largest floating offset");
+    }
     page.state.wave = false;
     page.state.reducePreview = false;
     draw(6000);

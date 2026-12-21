@@ -195,7 +195,7 @@ void Window::frame(bool full)
         scene.updatePlayback(time);
     else {
         if (s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
-        scene.layoutPanel(size, time, readWallClock());
+        scene.layoutPanel(size, time, readWallClock(), dpi);
         // A changing hit target or seek position does not necessarily change
         // the artwork. The two spans exclude the independent playback strip.
         const auto ranges = scene.pixelsFor(Part::Preview);
