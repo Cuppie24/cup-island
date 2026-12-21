@@ -290,14 +290,14 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         auto loc=e.GetCurrentPoint(window.stage).Position();
         log<<"Move on "<<winrt::to_string(winrt::get_class_name(e.OriginalSource()))<<" at "<<loc.X<<","<<loc.Y<<" handled="<<e.Handled()<<std::endl;
     });
-    window.stage.AddHandler(graphite::x::UIElement::PointerMovedEvent(),onMove,true);
+    auto trackMove=window.stage.PointerMoved(onMove);
     auto onEnter=graphite::x::Input::PointerEventHandler([&](auto&&,graphite::x::Input::PointerRoutedEventArgs const& e){
         log<<"PointerEntered Hybrid, handled="<<e.Handled()<<std::endl;
     });
     auto parent=demo.image.as<graphite::x::DependencyObject>();
     while(parent && !parent.try_as<graphite::Button>()) parent=graphite::media::VisualTreeHelper::GetParent(parent);
     auto hybrid=parent.as<graphite::Button>();
-    hybrid.AddHandler(graphite::x::UIElement::PointerEnteredEvent(),onEnter,true);
+    auto trackEnter=hybrid.PointerEntered(onEnter);
     auto move = [&](graphite::Element const& node){
         auto pos=node.TransformToVisual(nullptr).TransformPoint({float(node.ActualWidth()/2),float(node.ActualHeight()/2)});
         POINT pt{window.viewport.X+LONG(pos.X*window.dpi),window.viewport.Y+LONG(pos.Y*window.dpi)};
@@ -358,8 +358,8 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     pause(350);
     log<<"Style after click: "<<window.s.style<<" hover: "<<hybrid.IsPointerOver()<<" progress: "<<demo.progress<<std::endl;
     capture(window,light?"light-style-click":"dark-style-click");
-    hybrid.RemoveHandler(graphite::x::UIElement::PointerEnteredEvent(),onEnter);
-    window.stage.RemoveHandler(graphite::x::UIElement::PointerMovedEvent(),onMove);
+    hybrid.PointerEntered(trackEnter);
+    window.stage.PointerMoved(trackMove);
     move(window.mode);
     pause(250);
     window.run("collapse");
