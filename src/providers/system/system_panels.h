@@ -26,9 +26,6 @@ private:
     bool island_ = false;
 };
 
-// Content, pure.
-Panel themePanel(bool dark);
-// The switch as a command (decision 160): named for the mode it switches to.
-CommandSpec themeCommand(bool dark);
+CommandSpec themeCommand(bool dark, bool island);
 
 } // namespace cup

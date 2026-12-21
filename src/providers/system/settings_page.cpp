@@ -75,6 +75,7 @@ SettingsState SettingsProvider::pageState(bool light) const
     s.themeName = theme_;
     s.lightTheme = lightTheme_;
     s.darkTheme = darkTheme_;
+    s.themeRevision = themeRevision_;
     s.islandMode = islandMode_;
     s.switchSystem = switchSystem_;
     s.windowsLight = windowsLight_;

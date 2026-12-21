@@ -55,9 +55,13 @@ ARCHITECTURE.md → Tuning.
 
 **Island style:** In Settings → Appearance, choose **Notch** (default) to keep the island attached to the top edge, or **Floating** to leave a gap above the pill, expanded cards and notifications. In Floating mode, clicks above the collapsed island pass through to the window underneath. When the island is expanded, clicking the gap still collapses it.
 
-**Themes:** **Settings** → the arrows beside the theme name. Dark:
-Midnight (plain black), Grape, Lagoon, Ember, Lime, Bubblegum, Sapphire.
-Light: Paper (plain white), Sorbet (pastel peach).
+**Themes** — In **Settings → Appearance**, select Light, Dark or System.
+Pick one colour scheme for each mode. System follows external changes to
+the Windows app theme. The sun or moon button on the island switches
+between your two choices and selects Light or Dark. To have the button
+change Windows instead, set **Theme switch button** to **System colour
+theme**. The island keeps its colour when you use that button.
+
 They're colour sets under `"themes"` in tokens.json: edit one or add your own
 ([decision 022](docs/decisions/022-settings-and-app-themes.md)).
 

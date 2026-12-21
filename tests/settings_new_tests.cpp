@@ -225,6 +225,79 @@ void tabRowTests()
     expect(down.tabs->tabs[0].hitFrame.y + down.tabs->tabs[0].hitFrame.height == down.size.y, "tab row: at the bottom, its buttons reach the card's bottom edge");
 }
 
+void islandThemeTests()
+{
+    const Tokens saved = tokens();
+    auto test = saved;
+    test.themes = {{.name = "Graphite"}, {.name = "Grape"}, {.name = "Midnight"},
+                   {.name = "Mint", .light = true}, {.name = "Paper", .light = true}};
+    setTokens(test);
+    std::string applied;
+    std::optional<bool> target;
+    int windowsSwitches = 0;
+    SettingsHooks hooks{
+        .applyTheme = [&](const auto& name) { applied = name; },
+        .themeButton = [&](auto dark) { target = dark; },
+        .switchWindows = [&] { ++windowsSwitches; },
+        .nativePage = true,
+        .announced = {{"themeswitch", ""}},
+    };
+    PanelHost host;
+    host.store[SettingsProvider::kThemeKey] = "Grape";
+    SettingsProvider provider(hooks);
+    provider.windowsChanged(true, false);
+    provider.start(host);
+    openWindow(provider);
+    provider.pageAction("page:1");
+    auto state = [&] { return provider.pageState(false); };
+    expect(applied == "Grape" && state().islandMode == 1 && target == true && state().lightTheme == "Paper",
+           "theme upgrade keeps the existing dark theme even on light Windows");
+    expect(state().notices.size() == 1 && state().notices.front().row == "themeswitch", "announce the island button setting");
+    provider.pageAction("light:Mint");
+    provider.pageAction("light:Grape");
+    provider.pageAction("dark:Graphite");
+    provider.pageAction("dark:Paper");
+    provider.pageAction("islandMode:3");
+    expect(applied == "Grape" && state().lightTheme == "Mint" && state().darkTheme == "Grape",
+           "only matching island colours are accepted and the inactive choice stays inactive");
+    provider.pageAction("islandTheme");
+    expect(applied == "Mint" && target == false && !windowsSwitches, "default switch changes the island only");
+    provider.toggleIslandTheme();
+    expect(applied == "Grape" && target == true, "the island button returns to the saved dark colour");
+    provider.pageAction("islandMode:2");
+    expect(applied == "Mint", "System uses the current Windows colour");
+    provider.pageAction("themeswitch:1");
+    provider.pageAction("islandTheme");
+    provider.windowsChanged(false, true);
+    expect(windowsSwitches == 1 && !target && applied == "Mint" && !state().windowsLight,
+           "the Windows switch leaves the island alone, even in System");
+    provider.windowsChanged(true, false);
+    provider.windowsChanged(false, false);
+    expect(applied == "Grape", "subsequent external changes still follow Windows");
+    provider.onWindowClosed(kSettingsWindowId);
+    provider.stop();
+
+    SettingsProvider reopened(hooks);
+    reopened.windowsChanged(true, false);
+    reopened.start(host);
+    auto restored = reopened.pageState(true);
+    expect(restored.islandMode == 2 && restored.switchSystem && restored.darkTheme == "Grape" &&
+               restored.lightTheme == "Mint" && applied == "Mint" && restored.notices.empty(),
+           "persist both themes, mode, button action and seen notice");
+    test.themes.erase(test.themes.begin() + 3);
+    setTokens(test);
+    reopened.refresh();
+    expect(applied == "Paper", "removed light theme falls back within its own category");
+    reopened.stop();
+    PanelHost fresh;
+    SettingsProvider first(hooks);
+    first.start(fresh);
+    expect(first.pageState(true).islandMode == 2 && target == true && applied == "Midnight",
+           "new installs follow the system and default to switching the island");
+    first.stop();
+    setTokens(saved);
+}
+
 void hiddenGraphiteSettings()
 {
     Tokens saved = tokens(), test = saved;
@@ -723,6 +796,7 @@ void runSettingsNewTests()
     coverColoursTests();
     compactColoursTests();
     glassTests();
+    islandThemeTests();
     hiddenGraphiteSettings();
     nativeTagTests();
     newTagTests();

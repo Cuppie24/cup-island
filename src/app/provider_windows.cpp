@@ -843,7 +843,9 @@ void openWindowFor(const OpenWindow& w)
                     return {};
                 }
                 std::string reply = g_hooks.settingsAction(msg);
-                syncWindows();
+                // Native page changes only record seen notices. Any cancelled
+                // shortcut capture publishes its own window update.
+                if (!msg.starts_with("page:")) syncWindows();
                 return reply;
             },
             [key](Toast toast) {

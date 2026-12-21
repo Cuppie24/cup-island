@@ -2,21 +2,12 @@
 
 namespace cup {
 
-// The mode it's in, the way Settings words it; a click switches (the tap action).
-Panel themePanel(bool dark)
-{
-    const char* mode = dark ? "Dark" : "Light";
-    Content content{ .label = std::string(mode) + " mode" };
-    // A button in the page row beside Settings' (decision 165): the mode it's in, a click switches.
-    return { .id = ThemePresenter::kPanelId, .content = content, .tapAction = ThemePresenter::kToggle,
-             .rowButton = dark ? Glyph::Moon : Glyph::Sun, .rowSpot = Panel::RowSpot::BesideCorner };
-}
-
-CommandSpec themeCommand(bool dark)
+// The icon and label describe the result of the next press.
+CommandSpec themeCommand(bool dark, bool island)
 {
     return { .id = ThemePresenter::kToggle,
-             .title = dark ? "Switch Windows to light mode" : "Switch Windows to dark mode",
-             .keywords = { "theme", "dark mode", "light mode", "windows theme", "night" },
+             .title = std::string("Switch ") + (island ? "island" : "Windows") + (dark ? " to light mode" : " to dark mode"),
+             .keywords = { "theme", "dark mode", "light mode", island ? "island theme" : "windows theme", "night" },
              .glyph = dark ? Glyph::Sun : Glyph::Moon,
              .activityId = ThemePresenter::kPanelId };
 }
@@ -31,15 +22,9 @@ void ThemePresenter::show(std::optional<bool> dark, bool island)
         host_.publishCommands({});
         return;
     }
-    auto panel = themePanel(*dark);
-    auto command = themeCommand(*dark);
-    if (island) {
-        command.title = *dark ? "Switch island to light mode" : "Switch island to dark mode";
-        command.keywords = {"theme", "dark mode", "light mode", "island theme", "night"};
-    }
-    panel.rowButton = command.glyph;
-    panel.content.label = command.title;
-    host_.publishPanel(panel);
+    const auto command = themeCommand(*dark, island);
+    host_.publishPanel({ .id = kPanelId, .content = { .label = command.title }, .tapAction = kToggle,
+                         .rowButton = command.glyph, .rowSpot = Panel::RowSpot::BesideCorner });
     host_.publishCommands({command});
 }
 

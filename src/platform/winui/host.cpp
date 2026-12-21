@@ -297,10 +297,11 @@ void Window::sync(Rect themeButton, SettingsState next)
         const auto rgb = (next.light ? day : night).paper;
         paper.Brush(paper.Compositor().CreateColorBrush(brush(rgb).Color()));
     }
-    if (ready && s.glassMax != next.glassMax) cached[1] = {};
-    if (ready && updateRows(s) != updateRows(next)) cached[5] = {};
-    const bool rebuild = ready && ((scene.page == 1 && s.glassMax != next.glassMax) ||
-                                   (scene.page == 5 && updateRows(s) != updateRows(next)));
+    const bool appearanceChanged = ready && (s.glassMax != next.glassMax || s.themeRevision != next.themeRevision);
+    const bool updatesChanged = ready && updateRows(s) != updateRows(next);
+    if (appearanceChanged) cached[1] = {};
+    if (updatesChanged) cached[5] = {};
+    const bool rebuild = (scene.page == 1 && appearanceChanged) || (scene.page == 5 && updatesChanged);
     if (ready && s == next && art.generation == device.generation()) {
         if (resized) requestPreview();
         return;

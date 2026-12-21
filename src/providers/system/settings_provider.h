@@ -177,6 +177,7 @@ private:
     SettingsPage page_ = SettingsPage::List;
     std::string theme_, lightTheme_, darkTheme_;
     int islandMode_ = 2;
+    unsigned themeRevision_ = 0;
     bool switchSystem_ = false, windowsLight_ = false, islandLight_ = false;
     void resolveThemes();
     void setIslandMode(int mode);

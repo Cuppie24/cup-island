@@ -168,13 +168,16 @@ void SettingsProvider::loadSeen()
         return;
     }
     // Nothing saved by this or an older version: a fresh install, where every
-    // setting is as new as the rest (none tagged), or an update from before
+    // setting except the switch starts as seen, or an update from before
     // tags existed, which kept other settings (all announced ones are new).
     bool fresh = true;
     for (const char* key : { kAutostartKey, kThemeKey, kDisplayKey, kShortcutsKey, kStyleKey, kHideKey, kIdleKey, kOffsetKey, kMusicWaveKey, kTabRowKey, kCoverColoursKey, kFadeKey, kCompactColoursKey, kGlassKey, kTransparencyKey, kGlassWindowsKey, kAppGlassKey, kAppTransparencyKey, kWindowThemeKey })
         if (!trimmed(host_->load(key)).empty()) fresh = false;
     if (!fresh) return;
-    for (const SettingItem& s : hooks_.announced) seen_.insert(s.id);
+    for (const SettingItem& s : hooks_.announced) {
+        if (hooks_.nativePage && s.id == "themeswitch") continue;
+        seen_.insert(s.id);
+    }
     std::string saved = "seen1\n";
     for (const std::string& id : seen_) saved += id + "\n";
     host_->save(kSeenKey, saved);
@@ -573,6 +576,7 @@ void SettingsProvider::updateStatusChanged(const std::optional<UpdateStatus>& of
 void SettingsProvider::refresh()
 {
     if (!host_) return;
+    ++themeRevision_; // the cached appearance page may have stale names or swatches
     if (hooks_.nativePage) resolveThemes();
     else pick(known(theme_));
     if (hooks_.applyWindowTheme) pickWindowTheme(windowTheme_, windowThemeName_); // the windows' may be gone too
@@ -639,7 +643,8 @@ void SettingsProvider::resolveThemes()
     };
     resolve(true, lightTheme_);
     resolve(false, darkTheme_);
-    if ((islandLight_ ? lightTheme_ : darkTheme_).empty()) islandLight_ = !islandLight_;
+    if (lightTheme_.empty()) islandLight_ = false;
+    else if (darkTheme_.empty()) islandLight_ = true;
     updateThemeButton();
     pick(islandLight_ ? lightTheme_ : darkTheme_);
 }
