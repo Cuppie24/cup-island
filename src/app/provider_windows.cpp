@@ -194,12 +194,18 @@ void relayout(Shown& s)
         chrome.key = w->key;
         chrome.spec = w->spec;
         chrome.content.title = w->content.title;
+        if (!w->dialog) chrome.toasts = w->toasts;
         s.scene = windowLayout(chrome, s.window->clientSize(), 0, now, g_hooks.measure, nullptr, maximized);
+        s.scene.toastUntil = toastsEnd(w->toasts);
         auto data = g_hooks.settingsState(pale(windowColours().islandColor));
         data.confirm = bool(w->dialog);
         s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));
+        s.settings->syncToasts(s.scene.pane, s.scene.toasts);
         WindowColours colours;
+        s.window->setClientPaper(s.settings->paperColor());
         s.window->draw(s.scene, now);
+        const auto end = s.scene.toastUntil;
+        s.window->armTick(end ? std::optional<Ms>(std::max(*end - now, Ms{1})) : std::nullopt);
         showHover(s);
         return;
     }
@@ -825,7 +831,11 @@ void openWindowFor(const OpenWindow& w)
                 std::string reply = g_hooks.settingsAction(msg);
                 syncWindows();
                 return reply;
+            },
+            [key](Toast toast) {
+                if (g_hooks.registry) g_hooks.registry->postWindowToast(key, std::move(toast));
             });
+        guarded("Settings toast overlay", [&] { s.window->raiseToastsAboveChildren(); });
     }
     auto draw = [key, onTop] {
         guarded("drawing a new window", [&] {

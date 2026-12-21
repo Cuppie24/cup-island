@@ -472,10 +472,6 @@ void Scene::layout(Vec2 size, Ms time)
         targets.push_back({{size.x - 14, thumb.y, 14, thumb.height}, "scroll"});
     }
     auto overlay = marks.size();
-    if (now < toastUntil) {
-        box({x + w / 2 - 124, h - 62, 248, 42}, ink, 13);
-        text({x + w / 2 - 124, h - 62, 248, 42}, toast, paper, 14, 3);
-    }
     if (s.confirm) {
         targets.clear();
         box({0, 0, size.x, h}, {0, 0, 0, 110});

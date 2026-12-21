@@ -160,20 +160,10 @@ void Window::build(bool reveal)
         }
     });
     add(root, body, 0, 1);
-    toast = label("", 0xffffff, 13, 500);
-    toast.HorizontalAlignment(H::Center);
-    toast.VerticalAlignment(V::Bottom);
-    auto box = ui::Border();
-    box.Background(brush(0x39393b));
-    box.CornerRadius({9, 9, 9, 9});
-    box.HorizontalAlignment(H::Center);
-    box.VerticalAlignment(V::Bottom);
-    box.IsHitTestVisible(false);
-    toast.Padding({16, 10, 16, 10});
-    box.Child(toast);
-    box.Margin({0, 0, 0, 20});
-    show(toast, false);
-    add(root, box, 0, 1);
+    toastTargets.clear();
+    toastCanvas = ui::Canvas();
+    Grid::SetRowSpan(toastCanvas, 2);
+    add(root, toastCanvas);
     refreshPanel();
     update();
     selectTab(false);

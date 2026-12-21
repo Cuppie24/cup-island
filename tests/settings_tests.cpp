@@ -111,7 +111,7 @@ void widgetAndThemes()
 
     // Copy logs (General): a note over the window says how it went; the row stays (decision 207).
     expect(windowRow(sh, "Copy logs") && !sh.wake, "logs: idle, nothing scheduled");
-    press(P::kCopyLogs);
+    expect(settings.pageAction("logs").empty(), "Copy logs uses the provider's toast instead of returning duplicate feedback");
     expect(copies == 1 && sh.toasts.size() == 1 && sh.toasts.back().text == "Logs copied" &&
                sh.toasts.back().windowId == kSettingsWindowId && sh.toasts.back().actionLabel.empty(),
            "logs: a click copies and says so in a note over the Settings window, with no button");

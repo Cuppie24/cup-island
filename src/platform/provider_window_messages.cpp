@@ -105,6 +105,12 @@ LRESULT ProviderWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
             return TRUE;
         }
         break;
+    case kOverlayPointerMoved:
+        call(callbacks_.onPointerMoved, pointOf(lParam));
+        return 0;
+    case kOverlayPointerLeft:
+        call(callbacks_.onPointerLeft);
+        return 0;
     case WM_MOUSEMOVE:
         if (!trackingLeave_) {
             TRACKMOUSEEVENT track{ sizeof track, TME_LEAVE, hwnd_, 0 };

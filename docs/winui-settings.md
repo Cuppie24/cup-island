@@ -6,7 +6,7 @@ CMake stages the x64 framework files, resources and Visual C++ runtime beside Cu
 
 ## Implementation
 
-* [host.cpp](../src/platform/winui/host.cpp) attaches the XAML source, passes shortcut keys to the host recorder and routes settings through the existing provider. Check, download and install use the app updater. Installation restarts Cup Island.
+* [host.cpp](../src/platform/winui/host.cpp) attaches the XAML source, passes shortcut keys to the host recorder and routes settings through the existing provider. The native title bar takes the Settings page's Graphite color. Copy logs and other notices use the provider window's toast stack above the XAML surface. Check, download and install use the app updater. Installation restarts Cup Island.
 * [shell.cpp](../src/platform/winui/shell.cpp) keeps the preview in place while the right pane scrolls. The icon beside Cup Island opens a choice of Light, Dark or System. System follows the Windows app colour preference. The sun or moon in the music card switches island palettes independently.
 * [motion.cpp](../src/platform/winui/motion.cpp) animates the three island style samples and schedules preview work together with WinUI rendering. The native host keeps a six-DIP strip along the sides and bottom available for resizing. Maximizing gives this space back to XAML.
 * [pages.cpp](../src/platform/winui/pages.cpp) and [controls.cpp](../src/platform/winui/controls.cpp) implement the six tabs, style samples, theme pills, switches, segments and actions. The provider supplies unseen setting IDs. A hidden child stays unseen until it becomes visible.

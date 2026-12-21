@@ -126,8 +126,8 @@ std::string SettingsProvider::pageAction(const std::string& message)
         press(P::kCentreIsland);
         return "Island centred";
     }
-    if (message == "logs") return hooks_.copyLogs && hooks_.copyLogs() ? "Logs copied" : "Couldn’t copy logs";
-    if (message == "check") press(P::kCheckUpdates);
+    if (message == "logs") press(P::kCopyLogs);
+    else if (message == "check") press(P::kCheckUpdates);
     else if (message == "install") press(P::kInstallUpdate);
     else if (message == "download") press(P::kDownloadUpdate);
     else if (message == "notes") press(P::kWhatsNew);

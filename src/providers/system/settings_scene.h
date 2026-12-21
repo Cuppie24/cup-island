@@ -111,8 +111,8 @@ struct Scene {
     float volume = .45f;
     MediaVolumeHover volumeHover;
     float playerFraction(std::string_view action, float x) const;
-    std::string query, hover, pressed, focus, toast;
-    Ms now{}, toastUntil{};
+    std::string query, hover, pressed, focus;
+    Ms now{};
     std::map<std::string, Tween> tweens;
     Color background;
     std::array<Slice, static_cast<std::size_t>(Part::Count)> slices{};

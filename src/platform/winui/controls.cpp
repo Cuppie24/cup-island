@@ -108,6 +108,8 @@ Button Window::button(const std::string& text, const std::string& action, bool q
     b.MinHeight(0);
     b.FontSize(13);
     b.FontWeight({600});
+    b.HorizontalContentAlignment(H::Center);
+    b.VerticalContentAlignment(V::Center);
     b.Padding({10, 6, 10, 6});
     b.CornerRadius({6, 6, 6, 6});
     b.Background(brush(colors.control, quiet ? 0 : 255));
@@ -313,15 +315,14 @@ void Window::floatingOffset()
         if (*life && !updating) run("gap:" + std::to_string(int(std::round(e.NewValue()))));
     });
     range.Children().Append(slider);
-    auto less = button("−", "less", true), more = button("+", "more", true);
+    auto less = button("Decrease offset", "less", true), more = button("Increase offset", "more", true);
+    less.Content(glyph(0xe738, colors.ink, 12)); // Minus
+    more.Content(glyph(0xe710, colors.ink, 12)); // Plus
     for (auto const& button : {less, more}) {
         button.Width(30);
         button.Height(30);
         button.Padding({});
-        button.FontSize(16);
     }
-    name(less, "Decrease offset");
-    name(more, "Increase offset");
     auto step = horizontal();
     step.CornerRadius({7, 7, 7, 7});
     step.Background(brush(colors.control));

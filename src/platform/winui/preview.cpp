@@ -225,7 +225,7 @@ void Window::playback(const std::string& id)
     catch (const winrt::hresult_error&) {
         audio.stop();
         scene.changeSession(false);
-        notify("Playback unavailable");
+        notify("Playback unavailable", ToastKind::Error);
     }
     update();
     frame(true);
@@ -243,10 +243,6 @@ void Window::frame(bool full)
         host::ElementCompositionPreview::GetElementVisual(root).Clip(nullptr);
         if (stage.Children().Size() > 1) stage.Children().RemoveAt(0);
     }
-    if (toastEnd.count() && time >= toastEnd) {
-        toastEnd = {};
-        show(toast, false);
-    }
     const Vec2 size{float(left.ActualWidth()), float(left.ActualHeight())};
     if (size.x < 32 || size.y < 32) {
         schedule();
@@ -261,7 +257,7 @@ void Window::frame(bool full)
     catch (const winrt::hresult_error&) {
         audio.stop();
         scene.changeSession(false);
-        notify("Playback unavailable");
+        notify("Playback unavailable", ToastKind::Error);
         update();
         full = true;
     }

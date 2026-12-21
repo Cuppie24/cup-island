@@ -1,6 +1,7 @@
 // CTest runs the actual, unpackaged executable so the manifest, runtime,
 // resources and both UI queues are the same as when the gear is clicked.
 #include "platform/winui/graphite.h"
+#include "platform/element_painting.h"
 #include "platform/provider_window.h"
 #include "platform/render_layer.h"
 #include "providers/system/settings_provider.h"
@@ -73,7 +74,8 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     test::PanelHost storage;
     storage.store[SettingsProvider::kStyleKey] = "floating";
     storage.store[SettingsProvider::kThemeKey] = "Graphite";
-    SettingsProvider provider({.captureKeys = [](bool) {},
+    SettingsProvider provider({.copyLogs = [] { return true; },
+                               .captureKeys = [](bool) {},
                                .version = "1.0",
                                .checkForUpdates = [](auto done) { done(CheckOutcome::UpToDate, ""); },
                                .setCoverColours = [](bool) {},
@@ -98,6 +100,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     });
     auto sync = [&] { window.sync(36, provider.pageState(light)); };
     client = &window;
+    host.raiseToastsAboveChildren();
     auto waitForLayout = [&] {
         settle(window, [&] {
             return window.stage.XamlRoot() && window.art.source && window.panel.ActualHeight() > 0 && IsWindowVisible(host.hwnd()) &&
@@ -278,6 +281,24 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (answer != (accept ? "confirm" : "cancel")) throw std::runtime_error("Wrong liquid glass action");
         sync();
     }
+    window.run("logs");
+    if (storage.toasts.size() != 1 || storage.toasts.back().text != "Logs copied" || storage.toasts.back().kind != ToastKind::Success)
+        throw std::runtime_error("Copy logs skipped the app's success toast");
+    const auto time = graphite::now();
+    OpenWindow toastWindow;
+    toastWindow.content.title = "Settings";
+    auto toast = storage.toasts.back();
+    toast.id = 1;
+    toast.duration = tokens().toastNoteDuration;
+    toast.until = time + toast.duration;
+    toastWindow.toasts.push_back(toast);
+    auto toastScene = windowLayout(toastWindow, host.clientSize(), 0, time, [&](const Text& t) { return measureText(device.dwrite(), t); });
+    host.draw(toastScene, time);
+    window.syncToasts(toastScene.pane, toastScene.toasts);
+    if (toastScene.toasts.size() != 1 || window.toastCanvas.Children().Size() != 1)
+        throw std::runtime_error("The native Settings page lost its host toast or pointer target");
+    window.syncToasts(toastScene.pane, {});
+    if (window.toastCanvas.Children().Size() != 0) throw std::runtime_error("A dismissed toast still covers the Settings page");
     provider.stop();
     client = nullptr;
 }

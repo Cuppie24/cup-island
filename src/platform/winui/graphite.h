@@ -101,6 +101,7 @@ struct Window
     HWND parent;
     GraphicsDevice& device;
     SettingsSurface::Action act;
+    SettingsSurface::Notice notice;
     SettingsPaint paint;
     SettingsMedia audio;
     settings::Scene scene;
@@ -116,7 +117,9 @@ struct Window
     Stack panel{nullptr};
     Image picture{nullptr}, band{nullptr}, musicIcon{nullptr};
     Button music{nullptr}, mode{nullptr}, hideKeys{nullptr};
-    Label toast{nullptr}, musicCaption{nullptr};
+    Label musicCaption{nullptr};
+    ui::Canvas toastCanvas{nullptr};
+    std::map<std::uint64_t, ui::Border> toastTargets;
     Surface art, strip, musicSymbol;
     std::array<std::vector<settings::Mark>, 2> painted;
     float paintedDpi = 0;
@@ -134,12 +137,13 @@ struct Window
     ui::ContentDialog question{nullptr};
     bool ready = false, shown = true, updating = false, seeking = false;
     float dpi = 1;
-    Ms revealEnd{}, toastEnd{};
+    Ms revealEnd{};
     std::string lastDark, lastLight, down;
     Vec2 pressAt;
     float positionBeforeDrag = 0;
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
-    Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action);
+    Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action,
+           SettingsSurface::Notice post = {});
     ~Window();
     void sync(int top, SettingsState state);
     void updateMinimum(int top, float displayScale);
@@ -148,7 +152,8 @@ struct Window
     void navigate(int index, bool animate = true);
     void update();
     void run(std::string message);
-    void notify(const std::string& message);
+    void notify(std::string message, ToastKind kind = ToastKind::Neutral);
+    void syncToasts(Rect pane, const std::vector<ToastScene>& toasts);
     void confirm();
     void frame(bool full = false);
     void schedule();

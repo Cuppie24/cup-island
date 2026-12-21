@@ -60,7 +60,7 @@ public:
         toast.providerId = providerId_;
         if (!toast.windowId.empty()) { // over its window, not a card (decision 121)
             WindowKey key{ providerId_, toast.windowId };
-            if (showWindowToast(registry_.windows_, key, std::move(toast), registry_.clock_())) registry_.windowsChanged();
+            registry_.postWindowToast(key, std::move(toast));
             return;
         }
         registry_.dispatch_(ToastShown{ std::move(toast) }, providerId_.c_str());
@@ -273,6 +273,13 @@ void ProviderRegistry::route(const Action& action)
 void ProviderRegistry::closeWindowToast(const WindowKey& key, std::uint64_t id)
 {
     if (cup::closeWindowToast(windows_, key, id)) windowsChanged();
+}
+
+void ProviderRegistry::postWindowToast(const WindowKey& key, Toast toast)
+{
+    toast.providerId = key.providerId;
+    toast.windowId = key.windowId;
+    if (showWindowToast(windows_, key, std::move(toast), clock_())) windowsChanged();
 }
 
 void ProviderRegistry::holdWindowToast(const WindowKey& key, std::uint64_t id, bool held, Ms now)

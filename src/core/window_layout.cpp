@@ -116,9 +116,13 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
                              : Rect{ 0, 0, size.x, size.y };
 
     const WindowPage* page = shownPage(w);
-    if (!page) return s;
     // Its fields, as a card's (decision 105): a draft names the window as its card.
     Source fields{ .providerId = w.key.providerId, .activityId = w.key.windowId };
+    // A window with its own page renderer can still use the host's toasts.
+    s.toasts = placeToasts(w.toasts, fields, { s.pane.width, s.pane.height }, s.pane.height - t.windowPagePadding.y, now, measure,
+                           TextStyle::WindowCaption);
+    s.toastUntil = toastsEnd(w.toasts);
+    if (!page) return s;
     if (typing) {
         fields.draft = typing->draft ? &*typing->draft : nullptr;
         fields.keptText = &typing->kept;
@@ -151,10 +155,6 @@ WindowScene windowLayout(const OpenWindow& w, Vec2 size, float scroll, Ms now, c
     }
     s.maxScroll = std::max(0.0f, content - s.pane.height);
     s.scroll = std::clamp(scroll, 0.0f, s.maxScroll);
-    // Its toasts (decision 121): pills at the page's bottom, the island's own (toast_stack.h), over the page.
-    s.toasts = placeToasts(w.toasts, fields, { s.pane.width, s.pane.height }, s.pane.height - t.windowPagePadding.y, now, measure,
-                           TextStyle::WindowCaption); // a window's size of text (decision 212)
-    s.toastUntil = toastsEnd(w.toasts); // none while every one is held (decision 199)
     // Its question (decision 122): over everything under the title bar, which stays usable.
     if (w.dialog) s.dialog = placeWindowDialog(*w.dialog, size, bar, fields, now, measure);
     return s;
