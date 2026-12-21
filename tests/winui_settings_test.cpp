@@ -417,28 +417,42 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         host.root().Children().InsertAtTop(stage);
         auto renderer = std::make_unique<PillRenderer>();
         renderer->setWindow(host.hwnd());
-        const Tokens original = tokens();
+        const Tokens saved = tokens();
+        Tokens original = saved;
+        original.reducedMotion = false;
+        setTokens(original);
+        if (!IsWindowVisible(host.hwnd())) throw std::runtime_error("Island test host is hidden");
         Scene pill;
         pill.size = {160, 36};
         pill.offset = {48, 0};
+        std::fprintf(stderr, "Building the desktop island\n");
         renderer->build(compositor, stage, pill);
-        settle(window, [] { return true; }); // process deferred content
+        // A single message pump can finish before the first content callback.
+        auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+        bool ready = false;
+        if (!queue.TryEnqueue(winrt::Windows::System::DispatcherQueuePriority::Low, [&] { ready = true; }))
+            throw std::runtime_error("Island queue unavailable");
+        settle(window, [&] { return ready; });
         auto change = [&](Tokens palette) {
             setTokens(palette);
             renderer->changeTheme(pill);
         };
+        std::fprintf(stderr, "Switching the desktop theme\n");
         change(withTheme(original, "Paper"));
         if (stage.Children().Count() != 2) throw std::runtime_error("Missing outgoing island");
+        std::fprintf(stderr, "Interrupting the desktop reveal\n");
         change(original);
         if (stage.Children().Count() != 2) throw std::runtime_error("Interrupted theme left an extra island");
         settle(window, [&] { return stage.Children().Count() == 1; });
+        std::fprintf(stderr, "Checking reduced motion\n");
         Tokens reduced = original;
         reduced.reducedMotion = true;
         change(reduced);
         if (stage.Children().Count() != 1) throw std::runtime_error("Reduced motion started a reveal");
-        setTokens(original);
+        setTokens(saved);
         host.root().Children().Remove(stage);
     }
+    std::fprintf(stderr, "Closing Settings\n");
     provider.stop();
     client = nullptr;
 }

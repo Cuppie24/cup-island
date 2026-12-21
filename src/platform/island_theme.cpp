@@ -71,7 +71,7 @@ void PillRenderer::changeTheme(const Scene& scene)
 {
     cancelReveal();
     if (!tokens().reducedMotion && tokens().islandThemeDuration.count() > 0 && window_ && IsWindowVisible(window_) &&
-        !scene.lifted && !scene.handle && scene.size.x > 0 && scene.size.y > 0 && shownContent_) {
+        !scene.lifted && !scene.handle && scene.size.x > 0 && scene.size.y > 0) {
         guardedTask("Island theme reveal", [&] { revealPalette(scene); });
     }
     // Set all the live colours in one commit, including on reduced motion
@@ -97,7 +97,8 @@ void PillRenderer::revealPalette(const Scene& scene)
         previous->compositor_ = compositor_;
         previous->buildLayers(device_, old, scene);
         previous->placeLayers(scene, SceneMotion{.morph = Motion{Ms{1}}});
-        previous->pendingContent_ = *shownContent_;
+        // A switch can beat the first low-priority content callback.
+        previous->pendingContent_ = shownContent_ ? *shownContent_ : scene;
         previous->applyContent();
     }
 
