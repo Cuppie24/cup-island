@@ -469,6 +469,14 @@ void graphitePreview()
     auto card = std::find_if(page.marks.begin(), page.marks.end(), [](const auto& mark) { return mark.kind == settings::Kind::Lens; });
     expect(card != page.marks.end() && card->rect.y + card->rect.height <= 350 - 60 && action("play"),
            "WinUI: even the largest floating offset clears Stop music in a wide, short window");
+    page.state.wave = false;
+    page.state.reducePreview = false;
+    draw(6000);
+    draw(8000);
+    expect(!page.moving && page.needsFrames(), "WinUI: the straight playback line follows the display clock too");
+    page.state.reducePreview = true;
+    draw(8100);
+    expect(!page.needsFrames(), "WinUI: reduced motion still allows a static player to sleep");
 }
 
 void interruptedPreviewExpansion()

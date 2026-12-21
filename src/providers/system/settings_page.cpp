@@ -77,6 +77,7 @@ SettingsState SettingsProvider::pageState(bool light) const
     s.opacity = static_cast<int>(transparency_);
     s.fade = 2 - static_cast<int>(fadeSpeed_);
     s.light = light;
+    s.systemTheme = windowTheme_ == WindowThemeMode::System;
     s.reducePreview = reducePreview_;
     s.idle = visibility_.idle;
     s.wave = musicWave_;
@@ -171,6 +172,7 @@ std::string SettingsProvider::pageAction(const std::string& message)
         else if (key == "tabs" && value <= 1) press(P::kPickTabRow + arg);
         else if (key == "opacity" && value <= 2) press(P::kPickTransparency + arg);
         else if (key == "fade" && value <= 2) press(P::kPickFade + std::to_string(2 - value));
+        else if (key == "window" && value == 0) press(P::kPickWindowThemeMode + arg);
         else if (key == "window" && (value == 1 || value == 2)) setLightWindows(value == 1);
         else if (key == "glass" && value <= 2) {
             if (hooks_.setGlassStyle) press(P::kPickGlass + arg);

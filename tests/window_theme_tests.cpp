@@ -150,6 +150,18 @@ void settingsPage()
     old.store[SettingsProvider::kWindowThemeKey] = "system";
     settings.start(old);
     expect(applied.back().first == WindowThemeMode::System && old.store[SettingsProvider::kWindowThemeKey] == "system", "app theme: like Windows stays like Windows");
+    settings.onAction({ "system.settings", SettingsProvider::kPanelId, P::kOpenWindow, 0 });
+    expect(settings.pageState(false).systemTheme && settings.pageState(true).systemTheme, "System remains selected for both Windows colours");
+    settings.pageAction("window:1");
+    expect(!settings.pageState(true).systemTheme && applied.back() == std::pair{ WindowThemeMode::Manual, std::string("Paper") },
+           "choosing Light while Windows is light still leaves System");
+    settings.pageAction("window:2");
+    expect(!settings.pageState(false).systemTheme && applied.back() == std::pair{ WindowThemeMode::Manual, std::string("Midnight") },
+           "choosing Dark sets the first dark window theme");
+    settings.pageAction("window:0");
+    expect(settings.pageState(false).systemTheme && applied.back().first == WindowThemeMode::System &&
+               old.store[SettingsProvider::kWindowThemeKey] == "system" && old.store[SettingsProvider::kWindowThemeNameKey] == "Midnight",
+           "System follows Windows and saves the previous manual choice");
     settings.stop();
 
     SettingsProvider without({ .applyTheme = [](const std::string&) {} });

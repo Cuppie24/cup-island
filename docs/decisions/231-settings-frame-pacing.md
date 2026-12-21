@@ -7,11 +7,16 @@ had its own 33 ms cadence. Repainting the entire client on a hover or scroll
 made that worse. Sampling the same softened image everywhere in Liquid
 removed the detail that makes a curved edge visible.
 
-**Decision** Subscribe Settings to the interaction layer's compositor clock
+**Decision** Subscribe the Direct2D settings client to the interaction layer's compositor clock
 during visible motion. Keep a single pending tick for the island and Settings.
 Sample the latest pointer drag once per tick and finish it on release. Use
 elapsed time for wheel motion. Sleep at rest and unsubscribe when hidden.
 Timers handle toast expiry, device recovery and infrequent playback updates.
+
+The WinUI client subscribes to CompositionTarget.Rendering while a preview or
+thumbnail is moving. It samples the latest pointer position before XAML commits
+the frame and detaches when idle or hidden. The playback strip updates separately
+from the wallpaper. A thumbnail hover alone only repaints the affected sample.
 
 Keep a clipped Composition viewport with independent surfaces for the
 sidebar, page, preview, playback strip, thumb and overlay. Compare local

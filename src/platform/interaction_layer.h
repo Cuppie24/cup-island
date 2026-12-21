@@ -60,7 +60,7 @@ HWND createInteractionLayer(HINSTANCE instance, int renderLeft, int renderTop, V
 // never left on a third monitor, at that one's scaling).
 void setRenderOrigin(HWND window, int renderLeft, int renderTop, std::optional<Vec2> offset = std::nullopt);
 
-// The Settings client shares the island's existing composition clock. UI
+// The Direct2D Settings fallback shares the island's composition clock. UI
 // thread only. Unsubscribe at rest, on minimize and before window destruction.
 inline constexpr UINT kSettingsFrame = WM_APP + 22;
 void requestSettingsFrames(HWND window, bool active);

@@ -44,7 +44,7 @@ target_include_directories(CupIsland BEFORE PRIVATE "${projection}" "${deps}/sdk
 target_compile_options(CupIsland PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/bigobj>)
 target_sources(CupIsland PRIVATE "${manifest}"
     src/platform/winui/host.cpp src/platform/winui/shell.cpp src/platform/winui/controls.cpp
-    src/platform/winui/pages.cpp src/platform/winui/preview.cpp)
+    src/platform/winui/pages.cpp src/platform/winui/preview.cpp src/platform/winui/motion.cpp)
 add_custom_command(TARGET CupIsland POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_directory "${runtime}" "$<TARGET_FILE_DIR:CupIsland>" VERBATIM)
 set_property(SOURCE src/platform/settings_surface.cpp APPEND PROPERTY COMPILE_DEFINITIONS CUP_WINUI_SETTINGS)

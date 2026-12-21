@@ -161,7 +161,7 @@ struct DirectPage {
             audio();
         }
         else if (id != "seek" && id != "gap" && id != "scroll") {
-            if (id == "window") id = ui.state.light ? "window:2" : "window:1";
+            if (id == "window") id = ui.state.systemTheme ? "window:1" : ui.state.light ? "window:2" : "window:0";
             if (id.starts_with("compact:")) ui.expand(false);
             if (id.starts_with("theme:") || id.starts_with("tabs:") || id.starts_with("glass:") || id.starts_with("opacity:") ||
                 id.starts_with("wave:") || id.starts_with("cover:") || id.starts_with("fade:"))
@@ -358,7 +358,7 @@ SettingsSurface::SettingsSurface(HWND window, GraphicsDevice& device, wuc::Compo
 #ifdef CUP_WINUI_SETTINGS
     guardedTask("starting WinUI Settings, falling back to Direct2D on failure", [&] {
         graphite::ensureRuntime();
-        page_->native = std::make_unique<graphite::Window>(window, device, act);
+        page_->native = std::make_unique<graphite::Window>(window, device, root, act);
     });
     if (page_->native) {
         page_->fallback = [window, &device, c, root, act = std::move(act)] {
@@ -386,7 +386,7 @@ void SettingsSurface::sync(int top, SettingsState state)
             drawn = true;
         });
         if (drawn) return;
-        // Both clients use the same HWND subclass and frame clock.
+        // Detach the XAML source and its rendering callback before creating the fallback.
         page_->native.reset();
         page_->direct = page_->fallback();
     }
