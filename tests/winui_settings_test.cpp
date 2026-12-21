@@ -64,9 +64,17 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     state.notes=state.canCheck=true;
     state.glass=state.style=1;
     state.cover=true;
+    state.keys = state.defaults;
+    state.keys[3] = "Ctrl + Shift + Alt + F12";
+    state.record=light?2:-1;
+    state.undo=true;
+    state.idle=true;
+    state.offer = "0.20.2";
+    state.status="0.20.2 available";
+    state.mandatory=true;
     state.themeName="Graphite";
     state.notices={{"style","style",0},{"music","wave",2}};
-    if (light) SetWindowPos(host.hwnd(), nullptr, 0, 0, 795, 604, SWP_NOZORDER);
+    if (light) SetWindowPos(host.hwnd(), nullptr, 0, 0, 720, 600, SWP_NOZORDER);
 
     state.reducePreview = true;
     std::fprintf(stderr, "Showing Settings\n");
@@ -96,8 +104,39 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             MsgWaitForMultipleObjectsEx(0, nullptr, 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         }
         capture(window, (light ? "compact-" : "dark-") + std::to_string(page));
-        if (page == 1) { window.scene.changeSession(true); window.frame(true); }
+        if (page == 1) { window.scene.changeSession(true); window.update(); window.frame(true); }
     }
+    state.reducePreview=false;
+    window.sync(36,state);
+    window.navigate(1);
+    auto settle=[&] {
+        auto end = GetTickCount64()+700;
+        while (GetTickCount64()<end) {
+            MSG msg{};
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            window.stage.UpdateLayout();
+            window.frame(true);
+            MsgWaitForMultipleObjectsEx(0, nullptr, 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        }
+    };
+    settle();
+    window.scroll.ChangeView(nullptr,winrt::box_value(150.).as<wf::IReference<double>>(),nullptr,true);
+    settle();
+    state.light = !light;
+    window.sync(36, state);
+    settle();
+    capture(window,light?"compact-theme":"dark-theme");
+    window.navigate(0);
+    window.scene.changeSession(false);
+    window.scene.expand(false);
+    state.style=2;
+    state.idle=false;
+    window.sync(36,state);
+    settle();
+    capture(window,light?"compact-back":"dark-back");
 }
 } // namespace
 
