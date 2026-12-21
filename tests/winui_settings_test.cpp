@@ -11,6 +11,7 @@
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
 #include <cmath>
+#include <dwmapi.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.Graphics.Imaging.h>
 
@@ -45,6 +46,41 @@ void capture(graphite::Window& win, const std::string& id, graphite::Element nod
     auto encoder = waitFor(BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream));
     encoder.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, target.PixelWidth(), target.PixelHeight(), 96, 96,
                          winrt::array_view<const uint8_t>(pixels.data(), pixels.data() + pixels.Length()));
+    waitFor(encoder.FlushAsync());
+    stream.Seek(0);
+    auto buf = waitFor(stream.ReadAsync(Buffer(uint32_t(stream.Size())), uint32_t(stream.Size()), InputStreamOptions::None));
+    std::ofstream(id + ".png", std::ios::binary).write(reinterpret_cast<char*>(buf.data()), buf.Length());
+}
+
+void captureDesktop(HWND hwnd, const std::string& id)
+{
+    using namespace winrt::Windows::Graphics::Imaging;
+    using namespace winrt::Windows::Storage::Streams;
+    RECT r{};
+    GetWindowRect(hwnd, &r);
+    int width = r.right - r.left, height = r.bottom - r.top;
+    DwmFlush();
+    HDC source = GetDC(nullptr), dest = CreateCompatibleDC(source);
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* data = nullptr;
+    auto bitmap = CreateDIBSection(source, &info, DIB_RGB_COLORS, &data, nullptr, 0);
+    auto old = SelectObject(dest, bitmap);
+    auto ok = BitBlt(dest, 0, 0, width, height, source, r.left, r.top, SRCCOPY | CAPTUREBLT);
+    std::vector<uint8_t> pixels;
+    if (ok) pixels.assign(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + width * height * 4);
+    SelectObject(dest, old);
+    DeleteObject(bitmap);
+    DeleteDC(dest);
+    ReleaseDC(nullptr, source);
+    if (!ok) throw std::runtime_error("Unable to capture popup");
+    InMemoryRandomAccessStream stream;
+    auto encoder = waitFor(BitmapEncoder::CreateAsync(BitmapEncoder::PngEncoderId(), stream));
+    encoder.SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, width, height, 96, 96, pixels);
     waitFor(encoder.FlushAsync());
     stream.Seek(0);
     auto buf = waitFor(stream.ReadAsync(Buffer(uint32_t(stream.Size())), uint32_t(stream.Size()), InputStreamOptions::None));
@@ -261,18 +297,8 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         auto choices = menu.Content().as<graphite::Stack>();
         settle(window, [&] { return choices.ActualHeight() > 0; });
         if (!system) {
-            auto dropdown = choices.as<graphite::Element>();
-            for (int i = 0; i < 10; ++i) {
-                auto parent = graphite::media::VisualTreeHelper::GetParent(dropdown);
-                if (!parent) break;
-                if (auto presenter = parent.try_as<graphite::ui::FlyoutPresenter>()) {
-                    dropdown = presenter;
-                    break;
-                }
-                if (auto element = parent.try_as<graphite::Element>()) dropdown = element;
-                else break;
-            }
-            capture(window, light ? "light-menu" : "dark-menu", dropdown);
+            try { captureDesktop(host.hwnd(), light ? "light-menu" : "dark-menu"); }
+            catch (...) { std::ofstream("motion.txt", std::ios::app) << "Desktop capture unavailable" << std::endl; }
             auto point = choices.TransformToVisual(nullptr).TransformPoint({0, 0});
             auto button = window.mode.TransformToVisual(nullptr).TransformPoint({0, 0});
             std::ofstream("motion.txt", std::ios::app) << "Dropdown top: " << point.Y << " Theme button bottom: "
