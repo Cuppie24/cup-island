@@ -101,7 +101,7 @@ struct Tokens {
     Vec2 windowSmallSize{ 420, 360 };
     Vec2 windowMediumSize{ 640, 480 };
     Vec2 windowLargeSize{ 880, 620 };
-    Vec2 windowExtraLargeSize{ 958, 802 }; // Settings page and native title bar
+    Vec2 windowExtraLargeSize{ 1070, 802 }; // Settings page and native title bar
     Vec2 windowMinSize{ 320, 240 };   // no smaller, by its frame or the provider's ask
     Vec2 pomodoroWindowMinSize{ 720, 520 }; // Pomodoro's window (decision 149): its rail, a page's padding and one card at windowCardMinWidth (narrower with the sidebar open, decision 202)
     float windowIslandGap = 16;       // WindowStart::NearIsland: this far under the pill

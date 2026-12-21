@@ -67,8 +67,25 @@ void runUnitTests()
                !pillHitBounds(pill).contains({ centreX, pill.offset.y - 1 }) &&
                pillHitBounds(pill).contains({ centreX, pill.offset.y }),
                "floating: clicks pass through the gap right up to the pill");
-        Scene line = layout(reduce(floating, IslandVisibility{ true, false }, Ms{ 0 }), Ms{ 0 });
-        expect(line.handle && interactiveBounds(line).y == line.offset.y, "floating: the gap above the hidden pill's handle is clear");
+        IslandState resting = reduce(floating, IslandVisibility{ false, true }, Ms{ 0 });
+        resting = reduce(resting, FloatingOffsetChanged{ 2 }, Ms{ 0 });
+        Scene line = layout(resting, Ms{ 0 });
+        Rect target = interactiveBounds(line);
+        expect(line.handle && target.contains({ centreX, 0 }) && target.contains({ centreX, line.offset.y + line.size.y / 2 }) &&
+               !target.contains({ line.offset.x - 1, 0 }) && !target.contains({ line.offset.x + line.size.x, 0 }),
+               "floating: the line and the strip directly above it reach the top edge");
+        resting = reduce(resting, HandleHovered{ true }, Ms{ 0 });
+        expect(interactiveBounds(layout(resting, Ms{ 0 })).y == 0, "the growing handle stays under a pointer at the top edge");
+        resting = reduce(resting, Tick{}, tokens().handleRevealDelay);
+        Scene peek = layout(resting, tokens().handleRevealDelay);
+        expect(!peek.handle && peek.offset.y == 2 * tokens().floatingGap &&
+               inHandleGrace(resting, peek, { centreX, 0 }) && inHandleGrace(resting, peek, { centreX, line.offset.y }) &&
+               inHandleGrace(resting, peek, { centreX, peek.offset.y - 1 }),
+               "the hover survives the entire trip from the old line to the revealed pill");
+        expect(interactiveBounds(peek).y == peek.offset.y && !inHandleGrace(resting, peek, { centreX, peek.offset.y }) &&
+               !inHandleGrace(resting, peek, { peek.offset.x - 1, 0 }) && !inHandleGrace(resting, peek, { centreX, -1 }) &&
+               !inHandleGrace(floating, pill, { centreX, 0 }),
+               "grace is confined to the gap above a peek and leaves desktop clicks alone");
         IslandState hidden = floating;
         hidden.hidden = true;
         expect(interactiveBounds(layout(hidden, Ms{ 0 })).height == 0, "hidden: no invisible target at the top");

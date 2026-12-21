@@ -1246,6 +1246,23 @@ void displaysSettled()
     logWindows("screen back, drawn again");
 }
 
+// The gap above the revealed pill belongs to the desktop. We get no pointer
+// messages there, so recheck only while the cursor remains in that gap.
+void checkHandleLeave()
+{
+    if (!g_state.handleHovered) return;
+    POINT cursor{};
+    if (g_state.peek && GetCursorPos(&cursor)) {
+        if (WindowFromPoint(cursor) == g_island.input) return; // back on the pill, normal leave tracking resumes
+        Vec2 point{ static_cast<float>(cursor.x - g_render.left), static_cast<float>(cursor.y - g_render.top) };
+        if (inHandleGrace(g_state, g_island.scene, point)) {
+            setTimer(TimerId::HandleGrace, tokens().handleHideDelay);
+            return;
+        }
+    }
+    dispatch(HandleHovered{ false }, "handle left");
+}
+
 void onTimer(TimerId id)
 {
     if (id == TimerId::Deadline) {
@@ -1258,6 +1275,8 @@ void onTimer(TimerId id)
         // Re-read the wall clock every time: it also does Tick's work, and a
         // clock or time-zone change shows within a minute (decision 009).
         dispatch(readWallClock(), "timer");
+    } else if (id == TimerId::HandleGrace) {
+        checkHandleLeave();
     } else if (id == TimerId::TokensReload) {
         Vec2 oldCanvas = tokens().canvas;
         if (!app::loadTokens(g_tokensFile, /* startup */ false)) return;
@@ -1391,7 +1410,7 @@ InteractionCallbacks pointerAndKeys(Seat seat)
     callbacks.onPointerLeft = [seat] {
         At at(seat);
         g_island.pointer.at.reset();
-        if (seat == Seat::Island && g_state.handleHovered) dispatch(HandleHovered{ false }, "handle left");
+        if (seat == Seat::Island) checkHandleLeave();
         holdToastUnder(g_island);
         updateHover(g_island);
     };

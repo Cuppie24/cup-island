@@ -1,0 +1,257 @@
+#include "platform/winui/graphite.h"
+#include "platform/watchdog.h"
+
+namespace cup::platform::graphite
+{
+Brush brush(unsigned rgb, uint8_t a)
+{
+    return Brush({a, uint8_t(rgb >> 16), uint8_t(rgb >> 8), uint8_t(rgb)});
+}
+
+Label label(const std::string& text, unsigned ink, double size, int weight)
+{
+    Label t;
+    t.Text(str(text));
+    t.FontSize(size);
+    t.FontWeight({static_cast<uint16_t>(weight)});
+    t.Foreground(brush(ink));
+    t.VerticalAlignment(V::Center);
+    t.TextWrapping(x::TextWrapping::Wrap);
+    return t;
+}
+
+ui::FontIcon glyph(int code, unsigned ink, double size)
+{
+    ui::FontIcon icon;
+    icon.Glyph(winrt::hstring(std::wstring(1, wchar_t(code))));
+    icon.FontFamily(media::FontFamily(L"Segoe MDL2 Assets"));
+    icon.FontSize(size);
+    icon.Foreground(brush(ink));
+    return icon;
+}
+
+Stack horizontal(double spacing)
+{
+    Stack line;
+    line.Orientation(ui::Orientation::Horizontal);
+    line.Spacing(spacing);
+    line.VerticalAlignment(V::Center);
+    return line;
+}
+
+void show(Element const& e, bool visible)
+{
+    e.Visibility(visible ? x::Visibility::Visible : x::Visibility::Collapsed);
+}
+
+void name(Element const& e, const std::string& text)
+{
+    x::Automation::AutomationProperties::SetName(e, str(text));
+}
+
+Grid columns(std::initializer_list<double> widths, double gap)
+{
+    Grid g;
+    g.ColumnSpacing(gap);
+    for (auto width : widths) {
+        ui::ColumnDefinition col;
+        col.Width({std::abs(width), width == 0 ? x::GridUnitType::Auto : width < 0 ? x::GridUnitType::Star : x::GridUnitType::Pixel});
+        g.ColumnDefinitions().Append(col);
+    }
+    return g;
+}
+
+void add(Grid const& parent, Element const& child, int col, int row)
+{
+    Grid::SetColumn(child, col);
+    Grid::SetRow(child, row);
+    parent.Children().Append(child);
+}
+
+void slide(Element const& element, float xPos, bool animate)
+{
+    if (element.Translation().x == xPos) return;
+    if (animate) {
+        x::Vector3Transition transition;
+        transition.Duration(300ms);
+        element.TranslationTransition(transition);
+    }
+    else
+        element.TranslationTransition(nullptr);
+    element.Translation({xPos, 0, 0});
+}
+
+void arrive(Element const& element, int direction)
+{
+    auto visual = host::ElementCompositionPreview::GetElementVisual(element);
+    auto fade = visual.Compositor().CreateScalarKeyFrameAnimation();
+    fade.InsertKeyFrame(0, .25f);
+    fade.InsertKeyFrame(1, 1);
+    fade.Duration(230ms);
+    visual.StartAnimation(L"Opacity", fade);
+    slide(element, 12.f * direction, false);
+    slide(element, 0, true);
+}
+
+Button Window::button(const std::string& text, const std::string& action, bool quiet)
+{
+    Button b;
+    name(b, text);
+    b.Content(winrt::box_value(str(text)));
+    b.MinWidth(0);
+    b.MinHeight(0);
+    b.FontSize(13);
+    b.FontWeight({450});
+    b.Padding({10, 6, 10, 6});
+    b.CornerRadius({6, 6, 6, 6});
+    b.Background(brush(colors.control, quiet ? 0 : 255));
+    b.BorderBrush(brush(colors.outline, quiet ? 0 : 150));
+    b.BorderThickness({1, 1, 1, 1});
+    b.Foreground(brush(colors.ink));
+    const auto shade = s.light ? 0u : 0xffffffu;
+    auto resource = [&](const wchar_t* key, Brush const& value) { b.Resources().Insert(winrt::box_value(winrt::hstring(key)), value); };
+    resource(L"ButtonBackgroundPointerOver", brush(shade, 20));
+    resource(L"ButtonBackgroundPressed", brush(shade, 28));
+    resource(L"ButtonBorderBrushPointerOver", brush(colors.outline, quiet ? 0 : 255));
+    resource(L"ButtonBorderBrushPressed", brush(colors.outline, quiet ? 0 : 255));
+    if (!action.empty())
+        b.Click([this, life = alive, action](auto&&, auto&&) {
+            if (*life) guardedTask("WinUI settings action", [&] { run(action); });
+        });
+    return b;
+}
+
+void Window::badge(const Stack& line, const std::string& key)
+{
+    if (key.empty()) return;
+    ui::Border mark;
+    mark.Background(brush(0xff4540));
+    mark.CornerRadius({9, 9, 9, 9});
+    mark.VerticalAlignment(V::Center);
+    line.Children().Append(mark);
+    bindings.push_back([this, mark, key] {
+        bool tag = false, nested = false;
+        for (const auto& n : s.notices) {
+            if (n.row != key) continue;
+            if (n.nested)
+                nested = true;
+            else
+                tag = true;
+        }
+        show(mark, tag || nested);
+        if (tag && !mark.Child()) mark.Child(label("New", 0xffffff, 11, 650));
+        if (!tag) mark.Child(nullptr);
+        mark.Height(tag ? 18 : 7);
+        mark.MinWidth(7);
+        mark.Padding(tag ? x::Thickness{6, 0, 6, 0} : x::Thickness{});
+        name(mark, tag ? "New" : "New setting inside");
+    });
+}
+
+Grid Window::row(std::string title, std::string detail, const Element& control, const std::string& key)
+{
+    auto g = columns({-1, 0}, 12);
+    g.MinHeight(66);
+    g.Padding({0, 9, 0, 9});
+    Stack lines;
+    lines.VerticalAlignment(V::Center);
+    lines.Spacing(3);
+    auto caption = horizontal(8);
+    caption.Children().Append(label(title, colors.ink, 14, 500));
+    badge(caption, key);
+    lines.Children().Append(caption);
+    if (!detail.empty()) lines.Children().Append(label(detail, colors.sub, 13));
+    add(g, lines);
+    add(g, control, 1);
+    panel.Children().Append(g);
+    return g;
+}
+
+void Window::heading(const std::string& title, const std::string& key)
+{
+    auto line = horizontal(8);
+    line.Margin({0, panel.Children().Size() > 1 ? 19.0 : 0.0, 0, 6});
+    line.Children().Append(label(title, colors.ink, 17, 620));
+    badge(line, key);
+    panel.Children().Append(line);
+}
+
+void Window::toggle(std::string title, std::string detail, std::string key, const bool& value)
+{
+    auto b = button(title, {}, true);
+    b.Padding({});
+    b.BorderThickness({});
+    ui::Border track, knob;
+    track.Width(34);
+    track.Height(20);
+    track.CornerRadius({10, 10, 10, 10});
+    knob.HorizontalAlignment(H::Left);
+    knob.Width(14);
+    knob.Height(14);
+    knob.CornerRadius({7, 7, 7, 7});
+    knob.Margin({3, 0, 0, 0});
+    knob.Background(brush(0xffffff));
+    track.Child(knob);
+    b.Content(track);
+    b.Click([this, life = alive, key, &value](auto&&, auto&&) {
+        if (*life) run(key + (value ? ":0" : ":1"));
+    });
+    bindings.push_back([this, track, knob, b, &value, initial = true]() mutable {
+        track.Background(brush(value ? colors.accent : s.light ? 0xbdbdbb : 0x515153));
+        x::Automation::AutomationProperties::SetItemStatus(b, value ? L"On" : L"Off");
+        slide(knob, value ? 14.f : 0.f, !initial && motion());
+        initial = false;
+    });
+    row(title, detail, b, key);
+}
+
+void Window::segments(std::string title, std::string detail, std::string key, const int& value, std::vector<std::string> labels)
+{
+    const float width = key == "tabs" ? 72.f : key == "glass" ? 61.f : 65.f;
+    Grid group;
+    name(group, title);
+    group.VerticalAlignment(V::Center);
+    group.CornerRadius({7, 7, 7, 7});
+    group.Background(brush(colors.fill));
+    group.Padding({3, 3, 3, 3});
+    ui::Border marker;
+    marker.HorizontalAlignment(H::Left);
+    marker.Width(width);
+    marker.CornerRadius({5, 5, 5, 5});
+    marker.Background(brush(colors.selected));
+    add(group, marker);
+    auto choices = horizontal(2);
+    std::vector<Button> options;
+    for (const auto& text : labels) {
+        auto b = button(text, key + ":" + std::to_string(options.size()), true);
+        b.Width(width);
+        b.Height(27);
+        b.Padding({});
+        choices.Children().Append(b);
+        options.push_back(b);
+    }
+    add(group, choices);
+    auto line = row(title, detail, group, key);
+    bindings.push_back([this, line, key, marker, options, width, &value, last = -1]() mutable {
+        bool visible = key != "opacity" || s.glass != 0;
+        if (key == "fade") visible = s.cover;
+        if (key == "glass" || key == "opacity")
+            for (const auto& theme : tokens().themes)
+                if (s.themeName == theme.name && theme.light) visible = false;
+        show(line, visible);
+        if (!visible) {
+            last = -1;
+            return;
+        }
+        if (last == value) return;
+        // Set the initial position before installing transitions. Theme-only
+        // updates leave a moving indicator on its original timeline.
+        slide(marker, (width + 2) * value, last >= 0 && motion());
+        for (int i = 0; i < int(options.size()); ++i) {
+            options[i].Foreground(brush(value == i ? colors.ink : colors.sub));
+            x::Automation::AutomationProperties::SetItemStatus(options[i], value == i ? L"Selected" : L"");
+        }
+        last = value;
+    });
+}
+} // namespace cup::platform::graphite

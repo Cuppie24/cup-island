@@ -162,6 +162,33 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
             if (m.kind == Kind::Clip) clip(dc, outline(r, m.size, m.value).get());
             if (m.kind == Kind::Picture) picture(dc, m);
             if (m.kind == Kind::Icon || m.kind == Kind::Label) dc->DrawTextLayout({r.x, r.y}, label(m), brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            if (m.kind == Kind::NewLabel || m.kind == Kind::DottedLabel) {
+                // Put the badge at the end of the actual DirectWrite text, keeping
+                // enough room for it even when the title needs an ellipsis.
+                const auto& t = tokens();
+                bool tag = m.kind == Kind::NewLabel;
+                float height = tag ? t.tagHeight : t.badgeSize;
+                float width = height;
+                Mark badge{Kind::Label, {0, 0, r.width, height}, t.tagTextColor, t.captionFontSize, "New", 3};
+                DWRITE_TEXT_METRICS metrics{};
+                if (tag) {
+                    winrt::check_hresult(label(badge)->GetMetrics(&metrics));
+                    width = std::ceil(metrics.width) + 2 * t.tagPadding;
+                }
+                Mark title = m;
+                title.rect.width = std::max(0.f, r.width - width - t.itemSpacing);
+                auto layout = label(title);
+                dc->DrawTextLayout({r.x, r.y}, layout, brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                winrt::check_hresult(layout->GetMetrics(&metrics));
+                badge.rect = {r.x + std::min(metrics.width, title.rect.width) + t.itemSpacing,
+                              r.y + (r.height - height) / 2, width, height};
+                brush->SetColor(color(t.badgeColor));
+                dc->FillRoundedRectangle({bounds(badge.rect), height / 2, height / 2}, brush.get());
+                if (tag) {
+                    brush->SetColor(color(badge.color));
+                    dc->DrawTextLayout({badge.rect.x, badge.rect.y}, label(badge), brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                }
+            }
             if (m.kind == Kind::CardGlyph || m.kind == Kind::CardText) {
                 D2D1::Matrix3x2F previous;
                 dc->GetTransform(&previous);
@@ -170,7 +197,7 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
                 Vec2 size{r.width / factor, r.height / factor};
                 if (m.kind == Kind::CardGlyph) paintGlyph(dc, device_.dwrite(), static_cast<Glyph>(m.style), m.size, size, m.color, m.value > 0);
                 else {
-                    Text text{.value = m.text, .style = static_cast<TextStyle>(m.style)};
+                    Text text{.value = m.text, .style = static_cast<TextStyle>(m.style), .centred = m.value > 0};
                     paintText(dc, device_.dwrite(), text, size, m.color);
                 }
                 dc->SetTransform(previous);

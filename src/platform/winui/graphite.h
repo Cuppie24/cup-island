@@ -1,0 +1,140 @@
+#pragma once
+// This is a WinUI 3 XAML Island inside the existing provider HWND. All
+// user preferences and commands still go through SettingsProvider.
+#include "platform/settings_surface.h"
+#include "platform/settings_media.h"
+#include "platform/settings_paint.h"
+#include "providers/system/settings_window.h"
+// WinBase.h's GetCurrentTime macro collides with XAML's animation ABI.
+#undef GetCurrentTime
+#include <winrt/Microsoft.UI.h>
+#include <winrt/Microsoft.UI.Composition.h>
+#include <winrt/Microsoft.UI.Content.h>
+#include <winrt/Microsoft.UI.Dispatching.h>
+#include <winrt/Microsoft.UI.Xaml.h>
+#include <winrt/Microsoft.UI.Xaml.Automation.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Microsoft.UI.Xaml.Hosting.h>
+#include <winrt/Microsoft.UI.Xaml.Input.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
+#include <winrt/Windows.Graphics.h>
+#include <winrt/Windows.UI.Text.h>
+#include <algorithm>
+#include <array>
+#include <chrono>
+
+namespace cup::platform::graphite
+{
+namespace x = winrt::Microsoft::UI::Xaml;
+namespace ui = x::Controls;
+namespace media = x::Media;
+namespace host = x::Hosting;
+namespace mc = winrt::Microsoft::UI::Composition;
+using Brush = media::SolidColorBrush;
+using H = x::HorizontalAlignment;
+using V = x::VerticalAlignment;
+using Element = x::FrameworkElement;
+using Button = ui::Button;
+using Grid = ui::Grid;
+using Stack = ui::StackPanel;
+using Label = ui::TextBlock;
+using Image = ui::Image;
+using Bitmap = media::Imaging::SurfaceImageSource;
+using namespace std::chrono_literals;
+
+struct Palette
+{
+    unsigned paper, ink, sub, control, fill, selected, outline, accent;
+};
+constexpr Palette night{0x1d1d1e, 0xededed, 0xaeafb3, 0x29292b, 0x323234, 0x505052, 0x414144, 0x649ff4};
+constexpr Palette day{0xffffff, 0x292927, 0x676765, 0xf4f4f3, 0xefefed, 0xffffff, 0xdededc, 0x2878d0};
+inline constexpr const char* pages[]{"Behaviour", "Appearance", "Music", "Shortcuts", "General", "Updates"};
+inline Ms now()
+{
+    return std::chrono::duration_cast<Ms>(std::chrono::steady_clock::now().time_since_epoch());
+}
+inline winrt::hstring str(const std::string& text)
+{
+    return winrt::to_hstring(text);
+}
+Brush brush(unsigned rgb, uint8_t a = 255);
+Label label(const std::string& text, unsigned ink, double size = 14, int weight = 400);
+ui::FontIcon glyph(int code, unsigned ink, double size = 16);
+Stack horizontal(double spacing = 0);
+void show(Element const& e, bool visible);
+void name(Element const& e, const std::string& text);
+Grid columns(std::initializer_list<double> widths, double gap = 0);
+void add(Grid const& parent, Element const& child, int col = 0, int row = 0);
+void slide(Element const& element, float x, bool animate);
+void arrive(Element const& element, int direction);
+struct Surface
+{
+    Bitmap source{nullptr};
+    int width = 0, height = 0;
+    std::uint64_t generation = 0;
+    void draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part, float scale);
+};
+
+struct Window
+{
+    HWND parent;
+    GraphicsDevice& device;
+    SettingsSurface::Action act;
+    SettingsPaint paint;
+    SettingsMedia audio;
+    settings::Scene scene;
+    SettingsState& s = scene.state;
+    host::DesktopWindowXamlSource source;
+    Grid stage, root{nullptr}, left{nullptr};
+    ui::ScrollViewer scroll{nullptr};
+    Stack panel{nullptr};
+    Image picture{nullptr}, band{nullptr};
+    Button music{nullptr}, mode{nullptr}, hideKeys{nullptr};
+    Label toast{nullptr};
+    Surface art, strip;
+    std::array<Surface, 3> samples;
+    Palette colors = night;
+    std::vector<std::function<void()>> bindings;
+    std::array<Button, 6> tabs{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    std::array<ui::Border, 6> dots{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    ui::Border selection{nullptr};
+    ui::ContentDialog question{nullptr};
+    bool ready = false, shown = true, updating = false, seeking = false;
+    float dpi = 1;
+    Ms revealEnd{}, toastEnd{};
+    std::string lastDark, lastLight, down;
+    Vec2 pressAt;
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action action);
+    ~Window();
+    void sync(int top, SettingsState state);
+    void visible(bool value);
+    void build(bool reveal);
+    void navigate(int index, bool animate = true);
+    void update();
+    void run(std::string message);
+    void notify(const std::string& message);
+    void confirm();
+    void frame(bool full = false);
+    void schedule();
+    void preview();
+    void playback(const std::string& action);
+    void stylePreview(const Image& image, int style, bool expanded);
+    Button button(const std::string& text, const std::string& action, bool quiet = false);
+    Grid row(std::string title, std::string detail, const Element& control, const std::string& key = {});
+    void heading(const std::string& title, const std::string& key = {});
+    void badge(const Stack& line, const std::string& key);
+    void toggle(std::string title, std::string detail, std::string key, const bool& value);
+    void segments(std::string title, std::string detail, std::string key, const int& value, std::vector<std::string> labels);
+    void contents();
+    void behaviour();
+    void appearance();
+    void shortcuts();
+    void updates();
+    void refreshPanel();
+    void selectTab(bool animate);
+    bool motion() const { return !scene.reduced(); }
+};
+} // namespace cup::platform::graphite

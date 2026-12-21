@@ -115,7 +115,7 @@ void visibilityTests()
             adjusted = true;
         }
     }
-    expect(adjusted && h.store[SettingsProvider::kOffsetKey] == "11", "slider midpoint changes the offset");
+    expect(adjusted && h.store[SettingsProvider::kOffsetKey] == "24", "slider midpoint changes the offset");
     settings.toggleHide();
     settings.stop();
     state = {};
@@ -123,12 +123,12 @@ void visibilityTests()
     restored.start(h);
     expect(state.visibility.manual && !state.visibility.idle, "independent visibility preferences restored");
     restored.toggleHide();
-    expect(std::abs(layout(state, Ms{ 0 }).offset.y - 11) < 0.01f, "offset restored");
+    expect(std::abs(layout(state, Ms{ 0 }).offset.y - 24) < 0.01f, "offset restored");
     restored.stop();
-    h.store[SettingsProvider::kOffsetKey] = "40";
+    h.store[SettingsProvider::kOffsetKey] = "60";
     SettingsProvider legacy(hooks);
     legacy.start(h);
-    expect(std::abs(layout(state, Ms{ 0 }).offset.y - 20) < 0.01f, "previous maximum is capped at 20 px");
+    expect(std::abs(layout(state, Ms{ 0 }).offset.y - 48) < 0.01f, "out-of-range offsets are capped at 48 px");
     legacy.stop();
 }
 
@@ -223,6 +223,89 @@ void tabRowTests()
     for (const Placed& p : down.elements) if (p.key.rfind("tab/", 0) != 0) downText = p.frame.y;
     expect(std::abs(upText - downText - (t.tabRowInset + t.tabHeight + t.tabRowGap - t.expandedPadding)) < 0.01f, "tab row: the content above a bottom strip, under a top one");
     expect(down.tabs->tabs[0].hitFrame.y + down.tabs->tabs[0].hitFrame.height == down.size.y, "tab row: at the bottom, its buttons reach the card's bottom edge");
+}
+
+void hiddenGraphiteSettings()
+{
+    Tokens saved = tokens(), test = saved;
+    test.themes = {Theme{ .name = "Graphite", .island = {32,32,32} }, Theme{ .name = "Paper", .light = true }};
+    setTokens(test);
+    SettingsHooks hooks{ .setCoverColours = [](bool) {}, .setFadeSpeed = [](FadeSpeed) {},
+                         .setGlass = [](bool) {}, .setTransparency = [](Transparency) {}, .nativePage = true,
+                         .announced = { {"glass",""}, {"transparency","glass"}, {"fade","musiccolours"} } };
+    PanelHost host;
+    host.store[SettingsProvider::kSeenKey] = "seen1\n";
+    host.store[SettingsProvider::kThemeKey] = "Paper";
+    host.store[SettingsProvider::kGlassKey] = "off";
+    SettingsProvider provider(hooks);
+    provider.start(host);
+    openWindow(provider);
+    provider.pageAction("page:1");
+    provider.pageAction("page:2");
+    provider.onWindowClosed(kSettingsWindowId);
+    auto hidden = provider.pageState(false).notices;
+    expect(hidden.size()==3 && std::all_of(hidden.begin(),hidden.end(),[](const auto& n){return n.nested;}),
+           "WinUI: light theme and disabled album colours leave hidden options unseen");
+    openWindow(provider);
+    provider.pageAction("page:1");
+    provider.pageAction("theme:Graphite");
+    provider.onWindowClosed(kSettingsWindowId);
+    auto remaining = provider.pageState(false).notices;
+    expect(remaining.size()==2 && remaining[0].row=="glass" && remaining[0].nested,
+           "WinUI: showing glass alone leaves its hidden transparency choice new");
+    provider.stop();
+    SettingsProvider reopened(hooks);
+    reopened.start(host);
+    expect(reopened.pageState(true).themeName=="Graphite","WinUI: keep the user's Graphite island after restart");
+    reopened.stop();
+    setTokens(saved);
+}
+
+void nativeTagTests()
+{
+    SettingsHooks hooks{ .setCoverColours = [](bool) {}, .setCompactColours = [](bool) {}, .nativePage = true,
+                         .announced = { { "tabrow", "" }, { "compactcolours", "musiccolours" }, { "liquidglass", "glass" } } };
+    PanelHost fresh;
+    SettingsProvider first(hooks);
+    first.start(fresh);
+    expect(first.pageState(false).notices.empty(), "native: a fresh install has no tags");
+
+    PanelHost host;
+    host.store[SettingsProvider::kSeenKey] = "seen1\n";
+    SettingsProvider provider(hooks);
+    provider.start(host);
+    openWindow(provider);
+    provider.pageAction("page:1");
+    settings::Scene scene;
+    auto draw = [&](int page) {
+        scene.page = page;
+        scene.state = provider.pageState(false);
+        scene.layout({958, 740}, Ms{0});
+    };
+    auto has = [&](const std::string& text, settings::Kind kind) {
+        return std::any_of(scene.marks.begin(), scene.marks.end(), [&](const settings::Mark& m) { return m.text == text && m.kind == kind; });
+    };
+    draw(1);
+    expect(scene.state.notices.size() == 2 && has("Tab row", settings::Kind::NewLabel), "native: only available settings are tagged");
+    auto sidebar = scene.pixelsFor(settings::Part::Sidebar)[0];
+    expect(std::count_if(sidebar.begin(), sidebar.end(), [](const settings::Mark& m) {
+        return m.kind == settings::Kind::Box && m.color == tokens().badgeColor;
+    }) == 2, "native: one dot on each page with new settings");
+    provider.pageAction("page:2");
+    draw(2);
+    expect(has("Colours from music", settings::Kind::DottedLabel), "native: a hidden child puts a dot beside the parent");
+    provider.onWindowClosed(kSettingsWindowId);
+    expect(host.published.back().content.badge && provider.pageState(false).notices.size() == 1,
+           "native: a hidden setting stays unseen after a visit to its page");
+    openWindow(provider);
+    provider.pageAction("page:2");
+    provider.pageAction("cover:1");
+    draw(2);
+    expect(has("Use on the pill", settings::Kind::NewLabel) && !has("Colours from music", settings::Kind::DottedLabel),
+           "native: revealing the row replaces the parent dot with the child's tag");
+    provider.onWindowClosed(kSettingsWindowId);
+    expect(!host.published.back().content.badge && provider.pageState(false).notices.empty(),
+           "native: closing after a reveal clears the gear and the tag");
 }
 
 void newTagTests()
@@ -651,6 +734,8 @@ void runSettingsNewTests()
     coverColoursTests();
     compactColoursTests();
     glassTests();
+    hiddenGraphiteSettings();
+    nativeTagTests();
     newTagTests();
     tagLayout();
 }

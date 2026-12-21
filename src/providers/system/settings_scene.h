@@ -10,15 +10,26 @@
 
 namespace cup {
 
+// Several announcements can share a row in the native window. A hidden
+// option points at the control which reveals it, until it has its own row.
+struct SettingNotice {
+    std::string id, row;
+    int page;
+    bool nested = false;
+    bool operator==(const SettingNotice&) const = default;
+};
+
 // Preferences stay with SettingsProvider. Only transient presentation state
 // (scroll, animation, playback) belongs to the window.
 struct SettingsState {
     int style = 0, gap = 10, tabs = 0, glass = 0, glassMax = 2, opacity = 0, fade = 1, record = -1;
+    bool reducePreview = false;
     bool light = true, idle = true, wave = true, cover = false, compact = false, start = false;
     bool undo = false, checking = false, canCheck = false, notes = false, installing = false;
     bool mandatory = false, download = false, confirm = false;
     std::string themeName, note, version, status, offer, problem;
     std::vector<std::string> keys, defaults;
+    std::vector<SettingNotice> notices;
     bool operator==(const SettingsState&) const = default;
 };
 
@@ -28,6 +39,8 @@ enum class Kind
     Box,
     Outline,
     Label,
+    NewLabel,
+    DottedLabel,
     Icon,
     Picture,
     Clip,
@@ -79,7 +92,16 @@ struct Scene {
     SettingsState state;
     int page = 1, track = 0;
     bool open = true, playing = false, muted = false, repeat = false, shuffle = false;
+    // A stopped session is distinct from pausing a track. The WinUI client
+    // starts with no session. The old standalone player starts paused.
+    bool session = true, panelOnly = false;
     bool moving = false, searching = false;
+    std::optional<Vec2> pointer;
+    IslandState idleIsland;
+    void layoutPanel(Vec2 size, Ms time, ClockSynced clock);
+    void changeSession(bool start);
+    void settingChanged(const SettingsState& next);
+    bool reduced() const { return state.reducePreview || tokens().reducedMotion; }
     float scroll = 0, limit = 0, position = 90, duration = 306.5f;
     std::string query, hover, pressed, focus, toast;
     Ms now{}, toastUntil{};
@@ -114,7 +136,7 @@ struct Scene {
     Tween scrolling;
     bool scrollFrame(Ms time);
     std::array<cup::Scene, 3> music;
-    int layoutKey = -1;
+    int layoutKey = -1, previousGlass = 0;
     float mediaScale = 1;
     void prepareMusic();
     void drawPlayer(Vec2 centre, float scale, Color title, Color fill, Color accent, bool glass, float reveal);

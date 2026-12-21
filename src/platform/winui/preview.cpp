@@ -1,0 +1,225 @@
+#include "platform/winui/graphite.h"
+#include "platform/interaction_layer.h"
+#include "platform/wall_clock.h"
+#include "platform/watchdog.h"
+#include "core/cover_palette.h"
+#include <microsoft.ui.xaml.media.dxinterop.h>
+#include <winrt/Microsoft.UI.Input.h>
+#include <cmath>
+
+namespace cup::platform::graphite
+{
+// WinUI supplies a Direct2D target for each image. The original mark painter
+// owns the glass, glyphs, text, cover and progress wave on the island device.
+void Surface::draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part,
+                   float scale)
+{
+    const auto r = scene.slice(part).frame;
+    int w = int(std::ceil(r.width * scale)), h = int(std::ceil(r.height * scale));
+    if (w < 1 || h < 1) return;
+    if (!source || w != width || h != height || generation != device.generation()) {
+        Bitmap next(w, h, false);
+        winrt::check_hresult(next.as<ISurfaceImageSourceNativeWithD2D>()->SetDevice(device.d2d()));
+        source = next;
+        width = w;
+        height = h;
+        generation = device.generation();
+    }
+    auto native = source.as<ISurfaceImageSourceNativeWithD2D>();
+    winrt::com_ptr<ID2D1DeviceContext> dc;
+    POINT offset{};
+    RECT area{0, 0, w, h};
+    winrt::check_hresult(native->BeginDraw(area, __uuidof(ID2D1DeviceContext), dc.put_void(), &offset));
+    try {
+        dc->SetDpi(96, 96);
+        dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        dc->SetTransform(D2D1::Matrix3x2F::Translation(float(offset.x), float(offset.y)));
+        dc->Clear(D2D1::ColorF(0, 0, 0, 0));
+        paint.draw(dc.get(), scene, scale, part);
+    }
+    catch (...) {
+        native->EndDraw();
+        throw;
+    }
+    winrt::check_hresult(native->EndDraw());
+    if (image.Source() != source) image.Source(source);
+}
+
+void Window::stylePreview(const Image& image, int style, bool expanded)
+{
+    settings::Scene sample;
+    using enum settings::Kind;
+    Rect frame{0, 0, 168, 96};
+    bool attach = style == 0 || (style == 2 && !expanded);
+    Rect body = expanded || style == 0 ? Rect{31, 0, 106, 45} : Rect{51.5f, 0, 65, 16};
+    if (!attach) body.y = 10;
+    sample.marks = {{Picture, frame, {}, 9, {}, 306}, {Lens, body, {22, 22, 23}, 7, {}, 0, attach ? 5.f : 0.f}};
+    sample.slice(settings::Part::Preview) = {frame, 0, 2};
+    samples[style].draw(device, paint, image, sample, settings::Part::Preview, dpi);
+}
+
+void Window::preview()
+{
+    left = Grid();
+    left.CornerRadius({10, 10, 10, 10});
+    left.Background(brush(colors.control));
+    picture = Image();
+    picture.Stretch(media::Stretch::Fill);
+    name(picture, "Island preview");
+    band = Image();
+    band.Stretch(media::Stretch::Fill);
+    band.HorizontalAlignment(H::Left);
+    band.VerticalAlignment(V::Top);
+    band.IsHitTestVisible(false);
+    add(left, picture);
+    add(left, band);
+    music = button("Start music", "session");
+    music.Background(brush(0x141b25, 235));
+    music.BorderBrush(brush(0xffffff, 51));
+    music.HorizontalAlignment(H::Center);
+    music.VerticalAlignment(V::Bottom);
+    music.CornerRadius({18, 18, 18, 18});
+    music.Padding({16, 8, 16, 8});
+    music.Margin({0, 0, 0, 14});
+    music.RequestedTheme(x::ElementTheme::Dark);
+    music.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(0x383838));
+    add(left, music);
+    auto pointer = [this, life = alive](auto&& sender, x::Input::PointerRoutedEventArgs const& e) {
+        if (!*life) return;
+        auto pos = e.GetCurrentPoint(sender.template as<x::UIElement>()).Position();
+        Vec2 p{pos.X, pos.Y};
+        scene.pointer = p;
+        auto action = scene.hit(p);
+        if (seeking && scene.seek.width > 0) {
+            scene.position = scene.duration * std::clamp((p.x - scene.seek.x) / scene.seek.width, 0.f, 1.f);
+            frame(true);
+        }
+        else if (action != scene.hover || (!scene.session && !scene.open)) {
+            scene.hover = action;
+            frame(true);
+        }
+    };
+    picture.PointerMoved(pointer);
+    picture.PointerEntered(pointer);
+    picture.PointerExited([this, life = alive](auto&&, auto&&) {
+        if (!*life) return;
+        scene.pointer.reset();
+        scene.hover.clear();
+        frame(true);
+    });
+    picture.PointerPressed([this, life = alive, pointer](auto&& sender, x::Input::PointerRoutedEventArgs const& e) {
+        if (!*life) return;
+        pointer(sender, e);
+        pressAt = *scene.pointer;
+        down = scene.hit(pressAt);
+        seeking = down == "seek";
+        picture.CapturePointer(e.Pointer());
+        if (seeking) pointer(sender, e);
+        e.Handled(true);
+    });
+    picture.PointerReleased([this, life = alive, pointer](auto&& sender, x::Input::PointerRoutedEventArgs const& e) {
+        if (!*life) return;
+        pointer(sender, e);
+        auto id = scene.hit(*scene.pointer);
+        const bool seek = seeking;
+        seeking = false;
+        const bool same = down == id && std::hypot(scene.pointer->x - pressAt.x, scene.pointer->y - pressAt.y) <= 5;
+        picture.ReleasePointerCapture(e.Pointer());
+        if (seek)
+            playback("seek");
+        else if (same && !id.empty())
+            run(id);
+        e.Handled(true);
+    });
+    picture.PointerCaptureLost([this, life = alive](auto&&, auto&&) {
+        if (*life) {
+            seeking = false;
+            down.clear();
+        }
+    });
+    left.SizeChanged([this, life = alive](auto&&, auto&&) {
+        if (*life) frame(true);
+    });
+}
+
+void Window::playback(const std::string& id)
+{
+    if (id == "session") scene.changeSession(!scene.session);
+    if (id == "play") scene.playing = !scene.playing;
+    if (id == "mute") scene.muted = !scene.muted;
+    if (id == "repeat") scene.repeat = !scene.repeat;
+    if (id == "shuffle") scene.shuffle = !scene.shuffle;
+    if (id == "prev" || id == "next") {
+        scene.track = 1 - scene.track;
+        scene.position = 0;
+        scene.duration = scene.track ? 156.888f : 306.504f;
+    }
+    try {
+        if (scene.session)
+            audio.sync(scene, id == "seek" || id == "session");
+        else
+            audio.stop();
+    }
+    catch (const winrt::hresult_error&) {
+        audio.stop();
+        scene.changeSession(false);
+        notify("Playback unavailable");
+    }
+    update();
+    frame(true);
+}
+
+void Window::frame(bool full)
+{
+    if (!shown || !ready || !left) return;
+    const auto time = now();
+    if (revealEnd.count() && time >= revealEnd) {
+        revealEnd = {};
+        host::ElementCompositionPreview::GetElementVisual(root).Clip(nullptr);
+        if (stage.Children().Size() > 1) stage.Children().RemoveAt(0);
+    }
+    if (toastEnd.count() && time >= toastEnd) {
+        toastEnd = {};
+        show(toast, false);
+    }
+    const Vec2 size{float(left.ActualWidth()), float(left.ActualHeight())};
+    if (size.x < 32 || size.y < 32) {
+        schedule();
+        return;
+    }
+    auto previous = scene.track;
+    if (scene.playing && !seeking) {
+        try {
+            audio.tick(scene, time);
+        }
+        catch (const winrt::hresult_error&) {
+            audio.stop();
+            scene.changeSession(false);
+            notify("Playback unavailable");
+            update();
+            full = true;
+        }
+    }
+    using settings::Part;
+    bool bandOnly = !full && scene.playing && previous == scene.track && !scene.moving && scene.slice(Part::Playback).frame.width > 0 &&
+                    art.generation == device.generation();
+    if (bandOnly)
+        scene.updatePlayback(time);
+    else {
+        if (s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
+        scene.layoutPanel(size, time, readWallClock());
+        art.draw(device, paint, picture, scene, Part::Preview, dpi);
+    }
+    auto r = scene.slice(Part::Playback).frame;
+    show(band, r.width > 0);
+    if (r.width > 0) {
+        if (!bandOnly) {
+            band.Width(r.width);
+            band.Height(r.height);
+            band.Margin({r.x, r.y, 0, 0});
+        }
+        strip.draw(device, paint, band, scene, Part::Playback, dpi);
+    }
+    schedule();
+}
+} // namespace cup::platform::graphite

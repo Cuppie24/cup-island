@@ -1,0 +1,256 @@
+#include "platform/winui/graphite.h"
+#include "platform/interaction_layer.h"
+#include "platform/watchdog.h"
+#include <commctrl.h>
+#include <winrt/Microsoft.UI.Interop.h>
+#include <cmath>
+
+namespace cup::platform::graphite
+{
+namespace
+{
+constexpr UINT_PTR timerId = 0x435550;
+LRESULT CALLBACK messages(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data)
+{
+    if (msg != kSettingsFrame && !(msg == WM_TIMER && wp == timerId)) return DefSubclassProc(hwnd, msg, wp, lp);
+    guardedTask("WinUI preview", [&] { reinterpret_cast<Window*>(data)->frame(); });
+    return 0;
+}
+
+// One XAML lifetime per UI thread. Closing Settings closes only its source,
+// so reopening it can use the same dispatcher and XAML manager.
+struct Runtime
+{
+    winrt::Microsoft::UI::Dispatching::DispatcherQueueController controller{nullptr};
+    host::WindowsXamlManager manager{nullptr};
+    Runtime()
+    {
+        using namespace winrt::Microsoft::UI::Dispatching;
+        winrt::check_bool(
+            LoadLibraryExW(L"Microsoft.WindowsAppRuntime.dll", nullptr, LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32));
+        if (!DispatcherQueue::GetForCurrentThread()) controller = DispatcherQueueController::CreateOnCurrentThread();
+        manager = host::WindowsXamlManager::InitializeForCurrentThread();
+    }
+};
+} // namespace
+
+void ensureRuntime()
+{
+    static thread_local Runtime runtime;
+}
+
+Window::Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action action)
+    : parent(hwnd), device(graphics), act(std::move(action)), paint(graphics)
+{
+    using namespace winrt::Microsoft::UI;
+    source.Initialize(GetWindowIdFromWindow(parent));
+    stage.Resources().MergedDictionaries().Append(ui::XamlControlsResources());
+    stage.PreviewKeyDown([this, life = alive](auto&&, x::Input::KeyRoutedEventArgs const& e) {
+        if (!*life || s.confirm) return;
+        auto key = static_cast<WPARAM>(e.OriginalKey());
+        // The existing recorder owns modifiers, conflicts and double taps.
+        if (s.record >= 0) {
+            SendMessageW(parent, WM_KEYDOWN, key, 0);
+            e.Handled(true);
+        }
+        else if (key == VK_TAB && GetKeyState(VK_CONTROL) < 0) {
+            navigate((scene.page + (GetKeyState(VK_SHIFT) < 0 ? 5 : 1)) % 6);
+            tabs[scene.page].Focus(x::FocusState::Keyboard);
+            e.Handled(true);
+        }
+        else if (key == 'W' && GetKeyState(VK_CONTROL) < 0) {
+            act("close");
+            e.Handled(true);
+        }
+        else if (key == VK_ESCAPE) {
+            if (scene.open) {
+                scene.expand(false);
+                frame(true);
+            }
+            else
+                act("close");
+            e.Handled(true);
+        }
+    });
+    source.Content(stage);
+    scene.changeSession(false);
+    winrt::check_bool(SetWindowSubclass(parent, messages, timerId, reinterpret_cast<DWORD_PTR>(this)));
+}
+
+Window::~Window()
+{
+    *alive = false;
+    requestSettingsFrames(parent, false);
+    KillTimer(parent, timerId);
+    RemoveWindowSubclass(parent, messages, timerId);
+    audio.stop();
+    guardedTask("Closing WinUI Settings", [&] {
+        if (question) question.Hide();
+        source.Close();
+    });
+}
+
+void Window::schedule()
+{
+    const bool active = shown && scene.needsFrames();
+    requestSettingsFrames(parent, active);
+    KillTimer(parent, timerId);
+    if (!shown || active) return;
+    const auto time = now();
+    Ms delay = scene.playing ? 250ms : 61s;
+    if (!scene.session && !scene.open && (!s.idle || scene.idleIsland.peek)) {
+        if (auto wall = timeOfDay(scene.idleIsland, time)) delay = std::min(delay, nextMinute(*wall, time) - time);
+    }
+    if (scene.idleIsland.handleDue) delay = std::min(delay, *scene.idleIsland.handleDue - time);
+    if (toastEnd.count()) delay = std::min(delay, toastEnd - time);
+    if (revealEnd.count()) delay = std::min(delay, revealEnd - time);
+    if (delay <= 60s) SetTimer(parent, timerId, UINT(std::max(Ms{1}, delay).count()), nullptr);
+}
+
+void Window::visible(bool value)
+{
+    shown = value;
+    if (value) {
+        source.SiteBridge().Show();
+        frame(true);
+    }
+    else {
+        source.SiteBridge().Hide();
+        scene.playing = false;
+        audio.stop();
+        schedule();
+    }
+}
+
+void Window::sync(int top, SettingsState next)
+{
+    RECT client{};
+    GetClientRect(parent, &client);
+    if (client.right <= 0 || client.bottom <= top) return;
+    dpi = GetDpiForWindow(parent) / 96.f;
+    source.SiteBridge().MoveAndResize({0, top, client.right, client.bottom - top});
+    if (shown) source.SiteBridge().Show();
+    const bool theme = ready && next.light != s.light;
+    const bool rebuild = ready && ((scene.page == 1 && s.glassMax != next.glassMax) || (scene.page == 5 && s != next));
+    if (ready && s == next && art.generation == device.generation()) return;
+    scene.settingChanged(next);
+    if (!ready || theme) {
+        ready = true;
+        build(theme && motion());
+    }
+    else if (rebuild)
+        refreshPanel();
+    update();
+    if (s.confirm && !question)
+        confirm();
+    else if (!s.confirm && question) {
+        question.Hide();
+        question = nullptr;
+    }
+    frame(true);
+}
+
+void Window::confirm()
+{
+    question = ui::ContentDialog();
+    question.XamlRoot(stage.XamlRoot());
+    question.RequestedTheme(root.RequestedTheme());
+    question.Title(winrt::box_value(L"Turn on liquid glass?"));
+    question.Content(winrt::box_value(L"This experimental effect uses more GPU and battery while the screen changes. It also hides the island "
+                                      L"from screenshots and recordings."));
+    question.PrimaryButtonText(L"Turn on");
+    question.CloseButtonText(L"Cancel");
+    question.Closed([this, life = alive](auto&&, ui::ContentDialogClosedEventArgs const& e) {
+        if (*life && s.confirm) act(e.Result() == ui::ContentDialogResult::Primary ? "confirm" : "cancel");
+    });
+    question.ShowAsync();
+}
+
+void Window::navigate(int index, bool animate)
+{
+    int direction = index > scene.page ? 1 : -1;
+    scene.page = index;
+    if (index == 1 || index == 2) scene.expand(true);
+    act("page:" + std::to_string(index));
+    refreshPanel();
+    update();
+    selectTab(animate && motion());
+    if (animate && motion()) arrive(panel, direction);
+    frame(true);
+}
+
+void Window::notify(const std::string& message)
+{
+    if (message.empty()) return;
+    toast.Text(str(message));
+    show(toast, true);
+    toastEnd = now() + 1900ms;
+    schedule();
+}
+
+void Window::run(std::string message)
+{
+    if (s.confirm) return;
+    if (message.starts_with("page:")) return navigate(message.back() - '0');
+    if (message == "hidekeys") {
+        navigate(3);
+        if (hideKeys) hideKeys.Focus(x::FocusState::Keyboard);
+        return;
+    }
+    if (message == "expand" || message == "collapse") {
+        scene.expand(message == "expand" && !scene.open);
+        return frame(true);
+    }
+    if (message == "session" || message == "play" || message == "prev" || message == "next" || message == "mute" || message == "repeat" ||
+        message == "shuffle")
+        return playback(message);
+    if (message == "resetPreview") {
+        scene.changeSession(false);
+        scene.track = 0;
+        scene.duration = 306.504f;
+        scene.muted = scene.repeat = scene.shuffle = false;
+        if (s.reducePreview) act("reduce:0");
+        audio.stop();
+        scene.expand(true);
+        update();
+        notify("Preview reset");
+        return frame(true);
+    }
+    if (message == "islandTheme") {
+        bool pale = false;
+        for (const auto& t : tokens().themes)
+            if (t.name == s.themeName) pale = t.light;
+        (pale ? lastLight : lastDark) = s.themeName;
+        std::string target = pale ? lastDark : lastLight;
+        for (const auto& t : tokens().themes)
+            if (t.light != pale && target.empty()) target = t.name;
+        message = "theme:" + target;
+    }
+    if (message == "window") message = s.light ? "window:2" : "window:1";
+    if (message == "less" || message == "more")
+        message = "gap:" + std::to_string(std::clamp(s.gap + (message == "less" ? -1 : 1), kMinOffset, kMaxOffset));
+    notify(act(message));
+}
+} // namespace cup::platform::graphite
+
+namespace cup::platform
+{
+struct SettingsSurface::Page : graphite::Window
+{
+    using Window::Window;
+};
+SettingsSurface::SettingsSurface(HWND window, GraphicsDevice& device, wuc::Compositor const&, wuc::ContainerVisual const&, Action act)
+{
+    graphite::ensureRuntime();
+    page_ = std::make_unique<Page>(window, device, std::move(act));
+}
+SettingsSurface::~SettingsSurface() = default;
+void SettingsSurface::sync(int top, SettingsState state)
+{
+    page_->sync(top, std::move(state));
+}
+void SettingsSurface::visible(bool shown)
+{
+    page_->visible(shown);
+}
+} // namespace cup::platform

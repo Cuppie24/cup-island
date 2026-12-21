@@ -38,6 +38,7 @@ winrt::com_ptr<ID2D1Device> GraphicsDevice::createD2DDevice()
     auto dxgiDevice = createD3DDevice().as<IDXGIDevice>();
     winrt::com_ptr<ID2D1Device> d2dDevice;
     winrt::check_hresult(d2dFactory_->CreateDevice(dxgiDevice.get(), d2dDevice.put()));
+    drawingDevice_ = d2dDevice;
     return d2dDevice;
 }
 

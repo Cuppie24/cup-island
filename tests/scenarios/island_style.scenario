@@ -60,6 +60,24 @@ wait 300           -> handle=off
 hover-handle off
 wait 220           -> handle=line
 
+scenario: the floating pill stays while the pointer crosses the gap from the top edge
+screen 1000
+style floating
+visibility off on  -> handle=line
+hover-at 500 0     -> handle=wide
+wait 350           -> handle=off inset=10
+hover-at 500 0
+wait 500           -> handle=off
+hover-at 500 6
+wait 500           -> handle=off
+hover-at 500 12
+wait 500           -> handle=off
+hover-at 500 3
+wait 500           -> handle=off
+hover-at 300 3
+wait 219           -> handle=off
+wait 1             -> handle=line
+
 scenario: hybrid lifts the expanded card and docks the collapsed pill
 style hybrid       -> Idle style=notch inset=0
 start music        -> Compact style=notch inset=0

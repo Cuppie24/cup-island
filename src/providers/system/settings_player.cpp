@@ -33,7 +33,10 @@ float barHeight(std::size_t i, Ms now, float width, float height, bool playing)
 void Scene::prepareMusic()
 {
     const auto& t = tokens();
-    int key = track + 2 * playing + 4 * muted + 8 * shuffle + 16 * repeat + 32 * state.light + 64 * state.wave;
+    const bool pale = std::any_of(t.themes.begin(), t.themes.end(), [&](const Theme& theme) {
+        return theme.name == state.themeName && theme.light;
+    });
+    int key = 128 * session + track + 2 * playing + 4 * muted + 8 * shuffle + 16 * repeat + 32 * pale + 64 * state.wave;
     if (layoutKey == key && music[1].size.x == t.expandedSize.x) return;
     NowPlaying media{.title = track ? "The Entertainer" : "House of the Rising Sun",
                      .artist = track ? "Scott Joplin" : "HoliznaCC0",
@@ -48,16 +51,17 @@ void Scene::prepareMusic()
                      .lyricsMissing = true,
                      .volume = .45f,
                      .muted = muted};
-    auto island = reduce({}, ActivityStarted{{.id = "music", .content = nowPlayingContent(media)}}, Ms{});
+    IslandState island;
+    if (session) island = reduce({}, ActivityStarted{{.id = "music", .content = nowPlayingContent(media)}}, Ms{});
     island.musicWave = state.wave;
-    island.panels = {{.id = "music", .icon = Glyph::Music},
+    island.panels = {{.id = "music", .content = nothingPlayingContent(), .icon = Glyph::Music},
                      {.id = "timer", .content = {.expandedCenter = {row({Icon{Glyph::Timer}})}}, .icon = Glyph::Timer},
                      {.id = "tasks", .content = {.expandedCenter = {row({Icon{Glyph::Tasks}})}}, .icon = Glyph::Tasks},
                      {.id = "search", .rowButton = Glyph::Search, .rowSpot = Panel::RowSpot::LeftCorner},
-                     {.id = "theme", .rowButton = state.light ? Glyph::Moon : Glyph::Sun, .rowSpot = Panel::RowSpot::BesideCorner},
+                     {.id = "theme", .rowButton = pale ? Glyph::Moon : Glyph::Sun, .rowSpot = Panel::RowSpot::BesideCorner},
                      {.id = "gear", .rowButton = Glyph::Settings}};
-    music[0] = cup::layout(island, Ms{});
-    island = reduce(island, PillClicked{}, Ms{});
+    if (session) music[0] = cup::layout(island, Ms{});
+    island = reduce(island, CardOpened{"music"}, Ms{});
     music[1] = cup::layout(island, Ms{});
     island.tabsOnTop = false;
     music[2] = cup::layout(island, Ms{});
@@ -98,24 +102,24 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
             if (reveal > .5f) target(hitBox, id);
         }
         else if (const auto* g = std::get_if<Icon>(&e.item)) {
-            bool selected = g->glyph == Glyph::Music;
+            bool selected = g->glyph == Glyph::Music && e.key.starts_with("tab/");
             float d = t.tabHeight * k;
             Rect slot{r.x + (r.width - d) / 2, r.y + (r.height - d) / 2, d, d};
             if (selected) box(slot, alpha(accent, .24f * reveal), d / 2);
             marks.push_back({Kind::CardGlyph, r, alpha(fg, selected ? 1.f : .7f), t.iconSize * k, {}, int(g->glyph)});
-            if (g->glyph == Glyph::Moon || g->glyph == Glyph::Sun) target(slot, "window");
+            if (g->glyph == Glyph::Moon || g->glyph == Glyph::Sun) target(slot, panelOnly ? "islandTheme" : "window");
         }
         else if (std::holds_alternative<Image>(e.item)) {
             marks.push_back({Kind::Picture, r, alpha({}, reveal), e.cornerRadius * k, {}, 307 + track});
         }
         else if (const auto* label = std::get_if<Text>(&e.item)) {
-            if (e.ticking || e.key.starts_with("expandedBottom/bar/")) {
+            if (session && (e.ticking || e.key.starts_with("expandedBottom/bar/"))) {
                 if (r.x < centre.x) elapsed = r;
                 else remaining = r;
                 continue;
             }
-            auto ink = alpha(fg, label->style == TextStyle::CardTitle ? 1.f : label->style == TextStyle::Caption ? .6f : .75f);
-            marks.push_back({Kind::CardText, r, ink, k, label->value, int(label->style)});
+            auto ink = alpha(fg, (label->style == TextStyle::CardTitle || label->style == TextStyle::Title || e.key == "clock") ? 1.f : label->style == TextStyle::Caption ? .6f : .75f);
+            marks.push_back({Kind::CardText, r, ink, k, label->value, int(label->style), label->centred ? 1.f : 0.f});
         }
         else if (auto* bar = std::get_if<Progress>(&e.item); bar && e.key.starts_with("expandedBottom/bar/")) {
             seek = r;
@@ -128,7 +132,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
             int count = std::max(1, int(t.waveformBarCount));
             float left = r.x + (r.width - (count - 1) * step - width) / 2;
             for (int i = 0; i < count; i++) {
-                float h = barHeight(i, now, width, r.height, playing);
+                float h = barHeight(i, now, width, r.height, playing && !reduced());
                 box({left + i * step, r.y + (r.height - h) / 2, width, h}, alpha(accent, reveal), width / 2);
             }
             lastPlayback = marks.size();
@@ -141,7 +145,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
     text(elapsed, "", alpha(fg, .65f), fontSize(TextStyle::Caption) * k, 2);
     text(remaining, "", alpha(fg, .65f), fontSize(TextStyle::Caption) * k, 2);
     box({seek.x, mid - h / 2, seek.width, h}, alpha(accent, .28f * reveal), h / 2);
-    float wave = animate("musicWave", state.wave && playing && !t.reducedMotion, int(t.progressWaveSettle.count()));
+    float wave = animate("musicWave", state.wave && playing && !reduced(), int(t.progressWaveSettle.count()));
     marks.push_back({Kind::Wave, {seek.x, mid - h / 2, 0, h}, alpha(accent, reveal), k, {}, 0, wave});
     float pin = t.progressPinHeight * k;
     box({seek.x, mid - pin / 2, t.progressPinWidth * k, pin}, alpha(accent, reveal), h / 2);
@@ -167,7 +171,7 @@ void Scene::updatePlayback(Ms time)
     else {
         for (std::size_t i = firstPlayback; i < lastPlayback; i++) {
             auto& r = marks[i].rect;
-            r.height = barHeight(i - firstPlayback, now, r.width, playback.height, playing);
+            r.height = barHeight(i - firstPlayback, now, r.width, playback.height, playing && !reduced());
             r.y = playback.y + (playback.height - r.height) / 2;
         }
     }
