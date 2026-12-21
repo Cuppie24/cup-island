@@ -469,8 +469,10 @@ void dispatch(const Event& event, const char* reason)
     // every move arrives anyway. Let go, it's over the drop point at once and
     // follows the glide to where the island lands (decision 026).
     if (g_island.scene.lifted && !next.lifted) jumpTo(g_island.input, { was.width, was.height }, { was.x, was.y });
-    if (!next.lifted && (bounds != was || g_island.scene.lifted))
-        followMorph(g_island.input, { bounds.width, bounds.height }, { bounds.x, bounds.y }, motion);
+    if (!next.lifted && (bounds != was || g_island.scene.lifted)) {
+        bool snapTop = next.floatingDesktop && next.collapseZone;
+        followMorph(g_island.input, { bounds.width, bounds.height }, { bounds.x, bounds.y }, motion, snapTop);
+    }
     bool lifted = next.lifted && !g_island.scene.lifted;
     g_island.scene = next;
     g_applying = false; // from here a dispatch inside this one is meant (tokensChanged, Settings)
@@ -1677,7 +1679,8 @@ int main(int argc, char** argv)
         .takeKey = [](const WindowKey& window, WPARAM key) { return window.providerId == "system.settings" && app::recordKey(key, true); },
         .settingsState = [](bool light) { return g_settings->pageState(light); },
         .settingsAction = [](const std::string& message) { return g_settings->pageAction(message); },
-        .lightWindows = [](bool light) { g_settings->setLightWindows(light); },
+        .systemTheme = [] { return g_windowTheme == WindowThemeMode::System; },
+        .setWindowAppearance = [](std::optional<bool> light) { g_settings->setWindowAppearance(light); },
     });
     g_providers->onWindowsChanged(app::syncWindows);
     g_providers->onWakesChanged([] { armDeadline(now()); }); // a wake asked outside a dispatch (decision 163)

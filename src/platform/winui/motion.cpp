@@ -1,23 +1,23 @@
 #include "platform/winui/graphite.h"
 #include "platform/watchdog.h"
+#include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <cmath>
 
 namespace cup::platform::graphite
 {
-void Window::themeMenu()
+ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings::Mark)> render,
+                            std::function<void(int)> choose)
 {
+    const auto colors = light ? day : night;
     // System is a preference in its own right even when its resolved colours
     // already match the current window. Keep the island palette independent.
     constexpr const char* titles[]{"System", "Light", "Dark"};
     constexpr int icons[]{0xe7f4, 0xe706, 0xe708};
-    const int selected = s.systemTheme ? 0 : s.light ? 1 : 2;
-    const std::string hint = std::string("Window theme · ") + titles[selected];
-    name(mode, hint);
-    mode.Content(glyph(icons[selected], colors.sub, 16));
-    ui::ToolTipService::SetToolTip(mode, winrt::box_value(str(hint)));
+    const int selected = system ? 0 : light ? 1 : 2;
     ui::Flyout menu;
     menu.Placement(ui::Primitives::FlyoutPlacementMode::Bottom);
+    menu.ShouldConstrainToRootBounds(true);
     x::Style presenter(winrt::xaml_typename<ui::FlyoutPresenter>());
     auto set = [&](x::DependencyProperty const& property, wf::IInspectable const& value) {
         presenter.Setters().Append(x::Setter(property, value));
@@ -30,42 +30,63 @@ void Window::themeMenu()
     set(ui::Control::BorderThicknessProperty(), winrt::box_value(x::Thickness{1, 1, 1, 1}));
     menu.FlyoutPresenterStyle(presenter);
     Stack choices;
-    choices.RequestedTheme(root.RequestedTheme());
+    name(choices, std::string("Window theme · ") + titles[selected]);
+    choices.RequestedTheme(light ? x::ElementTheme::Light : x::ElementTheme::Dark);
     choices.Spacing(2);
-    for (int i : {1, 2, 0}) {
-        auto item = button(titles[i], {}, true);
-        auto caption = horizontal(8);
-        caption.Children().Append(glyph(icons[i], colors.ink, 15));
-        caption.Children().Append(label(titles[i], colors.ink, 13, 600));
-        item.Content(caption);
-        item.Width(100);
-        item.Height(30);
-        item.Padding({8, 0, 8, 0});
-        item.BorderThickness({});
-        item.HorizontalContentAlignment(H::Left);
-        if (i == selected) fixedBackground(item, brush(colors.fill));
-        x::Automation::AutomationProperties::SetItemStatus(item, i == selected ? L"Selected" : L"");
-        item.Click([this, life = alive, popup = winrt::make_weak(menu), i, selected](auto&&, auto&&) {
-            if (!*life) return;
-            if (auto flyout = popup.get()) flyout.Hide();
-            if (i != selected) guardedTask("Window theme", [&] { run("window:" + std::to_string(i)); });
-        });
-        choices.Children().Append(item);
-    }
     menu.Content(choices);
-    mode.Flyout(menu);
+    // Rasterize the popup's icons and labels only when it is opened.
+    menu.Opening([=](auto&& sender, auto&&) {
+        auto menu = sender.template as<ui::Flyout>();
+        auto choices = menu.Content().template as<Stack>();
+        if (choices.Children().Size()) return;
+        const auto textScale = float(winrt::Windows::UI::ViewManagement::UISettings().TextScaleFactor());
+        const Color ink{uint8_t(colors.ink >> 16), uint8_t(colors.ink >> 8), uint8_t(colors.ink)};
+        for (int i : {1, 2, 0}) {
+            auto item = styledButton(titles[i], colors, light, true);
+            auto caption = horizontal(8);
+            caption.Children().Append(render({settings::Kind::WindowIcon, {0, 0, 16, 16}, ink, 15, {}, icons[i]}));
+            caption.Children().Append(render({settings::Kind::WindowLabel, {0, 0, 58 * textScale, 20 * textScale},
+                                                 ink, 13 * textScale, titles[i]}));
+            item.Content(caption);
+            item.Width(42 + std::ceil(58 * textScale));
+            item.Height(std::max(30.f, 10 + std::ceil(20 * textScale)));
+            item.Padding({8, 0, 8, 0});
+            item.BorderThickness({});
+            item.HorizontalContentAlignment(H::Left);
+            if (i == selected) fixedBackground(item, brush(colors.fill));
+            x::Automation::AutomationProperties::SetItemStatus(item, i == selected ? L"Selected" : L"");
+            item.Click([choose, popup = winrt::make_weak(menu), i, selected](auto&&, auto&&) {
+                if (auto flyout = popup.get()) flyout.Hide();
+                if (i != selected) guardedTask("Window theme", [&] { choose(i); });
+            });
+            choices.Children().Append(item);
+        }
+    });
+    return menu;
+}
+
+void Window::themeMenu()
+{
+    themeFlyout = makeThemeFlyout(s.light, s.systemTheme,
+        [this, life = alive](settings::Mark mark) { return *life ? windowInk(std::move(mark)) : Image{nullptr}; },
+        [this, life = alive](int i) { if (*life) run("window:" + std::to_string(i)); });
+}
+
+void Window::showThemeMenu()
+{
+    if (s.confirm || !themeFlyout || !themeAnchor) return;
+    themeFlyout.ShowAt(themeAnchor);
 }
 
 void Window::stylePreview(int style, float progress)
 {
     auto& sample = samples[style];
     sample.progress = progress;
-    // A notch stays attached. Hybrid loses its shoulders as it floats down.
-    // Keep the distinct resting silhouettes from the original thumbnails.
-    const bool notch = style == 0;
-    float floating = notch ? 0.f : style == 1 ? 1.f : progress;
-    float width = notch ? std::lerp(106.f, 132.f, progress) : std::lerp(65.f, 106.f, progress);
-    float height = notch ? std::lerp(45.f, 64.f, progress) : std::lerp(16.f, 45.f, progress);
+    // All three styles share the compact and expanded dimensions.
+    // Notch stays attached and Hybrid loses its shoulders as it floats down.
+    float floating = style == 0 ? 0.f : style == 1 ? 1.f : progress;
+    float width = std::lerp(65.f, 106.f, progress);
+    float height = std::lerp(16.f, 45.f, progress);
     Rect body{(168 - width) / 2, 10 * floating, width, height};
     settings::Scene tile;
     using enum settings::Kind;

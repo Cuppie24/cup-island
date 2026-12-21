@@ -105,14 +105,18 @@ SettingsState SettingsProvider::pageState(bool light) const
     return s;
 }
 
-void SettingsProvider::setLightWindows(bool light)
+void SettingsProvider::setWindowAppearance(std::optional<bool> light)
 {
     if (!host_ || !hooks_.applyWindowTheme) return;
-    const auto& themes = tokens().themes;
-    auto it = std::find_if(themes.begin(), themes.end(), [light](const Theme& t) { return t.light == light; });
-    if (it == themes.end()) return;
-    pickWindowTheme(WindowThemeMode::Manual, it->name);
-    host_->save(kWindowThemeKey, "manual");
+    if (light) {
+        const auto& themes = tokens().themes;
+        auto it = std::find_if(themes.begin(), themes.end(), [light](const Theme& t) { return t.light == *light; });
+        if (it == themes.end()) return;
+        pickWindowTheme(WindowThemeMode::Manual, it->name);
+    } else {
+        pickWindowTheme(WindowThemeMode::System, windowThemeName_);
+    }
+    host_->save(kWindowThemeKey, windowThemeText(windowTheme_));
     host_->save(kWindowThemeNameKey, windowThemeName_);
 }
 
@@ -126,8 +130,8 @@ std::string SettingsProvider::pageAction(const std::string& message)
         press(P::kCentreIsland);
         return "Island centred";
     }
-    if (message == "logs") return hooks_.copyLogs && hooks_.copyLogs() ? "Logs copied" : "Couldn’t copy logs";
-    if (message == "check") press(P::kCheckUpdates);
+    if (message == "logs") press(P::kCopyLogs);
+    else if (message == "check") press(P::kCheckUpdates);
     else if (message == "install") press(P::kInstallUpdate);
     else if (message == "download") press(P::kDownloadUpdate);
     else if (message == "notes") press(P::kWhatsNew);
@@ -135,7 +139,6 @@ std::string SettingsProvider::pageAction(const std::string& message)
     else if (message == "releases" && hooks_.openPage) hooks_.openPage("https://github.com/Cuppie24/cup-island/releases");
     else if (message == "cancel") keysPressed(std::nullopt);
     else if (message == "resetkeys") {
-        if (shortcuts_ != defaultBindings()) beforeReset_ = shortcuts_;
         press(P::kResetShortcuts);
     } else if (message == "undokeys" && beforeReset_) {
         stopRecording();
@@ -172,8 +175,8 @@ std::string SettingsProvider::pageAction(const std::string& message)
         else if (key == "tabs" && value <= 1) press(P::kPickTabRow + arg);
         else if (key == "opacity" && value <= 2) press(P::kPickTransparency + arg);
         else if (key == "fade" && value <= 2) press(P::kPickFade + std::to_string(2 - value));
-        else if (key == "window" && value == 0) press(P::kPickWindowThemeMode + arg);
-        else if (key == "window" && (value == 1 || value == 2)) setLightWindows(value == 1);
+        else if (key == "window" && value == 0) setWindowAppearance(std::nullopt);
+        else if (key == "window" && (value == 1 || value == 2)) setWindowAppearance(value == 1);
         else if (key == "glass" && value <= 2) {
             if (hooks_.setGlassStyle) press(P::kPickGlass + arg);
             else if (value <= 1 && glass_ != bool(value)) press(P::kToggleGlass);

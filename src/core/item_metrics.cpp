@@ -97,6 +97,24 @@ float waveSwing()
     return t.progressHeight + 2 * std::max(t.progressWaveAmplitude, 0.0f);
 }
 
+float progressPinGap()
+{
+    const auto& t = tokens();
+    return t.progressPinWidth / 2 + t.progressPinGap;
+}
+
+float wavePhase(float clockTurns, float head, float pull, float shift)
+{
+    constexpr float turn = 6.2831853f;
+    const float turns = clockTurns + (pull * head - shift) / std::max(tokens().progressWaveLength, 1.f);
+    return turn * (turns - std::floor(turns));
+}
+
+float openButtonWidth(Vec2 size, float fraction)
+{
+    return std::lerp(std::min(size.x, size.y), size.x, fraction);
+}
+
 float waveHeight(bool seekable)
 {
     const Tokens& t = tokens();

@@ -78,6 +78,33 @@ inline constexpr const char* kLyricsSync = "lyricsSync"; // the page's sync butt
 inline constexpr const char* kLyricsList = "lyrics";
 } // namespace media_action
 
+// The live player and the Settings sample use the same speaker reveal.
+struct MediaVolumeHover {
+    bool open = false;
+    std::optional<Ms> deadline;
+
+    bool observe(bool over, Ms now, Ms delay)
+    {
+        if (!over) return close();
+        if (!open && !deadline) deadline = now + delay;
+        return false;
+    }
+    bool advance(Ms now)
+    {
+        if (!deadline || now < *deadline) return false;
+        deadline.reset();
+        open = true;
+        return true;
+    }
+    bool close()
+    {
+        deadline.reset();
+        const bool changed = open;
+        open = false;
+        return changed;
+    }
+};
+
 Content nowPlayingContent(const NowPlaying& media);
 
 // The card as a page of the song's lyrics (decision 180): a back arrow, the song's name and

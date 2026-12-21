@@ -72,6 +72,9 @@ struct WindowScene {
 WindowScene windowLayout(const OpenWindow& window, Vec2 size, float scroll, Ms now, const MeasureText& measure = {},
                          const WindowTyping* typing = nullptr, bool maximized = false);
 
+// Add the theme control immediately left of Minimize and return its client-pixel frame.
+Rect addWindowThemeButton(WindowScene& scene, Glyph glyph);
+
 // The host's own buttons in the title bar.
 inline constexpr const char* kWindowMinimize = "window.minimize";
 inline constexpr const char* kWindowMaximize = "window.maximize"; // maximizable windows (WindowSpec): as big as the screen, or back

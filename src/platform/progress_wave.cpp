@@ -255,9 +255,9 @@ void lieDown(Compositor const& c, WaveParts& wave, bool atOnce, WaveHead head)
         phase = settling * risen;
     } else if (wave.runs) {
         float clock = fraction(static_cast<float>((since - wave.rise).count()) / static_cast<float>(t.progressWavePeriod.count()));
-        phase += kTurn * fraction(clock + (wave.pull * head.at - wave.shift) / std::max(t.progressWaveLength, 1.0f));
+        phase += wavePhase(clock, head.at, wave.pull, wave.shift);
     } else {
-        phase += kTurn * fraction((wave.pull * head.at - wave.shift) / std::max(t.progressWaveLength, 1.0f));
+        phase += wavePhase(0, head.at, wave.pull, wave.shift);
     }
     // From there to flat, both ends given (decision 008): the ripples run on at their speed as
     // the swing dies away, as they did while it rose.

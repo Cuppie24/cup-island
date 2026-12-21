@@ -89,6 +89,7 @@ const wchar_t* codepoint(Glyph glyph)
     case Glyph::Home: return L"\uE80F";
     case Glyph::Eye:
     case Glyph::EyeOff: return L"\uE890"; // View
+    case Glyph::SystemTheme: return L"\uE7F4"; // Monitor
     case Glyph::Sun: return L"\uE706";  // Brightness
     case Glyph::Moon: return L"\uE708"; // QuietHours (crescent)
     case Glyph::Copy: return L"\uE8C8";
@@ -660,12 +661,12 @@ namespace {
 // and top looked thicker than its right and bottom.
 IconWeight iconWeight; // setIconWeight(): the UI thread's only
 
-bool paintCheckbox(ID2D1DeviceContext* dc, Glyph glyph, float fontSize, Vec2 size, const Color& color)
+bool paintCheckbox(ID2D1DeviceContext* dc, Glyph glyph, float fontSize, Vec2 size, const Color& color, float stroke)
 {
     if (glyph != Glyph::Unchecked && glyph != Glyph::Checked) return false;
     float w = std::max(1.0f, std::round(fontSize / 16));               // the stroke: one pixel at 100%
     // A window's: heavier, beside a semibold title (decision 221). Its outer edge stays on whole pixels.
-    if (iconWeight.checkboxStroke != 1) w = std::max(1.0f, iconWeight.checkboxStroke * fontSize / 16);
+    if (stroke != 1) w = std::max(1.0f, stroke * fontSize / 16);
     float side = std::round(fontSize * 14 / 16);                       // the font's box: 14 of its 16
     float x = std::floor((size.x - side) / 2), y = std::floor((size.y - side) / 2);
     float r = std::round(fontSize * 3 / 16);
@@ -744,14 +745,30 @@ bool paintSolid(ID2D1DeviceContext* dc, Glyph glyph, float side, Vec2 size, cons
 
 void setIconWeight(IconWeight weight) { iconWeight = weight; }
 
-void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color, bool precise, bool designSize)
+void paintWindowIcon(ID2D1DeviceContext* dc, IDWriteFactory* dw, wchar_t code, float fontSize, Vec2 size, Color ink)
 {
+    const float stroke = 2 * tokens().windowIconEmbolden * fontSize;
+    if (paintHeavyIcon(dc, dw, iconFamily(dw), code, fontSize, std::nullopt, brushOf(dc, ink).get(), stroke, size)) return;
+    auto fmt = format(dw, iconFamily(dw), fontSize, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
+    drawString(dc, dw, fmt.get(), std::wstring(1, code), size, ink);
+}
+
+void paintWindowLabel(ID2D1DeviceContext* dc, IDWriteFactory* dw, const std::string& label, float fontSize, Vec2 size, Color ink)
+{
+    auto fmt = format(dw, textFamily(dw, fontSize), fontSize, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING);
+    drawString(dc, dw, fmt.get(), widen(label), size, ink);
+}
+
+void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color,
+                bool precise, bool designSize, std::optional<IconWeight> weight)
+{
+    const auto chosenWeight = weight.value_or(iconWeight);
     if (glyph == Glyph::EyeOff) {
         float d = std::min(size.x, size.y) * 0.36f;
         dc->DrawLine({ size.x / 2 - d, size.y / 2 - d }, { size.x / 2 + d, size.y / 2 + d }, brushOf(dc, color).get(), d * 0.22f);
     }
     if (paintSolid(dc, glyph, fontSize, size, color)) return;
-    if (paintCheckbox(dc, glyph, fontSize, size, color)) return;
+    if (paintCheckbox(dc, glyph, fontSize, size, color, chosenWeight.checkboxStroke)) return;
     if (glyph == Glyph::Grip) { // a card's drag handle: one rounded line (decision 134), not the icon font's two bars
         const Tokens& t = tokens();
         float w = std::min(size.x, t.windowDragLineWidth), h = std::min(size.y, t.windowDragLineThickness);
@@ -799,7 +816,7 @@ void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float f
     // A window's icon, heavier (decisions 221, 222): its outline filled and stroked, so its lines grow
     // by `embolden` of its size on each side. Not the title bar's small glyphs, an emoji, or the pin's
     // two layers. Drawn a few times side by side instead, its edges piled up and came out stepped.
-    float stroke = 2 * iconWeight.embolden * fontSize;
+    float stroke = 2 * chosenWeight.embolden * fontSize;
     if (stroke > 0 && !emoji && fontSize >= 12 && glyph != Glyph::Pinned) {
         DWRITE_TEXT_METRICS box{};
         DWRITE_LINE_METRICS line{};

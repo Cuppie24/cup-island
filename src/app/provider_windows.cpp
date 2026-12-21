@@ -21,6 +21,7 @@
 #include "platform/provider_window.h"
 #include "platform/settings_surface.h"
 #include "providers/system/settings_window.h"
+#include "providers/pomodoro/pomodoro_card.h"
 #include "platform/stay_on_top.h"
 #include "platform/text_format.h"
 #include "providers/own_apps.h"
@@ -45,6 +46,8 @@ struct Shown {
     WindowKey key;
     std::unique_ptr<platform::ProviderWindow> window;
     std::unique_ptr<platform::SettingsSurface> settings;
+    std::unique_ptr<platform::ThemePopup> timerTheme;
+    Rect themeFrame{};
     std::uint64_t raised = 0; // OpenWindow::raised last acted on
     std::uint64_t focusRequest = 0; // WindowContent::focusRequest last acted on (decision 134)
     std::string page;         // the page laid out: a new one starts at its top
@@ -99,9 +102,9 @@ void guarded(const char* what, const std::function<void()>& work)
 // painting: what a click routes may redraw the island at once, in its own.
 struct WindowColours {
     std::optional<Tokens> island;
-    WindowColours()
+    explicit WindowColours(const Tokens* own = windowTokens())
     {
-        if (const Tokens* own = windowTokens()) {
+        if (own) {
             island = tokens();
             setTokens(*own);
         }
@@ -194,12 +197,19 @@ void relayout(Shown& s)
         chrome.key = w->key;
         chrome.spec = w->spec;
         chrome.content.title = w->content.title;
+        if (!w->dialog) chrome.toasts = w->toasts;
         s.scene = windowLayout(chrome, s.window->clientSize(), 0, now, g_hooks.measure, nullptr, maximized);
+        s.scene.toastUntil = toastsEnd(w->toasts);
         auto data = g_hooks.settingsState(pale(windowColours().islandColor));
-        data.confirm = bool(w->dialog);
-        s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));
+        data.confirm = w->dialog;
+        const auto glyph = data.systemTheme ? Glyph::SystemTheme : data.light ? Glyph::Sun : Glyph::Moon;
+        s.settings->sync(addWindowThemeButton(s.scene, glyph), std::move(data));
+        s.settings->syncToasts(s.scene.pane, s.scene.toasts);
         WindowColours colours;
+        s.window->setClientPaper(s.settings->paperColor());
         s.window->draw(s.scene, now);
+        const auto end = s.scene.toastUntil;
+        s.window->armTick(end ? std::optional<Ms>(std::max(*end - now, Ms{1})) : std::nullopt);
         showHover(s);
         return;
     }
@@ -228,15 +238,11 @@ void relayout(Shown& s)
     // A chip's wheel (decision 213): over its chip, at the option it has picked; a question, or the chip gone or dim, closes it.
     if (s.wheel && !s.drag) s.scene.wheel = placeWheel(s.scene, *s.wheel);
     if (!s.scene.wheel) s.wheel.reset(), s.wheelRest = 0;
-    if (!s.settings && g_hooks.lightWindows && !s.scene.chrome.empty()) {
-        // Other app windows share the same preference as the Settings sidebar.
-        Placed theme = s.scene.chrome.front();
-        theme.key = "chrome/theme/0";
-        theme.frame.x -= theme.frame.width;
-        theme.hitFrame = theme.frame;
-        theme.item = Button{ .glyph = pale(windowColours().islandColor) ? Glyph::Moon : Glyph::Sun,
-                             .actionId = "window.theme", .compact = true };
-        s.scene.chrome.push_back(std::move(theme));
+    if (g_hooks.setWindowAppearance) {
+        const bool light = pale(windowColours().islandColor);
+        const auto glyph = s.timerTheme ? (g_hooks.systemTheme() ? Glyph::SystemTheme : light ? Glyph::Sun : Glyph::Moon)
+                                        : (light ? Glyph::Moon : Glyph::Sun);
+        s.themeFrame = addWindowThemeButton(s.scene, glyph);
     }
     s.scroll = s.scene.scroll;
     {
@@ -394,6 +400,18 @@ void rightClick(Shown& s, Vec2 p)
     showHover(s);
 }
 
+void changeTheme(Shown& s)
+{
+    if (s.settings) return s.settings->showThemeMenu();
+    if (!g_hooks.setWindowAppearance || s.scene.dialog) return;
+    const bool light = pale(windowColours().islandColor);
+    if (!s.timerTheme) return g_hooks.setWindowAppearance(!light);
+    s.timerTheme->show(s.window->hwnd(), *g_hooks.device, s.themeFrame, light, g_hooks.systemTheme(), [](int mode) {
+        g_hooks.setWindowAppearance(mode == 0 ? std::nullopt : std::optional<bool>{mode == 1});
+        syncWindows(); // System and an explicit choice can resolve to the same palette.
+    });
+}
+
 void act(Shown& s, const WindowHit& hit)
 {
     ProviderRegistry& registry = *g_hooks.registry;
@@ -408,9 +426,7 @@ void act(Shown& s, const WindowHit& hit)
         break;
     case WindowPart::Page: registry.windowPageShown(s.key, hit.page); break;
     case WindowPart::Close: registry.windowClosed(s.key); break;
-    case WindowPart::Theme:
-        if (g_hooks.lightWindows) g_hooks.lightWindows(!pale(windowColours().islandColor));
-        break;
+    case WindowPart::Theme: changeTheme(s); break;
     case WindowPart::Minimize: s.window->minimize(); break;
     case WindowPart::Maximize: s.window->toggleMaximized(); break;
     case WindowPart::Caption:
@@ -444,6 +460,8 @@ void key(const WindowKey& id, WPARAM vk)
     ProviderRegistry& registry = *g_hooks.registry;
     bool ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0, alt = GetKeyState(VK_MENU) < 0;
     if (alt) return; // Alt's keys are Windows' (Alt+Space, Alt+F4)
+    if (ctrl && vk == 'T' && (s->timerTheme || s->settings) && !s->menu && !s->wheel && !s->drag)
+        return changeTheme(*s);
     if (vk == VK_ESCAPE && cancelDrag(*s)) return; // carrying something: Esc puts it back (decision 129)
     // A card's menu (decision 142) takes the keys while it's open, as the island's does (decision 086).
     if (s->menu) {
@@ -808,6 +826,8 @@ void openWindowFor(const OpenWindow& w)
     // once that's committed: shown first, it flashed what was behind it.
     WindowKey key = w.key;
     bool onTop = w.spec.keepOnTop;
+    if (key.providerId == "pomodoro" && key.windowId == kPomodoroWindowId && g_hooks.systemTheme)
+        s.timerTheme = std::make_unique<platform::ThemePopup>();
     if (key.providerId == kSettingsPanelId && key.windowId == kSettingsWindowId && g_hooks.settingsState) {
         s.settings = std::make_unique<platform::SettingsSurface>(
             s.window->hwnd(), *g_hooks.device, s.window->root(),
@@ -825,7 +845,11 @@ void openWindowFor(const OpenWindow& w)
                 std::string reply = g_hooks.settingsAction(msg);
                 syncWindows();
                 return reply;
+            },
+            [key](Toast toast) {
+                if (g_hooks.registry) g_hooks.registry->postWindowToast(key, std::move(toast));
             });
+        guarded("Settings toast overlay", [&] { s.window->raiseToastsAboveChildren(); });
     }
     auto draw = [key, onTop] {
         guarded("drawing a new window", [&] {
@@ -850,7 +874,9 @@ void applyWindows()
     for (const auto& [key, s] : g_shown)
         if (!findWindow(windows, key)) gone.push_back(key);
     for (const WindowKey& key : gone) {
-        rememberPlace(*g_shown[key]);
+        auto& closing = *g_shown[key];
+        if (closing.settings) ShowWindow(closing.window->hwnd(), SW_HIDE);
+        rememberPlace(closing);
         g_shown.erase(key); // its window is destroyed with it
         platform::logLine("window closed: %s", placeKey(key).c_str());
     }
@@ -896,6 +922,18 @@ void refreshWindows()
 {
     if (g_drawnFor && *g_drawnFor == windowColours()) return; // the island's changed, not theirs (a cover, in their own theme)
     bool coloursOnly = g_drawnFor && onlyColorsDiffer(*g_drawnFor, windowColours());
+    if (g_drawnFor && !windowColours().reducedMotion && pale(g_drawnFor->islandColor) != pale(windowColours().islandColor)) {
+        for (auto& [key, s] : g_shown) {
+            if (!s->timerTheme) continue;
+            guarded("Timer theme reveal", [&] {
+                Tokens previous = *g_drawnFor;
+                previous.reducedMotion = true;
+                previous.contentFadeDuration = Ms{0};
+                WindowColours colours(&previous);
+                s->window->beginThemeReveal(s->themeFrame, g_hooks.now());
+            });
+        }
+    }
     g_drawnFor = windowColours();
     for (auto& [key, s] : g_shown) {
         {

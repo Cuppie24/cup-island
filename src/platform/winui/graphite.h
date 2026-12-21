@@ -61,7 +61,6 @@ inline winrt::hstring str(const std::string& text)
 }
 Brush brush(unsigned rgb, uint8_t a = 255);
 Label label(const std::string& text, unsigned ink, double size = 14, int weight = 400);
-ui::FontIcon glyph(int code, unsigned ink, double size = 16);
 Stack horizontal(double spacing = 0);
 void show(Element const& e, bool visible);
 void name(Element const& e, const std::string& text);
@@ -75,7 +74,14 @@ struct Surface
     Bitmap source{nullptr};
     int width = 0, height = 0;
     std::uint64_t generation = 0;
-    void draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part, float scale);
+    void draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part,
+              float scale, bool windowText = false);
+};
+
+struct ControlInk {
+    winrt::weak_ref<Image> image;
+    settings::Mark mark; // measured in DIPs before it is rasterized
+    Surface surface;
 };
 
 struct StyleSample
@@ -87,6 +93,10 @@ struct StyleSample
     float progress = 0;
 };
 
+Button styledButton(const std::string& text, const Palette& colors, bool light, bool quiet);
+void paintControlInk(GraphicsDevice& device, SettingsPaint& paint, float dpi, ControlInk& ink, const Image& image);
+ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings::Mark)> render,
+                            std::function<void(int)> choose);
 void ensureRuntime();
 void shutdownRuntime();
 
@@ -95,6 +105,7 @@ struct Window
     HWND parent;
     GraphicsDevice& device;
     SettingsSurface::Action act;
+    SettingsSurface::Notice notice;
     SettingsPaint paint;
     SettingsMedia audio;
     settings::Scene scene;
@@ -108,15 +119,29 @@ struct Window
     Grid stage, root{nullptr}, left{nullptr};
     ui::ScrollViewer scroll{nullptr};
     Stack panel{nullptr};
-    Image picture{nullptr}, band{nullptr};
-    Button music{nullptr}, mode{nullptr}, hideKeys{nullptr};
-    Label toast{nullptr};
-    Surface art, strip;
+    Image picture{nullptr}, band{nullptr}, musicIcon{nullptr};
+    Button music{nullptr}, hideKeys{nullptr};
+    ui::Border themeAnchor{nullptr};
+    ui::Flyout themeFlyout{nullptr};
+    Rect themeFrame{};
+    wf::Point themeCentre() const
+    {
+        // The caption sits above the XAML island. Convert client pixels to island DIPs.
+        return {(themeFrame.x + themeFrame.width / 2 - viewport.X) / dpi, -themeFrame.height / (2 * dpi)};
+    }
+    Label musicCaption{nullptr};
+    ui::Canvas toastCanvas{nullptr};
+    std::map<std::uint64_t, ui::Border> toastTargets;
+    Surface art, strip, musicSymbol;
     std::array<std::vector<settings::Mark>, 2> painted;
     float paintedDpi = 0;
     std::array<StyleSample, 3> samples;
+    std::vector<ControlInk> controlInk;
+    std::uint64_t inkGeneration = 0;
+    float lastIconEmbolden = -1, lastTextContrast = -1;
     winrt::event_token rendering{};
     bool previewDirty = false;
+    bool volumeDirty = false;
     Palette colors = night;
     std::vector<std::function<void()>> bindings;
     std::array<Button, 6> tabs{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
@@ -125,30 +150,40 @@ struct Window
     ui::ContentDialog question{nullptr};
     bool ready = false, shown = true, updating = false, seeking = false;
     float dpi = 1;
-    Ms revealEnd{}, toastEnd{};
+    Ms revealEnd{};
     std::string lastDark, lastLight, down;
     Vec2 pressAt;
+    float positionBeforeDrag = 0;
+    static constexpr float defaultAudibleVolume = .45f;
+    float lastAudibleVolume = defaultAudibleVolume;
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
-    Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action);
+    Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action,
+           SettingsSurface::Notice post = {});
     ~Window();
-    void sync(int top, SettingsState state);
+    void sync(Rect themeButton, SettingsState state);
     void updateMinimum(int top, float displayScale);
     void visible(bool value);
     void build(bool reveal);
     void navigate(int index, bool animate = true);
     void update();
     void run(std::string message);
-    void notify(const std::string& message);
+    void notify(std::string message, ToastKind kind = ToastKind::Neutral);
+    void syncToasts(Rect pane, const std::vector<ToastScene>& toasts);
     void confirm();
     void frame(bool full = false);
     void schedule();
     void requestPreview();
     void renderMotion();
     void preview();
+    void updateMusicButton();
     void playback(const std::string& action);
     void stylePreview(int style, float progress);
     void hoverStyle(int style, bool enter);
     void themeMenu();
+    void showThemeMenu();
+    Image glyph(int code, unsigned ink, float size = 16);
+    Image windowInk(settings::Mark mark);
+    void drawControlInk(ControlInk& ink, const Image& image);
     Button button(const std::string& text, const std::string& action, bool quiet = false);
     Grid row(std::string title, std::string detail, const Element& control, const std::string& key = {});
     void heading(const std::string& title, const std::string& key = {});

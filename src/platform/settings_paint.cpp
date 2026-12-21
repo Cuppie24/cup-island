@@ -3,6 +3,7 @@
 #include "platform/element_painting.h"
 #include "core/item_metrics.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace cup::platform {
@@ -34,20 +35,26 @@ winrt::com_ptr<ID2D1Bitmap1> upload(ID2D1DeviceContext* dc, const ImageData& dat
 
 const ImageData& SettingsPaint::image(int id)
 {
-    if (!images_.contains(id)) images_[id] = settingsImage(id);
-    return images_.at(id);
+    // Embedded originals are immutable and shared by consecutive Settings
+    // windows. Only the D2D bitmap copies belong to the graphics device.
+    static std::map<int, ImageData> images;
+    auto it = images.find(id);
+    return it != images.end() ? it->second : images.emplace(id, settingsImage(id)).first->second;
 }
 
 void SettingsPaint::picture(ID2D1DeviceContext* dc, const Mark& mark)
 {
     auto& bmp = bitmaps_[mark.style];
     if (!bmp && mark.style == styleWallpaper) {
-        auto mountains = image(306);
-        auto& pixels = mountains.bgra;
-        for (size_t i = 0; i < pixels.size(); i += 4) {
-            auto gray = uint8_t((19 * pixels[i] + 183 * pixels[i + 1] + 54 * pixels[i + 2]) / 256);
-            pixels[i] = pixels[i + 1] = pixels[i + 2] = gray;
-        }
+        static const auto mountains = [] {
+            auto gray = image(306);
+            auto& pixels = gray.bgra;
+            for (size_t i = 0; i < pixels.size(); i += 4) {
+                auto y = uint8_t((19 * pixels[i] + 183 * pixels[i + 1] + 54 * pixels[i + 2]) / 256);
+                pixels[i] = pixels[i + 1] = pixels[i + 2] = y;
+            }
+            return gray;
+        }();
         bmp = upload(dc, mountains);
     }
     if (!bmp) bmp = upload(dc, image(mark.style));
@@ -173,18 +180,23 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
             }
             brush->SetColor(color(m.color));
             if (m.kind == Kind::Box) dc->FillRoundedRectangle({bounds(r), m.size, m.size}, brush.get());
+            if (m.kind == Kind::OpenButton) dc->FillRoundedRectangle({bounds(r), m.size * m.value, m.size}, brush.get());
             if (m.kind == Kind::Clip) clip(dc, outline(r, m.size, m.value).get());
             if (m.kind == Kind::Picture) picture(dc, m);
             if (m.kind == Kind::Label) dc->DrawTextLayout({r.x, r.y}, label(m), brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            if (m.kind == Kind::WindowIcon) paintWindowIcon(dc, device_.dwrite(), static_cast<wchar_t>(m.style), m.size, {r.width, r.height}, m.color);
+            if (m.kind == Kind::WindowLabel) paintWindowLabel(dc, device_.dwrite(), m.text, m.size, {r.width, r.height}, m.color);
             if (m.kind == Kind::CardGlyph || m.kind == Kind::CardText) {
                 D2D1::Matrix3x2F previous;
                 dc->GetTransform(&previous);
-                float factor = m.kind == Kind::CardText ? m.size : 1.f;
+                float factor = m.kind == Kind::CardText ? m.size : 1.f / scale;
                 dc->SetTransform(D2D1::Matrix3x2F::Scale(factor, factor) * D2D1::Matrix3x2F::Translation(r.x, r.y) * previous);
                 Vec2 size{r.width / factor, r.height / factor};
-                if (m.kind == Kind::CardGlyph) paintGlyph(dc, device_.dwrite(), static_cast<Glyph>(m.style), m.size, size, m.color, m.value > 0);
+                if (m.kind == Kind::CardGlyph)
+                    paintGlyph(dc, device_.dwrite(), static_cast<Glyph>(m.style), m.size * scale, size, m.color, m.value > 0, false, IconWeight{});
                 else {
-                    Text text{.value = m.text, .style = static_cast<TextStyle>(m.style), .centred = m.value > 0};
+                    Text text{.value = m.text, .style = static_cast<TextStyle>(m.style),
+                              .alignEnd = m.value == 2, .centred = m.value == 1};
                     paintText(dc, device_.dwrite(), text, size, m.color);
                 }
                 dc->SetTransform(previous);
@@ -193,23 +205,42 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
                 if (m.style) lens(dc, m, page.preview, page.previewScale);
                 dc->FillGeometry(outline(r, m.size, m.value).get(), brush.get());
             }
-            if (m.kind == Kind::Glow || m.kind == Kind::Shine) {
-                bool glow = m.kind == Kind::Glow;
+            if (m.kind == Kind::Glow || m.kind == Kind::GlowEdge || m.kind == Kind::Shine) {
                 auto clear = color(settings::alpha(m.color, 0));
-                D2D1_GRADIENT_STOP stops[] = {{0, glow ? clear : color(m.color)}, {.38f, clear}, {.62f, clear}, {1, color(m.color)}};
+                std::array<D2D1_GRADIENT_STOP, kGlowStops> stops{};
+                UINT count = 4;
+                if (m.kind == Kind::Glow) {
+                    count = kGlowStops;
+                    for (UINT i = 0; i < count; ++i) {
+                        const float down = float(i) / (count - 1);
+                        stops[i] = {down, color(settings::alpha(m.color, glowFade(m.size, 1 - down)))};
+                    }
+                }
+                else if (m.kind == Kind::GlowEdge) {
+                    count = 2;
+                    stops[0] = {.4f, clear};
+                    stops[1] = {1, color(m.color)};
+                }
+                else {
+                    stops[0] = {0, color(m.color)};
+                    stops[1] = {.38f, clear};
+                    stops[2] = {.62f, clear};
+                    stops[3] = {1, color(m.color)};
+                }
                 winrt::com_ptr<ID2D1GradientStopCollection> colors;
-                winrt::check_hresult(dc->CreateGradientStopCollection(stops, 4, colors.put()));
+                winrt::check_hresult(dc->CreateGradientStopCollection(stops.data(), count, colors.put()));
                 winrt::com_ptr<ID2D1LinearGradientBrush> light;
-                auto gradient = D2D1::LinearGradientBrushProperties({r.x, r.y}, {r.x + (glow ? 0 : r.width), r.y + r.height});
+                auto gradient = D2D1::LinearGradientBrushProperties({r.x, r.y}, {r.x + (m.kind == Kind::Shine ? r.width : 0), r.y + r.height});
                 winrt::check_hresult(dc->CreateLinearGradientBrush(gradient, colors.get(), light.put()));
-                if (glow) dc->FillRectangle(bounds(r), light.get());
+                if (m.kind == Kind::Glow) dc->FillRectangle(bounds(r), light.get());
                 else dc->DrawGeometry(outline(r, m.size, m.value).get(), light.get(), 1.1f);
             }
             if (m.kind == Kind::Wave) {
                 float middle = r.y + r.height / 2;
                 if (m.value <= 0) dc->FillRoundedRectangle({bounds(r), 2, 2}, brush.get());
                 else {
-                    float phase = 6.2831853f * m.style / std::max(1.f, float(tokens().progressWavePeriod.count()));
+                    float clock = m.style / std::max(1.f, float(tokens().progressWavePeriod.count()));
+                    float phase = wavePhase(clock, r.width / m.size);
                     auto points = wavePoints(r.width / m.size, 0, phase, m.value);
                     if (points.empty()) continue;
                     winrt::com_ptr<ID2D1PathGeometry> line;

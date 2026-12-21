@@ -1,11 +1,13 @@
 #pragma once
 #include "core/motion.h"
+#include "providers/media/now_playing.h"
 
 #include <array>
 #include <map>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cup {
@@ -26,7 +28,8 @@ struct SettingsState {
     bool reducePreview = false;
     bool light = true, systemTheme = false, idle = true, wave = true, cover = false, compact = false, start = false;
     bool undo = false, checking = false, canCheck = false, notes = false, installing = false;
-    bool mandatory = false, download = false, confirm = false;
+    bool mandatory = false, download = false;
+    std::optional<Dialog> confirm;
     std::string themeName, note, version, status, offer, problem;
     std::vector<std::string> keys, defaults;
     std::vector<SettingNotice> notices;
@@ -38,11 +41,15 @@ enum class Kind
 {
     Box,
     Label,
+    WindowIcon,
+    WindowLabel,
     Picture,
     Clip,
     EndClip,
     Lens,
     Glow,
+    GlowEdge,
+    OpenButton,
     CardGlyph,
     CardText,
     Wave,
@@ -82,7 +89,7 @@ struct Scene {
     SettingsState state;
     int page = 1, track = 0;
     bool open = true, playing = false, muted = false, repeat = false, shuffle = false;
-    bool session = false, moving = false;
+    bool session = false, previewHidden = false, moving = false;
     std::optional<Vec2> pointer;
     IslandState idleIsland;
     void layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDip = 1);
@@ -90,7 +97,10 @@ struct Scene {
     void settingChanged(const SettingsState& next);
     bool reduced() const { return state.reducePreview || tokens().reducedMotion; }
     float position = 0, duration = 306.5f;
-    std::string hover;
+    float volume = .45f;
+    MediaVolumeHover volumeHover;
+    float playerFraction(std::string_view action, float x) const;
+    std::string pressed;
     Ms now{};
     std::map<std::string, Tween> tweens;
     std::array<Slice, static_cast<std::size_t>(Part::Count)> slices{};
@@ -104,7 +114,7 @@ struct Scene {
     std::size_t firstPlayback = 0, lastPlayback = 0;
     void updatePlayback(Ms time);
     std::array<std::optional<CoverTint>, 2> tints;
-    float animate(const std::string& id, float value, int milliseconds = 175);
+    float animate(const std::string& id, float value, int milliseconds = 175, std::optional<Bezier> curve = std::nullopt);
     void hero(Rect r);
     std::string hit(Vec2 p) const;
     bool needsFrames() const;
@@ -115,16 +125,21 @@ struct Scene {
 
   private:
     float panelScale = 1;
-    std::array<cup::Scene, 3> music;
+    std::array<cup::Scene, 4> music;
+    const cup::Scene& visiblePlayer() const;
+    cup::Scene playerInput;
     int layoutKey = -1, previousGlass = 0;
     float mediaScale = 1;
     void prepareMusic();
-    void drawPlayer(Vec2 centre, float scale, Color title, Color fill, Color accent, bool glass, float reveal);
+    void drawPlayer(Vec2 centre, float scale, Color title, Color fill, Color accent, int glass, float reveal);
+    Rect volumePill{}, volumeTrack{}, shuffleIcon{};
     Motion motion{};
     Rect from{}, to{};
     Ms started{}, revealDelay{};
     std::string palette;
-    Color album{}, progress{}, base{};
+    GlowLook albumGlow{{0, 0, 0, 0}};
+    bool albumApplied = false;
+    Color progress{}, base{};
 };
 // Physical pixels needed for the full-size player, its flares and floating gap.
 Vec2 panelIslandExtent();

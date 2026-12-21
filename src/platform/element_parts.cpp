@@ -1,5 +1,6 @@
 #include "platform/element_parts.h"
 
+#include "core/item_metrics.h"
 #include "core/waveform.h"
 #include "platform/effects.h"
 #include "platform/log.h"
@@ -165,7 +166,7 @@ void unroll(Compositor const& c, Visual const& visual, Vec2 size, wfn::float3 at
         return;
     }
     // Scaled about its middle, its left end would move: its offset goes with it, on the same curve (as resizeFrom).
-    wfn::float3 folded{ std::min(1.0f, size.y / size.x), 1.0f, 1.0f }, whole{ 1.0f, 1.0f, 1.0f };
+    wfn::float3 folded{ openButtonWidth(size, 0) / size.x, 1.0f, 1.0f }, whole{ 1.0f, 1.0f, 1.0f };
     wfn::float3 foldedAt{ at.x - size.x / 2 * (1 - folded.x), at.y, 0.0f };
     Ms duration = atLeast1(t.openButtonDuration);
     auto batch = c.CreateScopedBatch(CompositionBatchTypes::Animation);
@@ -229,7 +230,7 @@ ProgressParts createProgress(Compositor const& c, Vec2 frame, const Color& accen
         parts.wave.visual.Offset({ x, 0.0f, 0.0f });
         parts.visual.Children().InsertAtTop(parts.wave.visual);
         // The track starts past the head, and past the knob with a little gap if there is one.
-        float gap = parts.pinned ? t.progressPinWidth / 2 + t.progressPinGap : 0.0f;
+        float gap = parts.pinned ? progressPinGap() : 0.0f;
         auto start = c.CreateExpressionAnimation(L"Vector2(Min(fill.Offset.X + fill.Size.X + gap, fill.Offset.X + width), fill.Offset.Y)");
         start.SetReferenceParameter(L"fill", fill);
         start.SetScalarParameter(L"gap", gap);

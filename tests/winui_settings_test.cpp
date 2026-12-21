@@ -1,6 +1,7 @@
 // CTest runs the actual, unpackaged executable so the manifest, runtime,
 // resources and both UI queues are the same as when the gear is clicked.
 #include "platform/winui/graphite.h"
+#include "platform/element_painting.h"
 #include "platform/provider_window.h"
 #include "platform/render_layer.h"
 #include "providers/system/settings_provider.h"
@@ -49,16 +50,16 @@ void settle(graphite::Window& window, const std::function<bool()>& ready)
 void checkHeader(graphite::Window& window)
 {
     using namespace graphite;
-    auto logo = window.mode.Parent().as<Grid>().Children().GetAt(0).as<Stack>();
+    auto header = window.root.Children().GetAt(0).as<Grid>();
+    auto logo = header.Children().GetAt(0).as<Stack>();
     auto title = logo.Children().GetAt(1).as<Label>();
     auto origin = title.TransformToVisual(window.root).TransformPoint({0, 0});
-    auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
     auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
+    auto anchor = window.themeAnchor.TransformToVisual(window.root).TransformPoint({0, 0});
     if (title.Text() != L"Cup Island" || logo.Visibility() != x::Visibility::Visible || title.ActualWidth() <= 0 ||
-        origin.X < 0 || origin.X + title.ActualWidth() > pos.X || pos.X + window.mode.ActualWidth() > firstTab.X ||
-        window.mode.ActualWidth() < 32 || window.mode.ActualWidth() > 36 || window.mode.ActualHeight() > 36 ||
-        window.mode.Background().as<Brush>().Color().A || !window.mode.IsHitTestVisible())
-        throw std::runtime_error("Missing app name or misplaced Settings theme switch");
+        origin.X < 0 || origin.X + title.ActualWidth() > firstTab.X || header.Children().Size() != 2 ||
+        std::abs(anchor.X - window.themeCentre().X) > 1 || anchor.Y != 0 || window.themeCentre().Y >= 0)
+        throw std::runtime_error("Misplaced Settings header or title-bar theme menu");
 }
 
 void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
@@ -71,7 +72,8 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     test::PanelHost storage;
     storage.store[SettingsProvider::kStyleKey] = "floating";
     storage.store[SettingsProvider::kThemeKey] = "Graphite";
-    SettingsProvider provider({.captureKeys = [](bool) {},
+    SettingsProvider provider({.copyLogs = [] { return true; },
+                               .captureKeys = [](bool) {},
                                .version = "1.0",
                                .checkForUpdates = [](auto done) { done(CheckOutcome::UpToDate, ""); },
                                .setCoverColours = [](bool) {},
@@ -84,18 +86,33 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     ProviderWindow host;
     const auto& spec = storage.windowSpec.value();
     graphite::Window* client = nullptr;
+    auto themeFrame = [&] {
+        OpenWindow chrome;
+        chrome.spec = spec;
+        auto scene = windowLayout(chrome, host.clientSize(), 0, Ms{0});
+        return addWindowThemeButton(scene, Glyph::SystemTheme);
+    };
     if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, spec.minSize.value(), false,
                      spec.resizable, spec.maximizable, {.onResized = [&](Vec2) {
-                         if (client) client->sync(36, provider.pageState(light));
+                         if (client) client->sync(themeFrame(), provider.pageState(light));
                      }}))
         throw std::runtime_error("could not create the Settings host");
     std::string answer;
     graphite::Window window(host.hwnd(), device, host.root(), [&](const std::string& command) {
-        if (command == "cancel" || command == "confirm") answer = command;
+        if (command == "cancel" || command == "confirm") {
+            answer = command;
+            if (!storage.questions.empty()) {
+                auto question = std::move(storage.questions.back());
+                storage.questions.pop_back();
+                if (command == "confirm") provider.onAction({provider.id(), {}, question.confirmAction, 0, {}, kSettingsWindowId});
+                return std::string{};
+            }
+        }
         return provider.pageAction(command);
     });
-    auto sync = [&] { window.sync(36, provider.pageState(light)); };
+    auto sync = [&] { window.sync(themeFrame(), provider.pageState(light)); };
     client = &window;
+    host.raiseToastsAboveChildren();
     auto waitForLayout = [&] {
         settle(window, [&] {
             return window.stage.XamlRoot() && window.art.source && window.panel.ActualHeight() > 0 && IsWindowVisible(host.hwnd()) &&
@@ -108,6 +125,11 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     if (light) SetWindowPos(host.hwnd(), nullptr, 0, 0, 720, 600, SWP_NOZORDER);
     std::fprintf(stderr, "Showing Settings\n");
     host.drawThenShow(sync);
+    waitForLayout();
+    if (!window.scene.session || !window.scene.playing || window.scene.volume != 0)
+        throw std::runtime_error("Settings did not start the preview sample at zero volume");
+    settle(window, [&] { return window.scene.position >= .15f; });
+    window.run("session");
     for (int page = 0; page < 6; ++page) {
         std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
         // Appearance is the initial page. Navigate explicitly to Behaviour
@@ -156,6 +178,14 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (page == 3 && (!window.hideKeys || window.s.record != 3)) throw std::runtime_error("Missing shortcut recorder");
         if (page == 4 && window.s.record != -1) throw std::runtime_error("Shortcut capture continued on General");
         if (page == 5 && window.s.status != "Up to date") throw std::runtime_error("Missing update result");
+    }
+    // Check both button states without depending on the runner's audio device.
+    for (bool session : {true, false}) {
+        window.scene.changeSession(session);
+        window.scene.playing = false;
+        window.frame(true);
+        if (!window.musicIcon.Source() || window.musicCaption.Text() != (session ? L"Stop music" : L"Start music"))
+            throw std::runtime_error("Preview music button lost its icon or label");
     }
     // An animation or a custom size can produce a zero-height island.
     // Closing that clip must leave the surrounding wallpaper layer intact.
@@ -213,20 +243,23 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         auto root = window.root;
         window.run(system ? "window:0" : light ? "window:1" : "window:2");
         sync();
-        auto menu = window.mode.Flyout().as<graphite::ui::Flyout>();
-        auto items = menu.Content().as<graphite::Stack>().Children();
+        window.showThemeMenu();
+        auto menu = window.themeFlyout;
+        auto choices = menu.Content().as<graphite::Stack>();
+        settle(window, [&] { return choices.Children().Size() > 0 && choices.ActualHeight() > 0; });
+        auto items = choices.Children();
         if (items.Size() != 3 || window.s.systemTheme != system || window.root != root ||
             menu.Placement() != graphite::ui::Primitives::FlyoutPlacementMode::Bottom)
             throw std::runtime_error("System preference did not update in the dropdown below the theme button");
         for (unsigned i = 0; i < items.Size(); ++i) {
             auto item = items.GetAt(i).as<graphite::Button>();
+            auto caption = item.Content().as<graphite::Stack>();
+            auto icon = caption.Children().GetAt(0).as<graphite::Image>();
+            if (!icon.Source()) throw std::runtime_error("Missing theme option icon");
             const bool active = i == (system ? 2u : light ? 0u : 1u);
             if (bool(item.Background().as<graphite::Brush>().Color().A) != active)
                 throw std::runtime_error("The theme dropdown highlights the wrong row");
         }
-        menu.ShowAt(window.mode);
-        auto choices = menu.Content().as<graphite::Stack>();
-        settle(window, [&] { return choices.ActualHeight() > 0; });
         menu.Hide();
     }
     // A theme reveal must survive a second click before the first one ends.
@@ -249,9 +282,9 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.run("page:1");
     for (bool accept : {false, true}) {
         auto state = provider.pageState(light);
-        state.confirm = true;
+        state.confirm = Dialog{.title = "Turn on liquid glass?", .message = "This effect uses more GPU and battery.", .confirmLabel = "Turn on"};
         answer.clear();
-        window.sync(36, state);
+        window.sync(themeFrame(), state);
         auto card = window.question.Content().as<graphite::Stack>();
         settle(window, [&] { return card.ActualHeight() > 0; });
         checkLabels(card);
@@ -264,6 +297,44 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (answer != (accept ? "confirm" : "cancel")) throw std::runtime_error("Wrong liquid glass action");
         sync();
     }
+    window.run("page:3");
+    window.run("edit:1");
+    window.run("key:Ctrl+Alt+J");
+    for (bool accept : {false, true}) {
+        window.run("resetkeys");
+        auto state = provider.pageState(light);
+        if (state.keys.at(1) != "Ctrl+Alt+J" || storage.questions.size() != 1)
+            throw std::runtime_error("Shortcut reset must ask before changing the saved keys");
+        state.confirm = storage.questions.back();
+        answer.clear();
+        window.sync(themeFrame(), state);
+        auto card = window.question.Content().as<graphite::Stack>();
+        settle(window, [&] { return card.ActualHeight() > 0; });
+        auto actions = card.Children().GetAt(2).as<graphite::Stack>();
+        graphite::x::Automation::Peers::ButtonAutomationPeer(actions.Children().GetAt(accept ? 1 : 0).as<graphite::Button>()).Invoke();
+        settle(window, [&] { return !answer.empty(); });
+        if (answer != (accept ? "confirm" : "cancel") || (provider.pageState(light).keys.at(1) == "Ctrl+Alt+J") == accept)
+            throw std::runtime_error("Shortcut reset did not respect the dialog answer");
+        sync();
+    }
+    window.run("logs");
+    if (storage.toasts.size() != 1 || storage.toasts.back().text != "Logs copied" || storage.toasts.back().kind != ToastKind::Success)
+        throw std::runtime_error("Copy logs skipped the app's success toast");
+    const auto time = graphite::now();
+    OpenWindow toastWindow;
+    toastWindow.content.title = "Settings";
+    auto toast = storage.toasts.back();
+    toast.id = 1;
+    toast.duration = tokens().toastNoteDuration;
+    toast.until = time + toast.duration;
+    toastWindow.toasts.push_back(toast);
+    auto toastScene = windowLayout(toastWindow, host.clientSize(), 0, time, [&](const Text& t) { return measureText(device.dwrite(), t); });
+    host.draw(toastScene, time);
+    window.syncToasts(toastScene.pane, toastScene.toasts);
+    if (toastScene.toasts.size() != 1 || window.toastCanvas.Children().Size() != 1)
+        throw std::runtime_error("The native Settings page lost its host toast or pointer target");
+    window.syncToasts(toastScene.pane, {});
+    if (window.toastCanvas.Children().Size() != 0) throw std::runtime_error("A dismissed toast still covers the Settings page");
     provider.stop();
     client = nullptr;
 }

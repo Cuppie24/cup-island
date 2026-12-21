@@ -228,7 +228,7 @@ void tabRowTests()
 void hiddenGraphiteSettings()
 {
     Tokens saved = tokens(), test = saved;
-    test.themes = {Theme{ .name = "Graphite", .island = {32,32,32} }, Theme{ .name = "Paper", .light = true }};
+    test.themes = {Theme{ .name = "Midnight" }, Theme{ .name = "Paper", .light = true }};
     setTokens(test);
     SettingsHooks hooks{ .setCoverColours = [](bool) {}, .setFadeSpeed = [](FadeSpeed) {},
                          .setGlass = [](bool) {}, .setTransparency = [](Transparency) {}, .nativePage = true,
@@ -248,7 +248,7 @@ void hiddenGraphiteSettings()
            "WinUI: light theme and disabled album colours leave hidden options unseen");
     openWindow(provider);
     provider.pageAction("page:1");
-    provider.pageAction("theme:Graphite");
+    provider.pageAction("theme:Midnight");
     provider.onWindowClosed(kSettingsWindowId);
     auto remaining = provider.pageState(false).notices;
     expect(remaining.size()==2 && remaining[0].row=="glass" && remaining[0].nested,
@@ -256,7 +256,7 @@ void hiddenGraphiteSettings()
     provider.stop();
     SettingsProvider reopened(hooks);
     reopened.start(host);
-    expect(reopened.pageState(true).themeName=="Graphite","WinUI: keep the user's Graphite island after restart");
+    expect(reopened.pageState(true).themeName=="Midnight","WinUI: keep the user's island theme after restart");
     reopened.stop();
     setTokens(saved);
 }

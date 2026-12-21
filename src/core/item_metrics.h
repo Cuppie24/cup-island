@@ -19,6 +19,10 @@ bool isWavy(const Item& item); // a Progress bar with `wavy` (decision 167)
 // A wavy bar's height: its line's swing, or its knob grown under the pointer if it has one.
 float waveHeight(bool seekable = false);
 float waveSwing(); // the line, swinging progressWaveAmplitude to each side
+float progressPinGap(); // from the played end to the remaining track beside the pin
+float wavePhase(float clockTurns, float head, float pull = -1, float shift = 0);
+// A leading control unfolds from the speaker's circle into a pill.
+float openButtonWidth(Vec2 size, float fraction);
 // The wave's line as it is `phase` (radians) into its ripple, in its head's
 // own coordinates: x from -length (its start) to 0 (its head), around
 // y = `middle`. A sine whose swing shrinks to nothing over the last
