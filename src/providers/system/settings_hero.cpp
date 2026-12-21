@@ -46,7 +46,11 @@ void Scene::hero(Rect r)
         next.size = player.size;
         was.offset = {from.x, from.y};
         next.offset = {goal.x, goal.y};
-        was.floating = was.floatingDesktop = to.y > 0;
+        was.floating = to.y > 0;
+        // The style animation winds up in the opposite direction. If an
+        // expansion is interrupted, that movement can erase the whole clock.
+        // Use the normal resize spring until the two sizes actually match.
+        was.floatingDesktop = was.size == next.size ? was.floating : floating;
         next.floating = next.floatingDesktop = floating;
         auto transition = sceneMotion(was, next, {}, t);
         motion = transition.morph;
@@ -73,7 +77,7 @@ void Scene::hero(Rect r)
             title = pick(theme.colors, "titleTextColor", light ? Color{25, 32, 45} : Color{});
             break;
         }
-    const bool cover = (panelOnly ? playing : page == 2) && s.cover && (open || s.compact) && tints[track];
+    const bool cover = (panelOnly ? playing && page != 1 : page == 2) && s.cover && (open || s.compact) && tints[track];
     if (cover) {
         std::string key = s.themeName + std::to_string(track) + (open ? "card" : "pill");
         if (key != palette) {
@@ -90,7 +94,7 @@ void Scene::hero(Rect r)
         glow = album;
     }
     auto fade = [&](std::string id, Color c) {
-        int ms = id == "glow" && open ? (s.fade == 0 ? 4000 : s.fade == 1 ? 2000 : 800) : 165;
+        int ms = id == "glow" && open && cover ? (s.fade == 0 ? 4000 : s.fade == 1 ? 2000 : 800) : 165;
         auto channel = [&](char name, int value) { return static_cast<uint8_t>(std::lround(animate(id + name, float(value), ms))); };
         return Color{channel('r', c.r), channel('g', c.g), channel('b', c.b), channel('a', c.a)};
     };
@@ -105,11 +109,16 @@ void Scene::hero(Rect r)
     // Dropping the blur first exposes bare wallpaper on the first frame.
     if (!glass && opacity < 1.f && !player.handle) glass = previousGlass;
     else previousGlass = glass;
+    // Match Blob's line overlay. During a collapse the destination is a
+    // handle immediately, but the current frame can still be a full card.
     if (player.handle) {
-        fill = {255,255,255};
-        glass = 0;
-        opacity = 1;
-        glow.a = 0;
+        const float relative = std::max(bounds.width / std::max(1.f, t.handleHoverSize.x),
+                                        bounds.height / std::max(1.f, t.handleHoverSize.y));
+        const float white = std::clamp(3.f - 2.f * relative, 0.f, 1.f);
+        fill = mix(fill, Color{}, white);
+        opacity = std::lerp(opacity, 1.f, white);
+        glow = alpha(glow, 1.f - white);
+        if (white == 1.f) glass = 0;
     }
     marks.push_back({Kind::Clip, r, {}, panelOnly ? 10.f : 14.f});
     marks.push_back({Kind::Picture, r, {}, 0, {}, 306});

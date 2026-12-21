@@ -454,6 +454,7 @@ void SettingsProvider::rebind(Command command, const Chord& chord)
         hooks_.bindHotkey(command, was); // back to the old keys
         shortcutNote_ = chordText(chord) + " is taken by another app";
     } else {
+        beforeReset_.reset();
         for (Binding& b : shortcuts_)
             if (b.command == command) b.chord = chord;
         host_->save(kShortcutsKey, saveBindings(shortcuts_));

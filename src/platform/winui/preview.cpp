@@ -53,7 +53,7 @@ void Window::stylePreview(const Image& image, int style, bool expanded)
     bool attach = style == 0 || (style == 2 && !expanded);
     Rect body = expanded || style == 0 ? Rect{31, 0, 106, 45} : Rect{51.5f, 0, 65, 16};
     if (!attach) body.y = 10;
-    sample.marks = {{Picture, frame, {}, 9, {}, 306}, {Lens, body, {22, 22, 23}, 7, {}, 0, attach ? 5.f : 0.f}};
+    sample.marks = {{Picture, frame, {}, 9, {}, SettingsPaint::styleWallpaper}, {Lens, body, {22, 22, 23}, 7, {}, 0, attach ? 5.f : 0.f}};
     sample.slice(settings::Part::Preview) = {frame, 0, 2};
     samples[style].draw(device, paint, image, sample, settings::Part::Preview, dpi);
 }

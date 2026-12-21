@@ -440,6 +440,58 @@ void graphitePreview()
     state.compact=!state.compact;
     page.settingChanged(state);
     expect(!page.open, "WinUI: a pill-only preference preserves the collapsed view");
+    auto lens = [&] {
+        for (const auto& mark : page.marks)
+            if (mark.kind == settings::Kind::Lens) return mark.color;
+        return Color{};
+    };
+    draw(3000);
+    expect(page.moving && lens() != Color{}, "WinUI: a full-size card does not flash white on its way to the idle line");
+    draw(4400);
+    expect(!page.moving && lens() == Color{}, "WinUI: only the finished handle is white");
+
+    page.state.reducePreview = true;
+    page.state.cover = true;
+    page.tints[0] = CoverTint{{240, 30, 0}};
+    page.changeSession(true);
+    page.expand(true);
+    auto glow = [&] {
+        return std::any_of(page.marks.begin(), page.marks.end(), [](const auto& m) { return m.kind == settings::Kind::Glow; });
+    };
+    page.page = 2;
+    draw(4500);
+    expect(glow(), "WinUI: Music demonstrates album colours");
+    page.page = 1;
+    draw(4600);
+    expect(!glow() && page.playing, "WinUI: Appearance shows the chosen theme without stopping playback");
+}
+
+void interruptedPreviewExpansion()
+{
+    // The clock starts expanding in Hybrid. A style/theme notification can
+    // arrive one frame later, before the preview has reached full height.
+    settings::Scene page;
+    page.changeSession(false);
+    page.expand(false);
+    page.state.style = 2;
+    page.state.idle = false;
+    auto draw = [&](int ms) {
+        page.layoutPanel({367, 630}, Ms{ms}, {Ms{12 * 3600000 + ms}, true});
+        for (const auto& m : page.marks)
+            if (m.kind == settings::Kind::Lens) {
+                // Exclude the extra pixel painted above an attached notch.
+                return m.rect.height + std::min(0.f, m.rect.y);
+            }
+        return 0.f;
+    };
+    float clock = draw(0);
+    page.expand(true);
+    draw(10);
+    page.state.style = 0;
+    float smallest = clock;
+    for (int ms = 12; ms < 300; ++ms) smallest = std::min(smallest, draw(ms));
+    expect(clock > 0 && smallest >= clock && draw(1200) > clock,
+           "WinUI: switching style during expansion never squeezes the clock to an empty clip");
 }
 
 void sharedSettingsPreview()
@@ -650,6 +702,10 @@ void interactiveSettings()
     settings.pageAction("reduce:1");
     expect(settings.pageState(false).reducePreview && host.store[SettingsProvider::kPreviewMotionKey] == "on",
            "WinUI: remember the window motion choice");
+    settings.pageAction("resetkeys");
+    settings.pageAction("edit:1");
+    settings.pageAction("cancel");
+    expect(settings.pageState(false).undo, "settings page: repeated reset and cancelling a recording preserve undo");
     settings.pageAction("undokeys");
     expect(settings.pageState(false).keys.at(1) == "Ctrl+Alt+J", "settings page: undo restores the saved keys");
     settings.onWindowClosed(kSettingsWindowId);
@@ -667,6 +723,7 @@ void runSettingsTests()
     nativeScene();
     settingsFrames();
     graphitePreview();
+    interruptedPreviewExpansion();
     sharedSettingsPreview();
     previewRefraction();
     updatesAndVersion();

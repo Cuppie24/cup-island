@@ -57,6 +57,7 @@ void Window::selectTab(bool animate)
 
 void Window::build(bool reveal)
 {
+    const bool restoreFocus = mode && mode.FocusState() == x::FocusState::Keyboard;
     auto y = scroll ? scroll.VerticalOffset() : 0;
     while (stage.Children().Size() > 1) stage.Children().RemoveAt(0);
     if (!reveal)
@@ -72,10 +73,25 @@ void Window::build(bool reveal)
     root.Background(brush(colors.paper));
     rowHeight(root, 62);
     rowHeight(root, -1);
-    auto header = columns({-1, 0, 34}, 12);
-    header.Margin({22, 0, 22, 0});
+    auto header = columns({0, 0, -1}, 12);
+    header.Margin({16, 0, 22, 0});
+    const auto hint = s.light ? "Switch settings to dark mode" : "Switch settings to light mode";
+    mode = button(hint, "window", true);
+    mode.Width(48);
+    mode.Height(44);
+    mode.Padding({});
+    mode.BorderThickness({});
+    mode.CornerRadius({12, 12, 12, 12});
+    mode.Background(brush(colors.control));
+    const auto shade = s.light ? 0u : 0xffffffu;
+    mode.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(shade, 32));
+    mode.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(shade, 44));
+    auto symbol = glyph(s.light ? 0xe708 : 0xe706, colors.ink, 21);
+    mode.Content(symbol);
+    ui::ToolTipService::SetToolTip(mode, winrt::box_value(str(hint)));
+    add(header, mode);
     auto logo = brand(colors);
-    add(header, logo);
+    add(header, logo, 1);
     Grid nav;
     nav.VerticalAlignment(V::Center);
     selection = ui::Border();
@@ -102,13 +118,13 @@ void Window::build(bool reveal)
         menu.Children().Append(tab);
     }
     add(nav, menu);
-    add(header, nav, 1);
-    mode = button(s.light ? "Switch settings to dark mode" : "Switch settings to light mode", "window", true);
-    mode.Padding({});
-    mode.Height(34);
-    mode.Content(glyph(s.light ? 0xe708 : 0xe706, colors.sub, 18));
-    ui::ToolTipService::SetToolTip(mode, winrt::box_value(s.light ? L"Switch settings to dark mode" : L"Switch settings to light mode"));
-    add(header, mode, 2);
+    // Keep all six tabs reachable if Windows constrains the work area.
+    ui::Viewbox bar;
+    bar.Stretch(media::Stretch::Uniform);
+    bar.HorizontalAlignment(H::Right);
+    bar.MaxHeight(34);
+    bar.Child(nav);
+    add(header, bar, 2);
     add(root, header);
     auto body = columns({-39, -61}, 36);
     body.Margin({34, 30, 34, 30});
@@ -143,9 +159,11 @@ void Window::build(bool reveal)
     show(toast, false);
     add(root, box, 0, 1);
     refreshPanel();
+    update();
     selectTab(false);
     add(stage, root);
     root.UpdateLayout();
+    if (restoreFocus) mode.Focus(x::FocusState::Keyboard);
     if (y > 0) scroll.ChangeView(nullptr, winrt::box_value(y).as<wf::IReference<double>>(), nullptr, true);
     if (!reveal) {
         act("page:" + std::to_string(scene.page));
@@ -155,24 +173,26 @@ void Window::build(bool reveal)
     auto visual = host::ElementCompositionPreview::GetElementVisual(root);
     auto c = visual.Compositor();
     auto circle = c.CreateEllipseGeometry();
-    auto p = mode.TransformToVisual(root).TransformPoint({17, 17});
+    const auto centre = wf::Point{float(mode.ActualWidth()) / 2, float(mode.ActualHeight()) / 2};
+    auto p = mode.TransformToVisual(root).TransformPoint(centre);
     float r = std::hypot(std::max(p.X, float(root.ActualWidth()) - p.X), std::max(p.Y, float(root.ActualHeight()) - p.Y)) + 1;
     circle.Center({p.X, p.Y});
     circle.Radius({r, r});
     visual.Clip(c.CreateGeometricClip(circle));
     auto grow = c.CreateVector2KeyFrameAnimation();
-    grow.Duration(480ms);
+    constexpr auto duration = 340ms;
+    auto ease = c.CreateCubicBezierEasingFunction({.22f, .65f}, {.28f, 1});
+    grow.Duration(duration);
     grow.InsertKeyFrame(0, {0, 0});
-    grow.InsertKeyFrame(1, {r, r}, c.CreateCubicBezierEasingFunction({.32f, .06f}, {.2f, 1}));
+    grow.InsertKeyFrame(1, {r, r}, ease);
     circle.StartAnimation(L"Radius", grow);
-    auto icon = host::ElementCompositionPreview::GetElementVisual(mode);
-    icon.CenterPoint({17, 17, 0});
-    auto rotate = c.CreateScalarKeyFrameAnimation();
-    rotate.InsertKeyFrame(0, -60);
-    rotate.InsertKeyFrame(1, 0);
-    rotate.Duration(280ms);
-    icon.StartAnimation(L"RotationAngleInDegrees", rotate);
-    revealEnd = now() + 500ms;
+    // Keep the hover surface stationary as the new symbol fades in.
+    auto fade = c.CreateScalarKeyFrameAnimation();
+    fade.InsertKeyFrame(0, .25f);
+    fade.InsertKeyFrame(1, 1, ease);
+    fade.Duration(160ms);
+    host::ElementCompositionPreview::GetElementVisual(symbol).StartAnimation(L"Opacity", fade);
+    revealEnd = now() + duration + 20ms;
     schedule();
 }
 
@@ -184,7 +204,6 @@ void Window::refreshPanel()
     panel.Margin({5, 0, 13, 10});
     contents();
     scroll.Content(panel);
-    scroll.ScrollToVerticalOffset(0);
 }
 
 void Window::update()
