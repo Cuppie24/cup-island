@@ -49,7 +49,8 @@ struct Runtime
             LoadLibraryExW(L"Microsoft.WindowsAppRuntime.dll", nullptr, LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32));
         if (!DispatcherQueue::GetForCurrentThread()) controller = DispatcherQueueController::CreateOnCurrentThread();
         application = winrt::make_self<IslandApp>();
-        application->DispatcherShutdownMode(x::DispatcherShutdownMode::OnExplicitShutdown);
+        // An island has no XAML Window or application event loop. The XAML
+        // thread is not available for Application properties until this call.
         manager = host::WindowsXamlManager::InitializeForCurrentThread();
         application->Resources().MergedDictionaries().Append(ui::XamlControlsResources());
     }
