@@ -95,11 +95,11 @@ void Window::behaviour()
         sample.image = art;
         stylePreview(i, 0);
         content.Children().Append(art);
-        b.PointerEntered([this, life = alive, i](auto&&, auto&&) {
-            if (*life) hoverStyle(i, true);
-        });
-        b.PointerExited([this, life = alive, i](auto&&, auto&&) {
-            if (*life) hoverStyle(i, false);
+        // ButtonBase handles pointer events itself. Observe its actual hover
+        // state across the image, labels and padding, including during capture.
+        b.RegisterPropertyChangedCallback(ui::Primitives::ButtonBase::IsPointerOverProperty(),
+                                          [this, life = alive, i](x::DependencyObject const& sender, auto&&) {
+            if (*life) hoverStyle(i, sender.as<Button>().IsPointerOver());
         });
         auto line = columns({-1, 0});
         line.Margin({6, 7, 6, 4});

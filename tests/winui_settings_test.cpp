@@ -315,12 +315,30 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         return demo.progress==1 || GetTickCount64()-start > 900;
     });
     log << "Hybrid intermediate updates: " << ticks << " in " << GetTickCount64()-start << "ms" << std::endl;
+    auto buttonParent=demo.image.as<graphite::x::DependencyObject>();
+    for(int j=0;j<9 && buttonParent;++j){
+        if(auto b=buttonParent.try_as<graphite::Button>()){
+            log<<"IsPointerOver: "<<b.IsPointerOver()<<" target: "<<demo.hover.to<<std::endl;
+            break;
+        }
+        buttonParent=graphite::media::VisualTreeHelper::GetParent(buttonParent);
+    }
     capture(window,light?"light-hover":"dark-hover");
     move(window.mode);
     pause(130);
     log<<"Mouse-out progress at 130 ms: "<<demo.progress<<std::endl;
     pause(155);
     log<<"Mouse-out at rest: "<<demo.progress<<std::endl;
+    for(auto j : {0, 1, 2}){
+        auto& sample=window.samples[j];
+        move(sample.image);
+        pause(120);
+        log<<"Card "<<j<<" during hover "<<sample.progress<<std::endl;
+        pause(225);
+        log<<"Card "<<j<<" at rest "<<sample.progress<<std::endl;
+    }
+    move(window.mode);
+    pause(250);
     window.run("collapse");
     start=GetTickCount64();
     auto last=window.scene.now;
