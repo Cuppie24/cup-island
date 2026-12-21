@@ -118,15 +118,31 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.run("hidekeys");
     window.stage.UpdateLayout();
     if (window.scene.page != 3 || !window.hideKeys) throw std::runtime_error("Shortcut link did not navigate");
+    const auto checkSwitch = [&] {
+        auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
+        auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
+        if (pos.X < 0 || pos.X > 24 || pos.Y < 0 || window.mode.ActualWidth() < 48 || window.mode.ActualHeight() < 44 ||
+            pos.X + window.mode.ActualWidth() > firstTab.X || !window.mode.IsHitTestVisible())
+            throw std::runtime_error("Theme switch is clipped, too small or misplaced");
+    };
+    checkSwitch();
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {
         light = !light;
         sync();
         window.stage.UpdateLayout();
+        checkSwitch();
         if (window.root.RequestedTheme() != (light ? graphite::x::ElementTheme::Light : graphite::x::ElementTheme::Dark) ||
             window.stage.Children().Size() > 2 || window.scene.page != 3)
             throw std::runtime_error("Theme reveal lost the active settings page");
     }
+    window.run("reduce:1");
+    light = !light;
+    sync();
+    window.stage.UpdateLayout();
+    checkSwitch();
+    if (window.revealEnd.count() || window.stage.Children().Size() != 1)
+        throw std::runtime_error("Reduced motion left a theme transition running");
     provider.stop();
 }
 } // namespace

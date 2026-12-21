@@ -7,7 +7,7 @@ CMake stages the x64 framework files, resources and Visual C++ runtime beside Cu
 ## Implementation
 
 * [host.cpp](../src/platform/winui/host.cpp) attaches the XAML source, passes shortcut keys to the host recorder and routes settings through the existing provider. Check, download and install use the app updater. Installation restarts Cup Island.
-* [shell.cpp](../src/platform/winui/shell.cpp) keeps the preview in place while the right pane scrolls. The sun or moon in the top row changes the app window theme. The one in the music card switches island palettes.
+* [shell.cpp](../src/platform/winui/shell.cpp) keeps the preview in place while the right pane scrolls. The sun or moon at the left end of the top row changes the app window theme. The one in the music card switches island palettes.
 * [pages.cpp](../src/platform/winui/pages.cpp) and [controls.cpp](../src/platform/winui/controls.cpp) implement the six tabs, style samples, theme pills, switches, segments and actions. The provider supplies unseen setting IDs. A hidden child stays unseen until it becomes visible.
 * [preview.cpp](../src/platform/winui/preview.cpp) uses the app's graphics device, SettingsPaint and SettingsMedia. The preview builds its own island state from nowPlayingContent or nothingPlayingContent, the wall clock and the same layout, movement and hover rules as the desktop island. The editor cannot drag the desktop island. Only the preview's bundled samples are played.
 * The preview has a separate drawing target for playback updates. Its wallpaper and glass come from the bundled image. The preview represents the player and idle states. Its search, timer, task and settings icons are illustrative.
@@ -25,5 +25,5 @@ The Windows test suite runs `CupIsland.exe --test-settings` from the build outpu
 2. With audio stopped, collapse the card. Turn on Hide when idle. Choose Floating, set the offset to 48 px and collapse again. Hover above the line for 350 ms, then move down through the gap. The clock stays visible until the pointer leaves. Check Notch and Hybrid too.
 3. Start music, seek and pause it. Switch tabs. Stop music and verify that only the empty media card remains. Dragging the island should leave it centred.
 4. Switch dark palettes without moving the glass indicators. Change Frosted to Off. Check Liquid confirmation on supported devices. Change to a light palette and back. Check that transparency is restored.
-5. Toggle the window theme repeatedly during playback. The circular reveal should start at the button, with no change in island colour or playback position. Turn on Reduce motion and verify the instant change.
+5. Toggle the window theme repeatedly during playback. The circular reveal should start at the centre of the button. The symbol should fade in while the hover area stays fixed, with no change in island colour or playback position. Turn on Reduce motion and verify the instant change.
 6. Check the Hide shortcut jump, capture, Escape, conflicts, reset and undo. Check logs and autostart. Test the update offer and failure recovery with a test release on a disposable Windows installation.
