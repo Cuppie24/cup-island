@@ -8,6 +8,11 @@
 
 namespace cup::platform::graphite
 {
+namespace
+{
+constexpr float musicIconSize = 17;
+}
+
 // WinUI supplies a Direct2D target for each image. The original mark painter
 // owns the glass, glyphs, text, cover and progress wave on the island device.
 void Surface::draw(GraphicsDevice& device, SettingsPaint& paint, const Image& image, const settings::Scene& scene, settings::Part part,
@@ -70,6 +75,14 @@ void Window::preview()
     music.RequestedTheme(x::ElementTheme::Dark);
     music.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(0x252c36));
     music.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(0x303741));
+    auto caption = horizontal(8);
+    musicIcon = Image();
+    musicIcon.Width(musicIconSize);
+    musicIcon.Height(musicIconSize);
+    musicCaption = label("", 0xffffff, 13, 600);
+    caption.Children().Append(musicIcon);
+    caption.Children().Append(musicCaption);
+    music.Content(caption);
     add(left, music);
     auto pointer = [this, life = alive](auto&& sender, x::Input::PointerRoutedEventArgs const& e) {
         if (!*life) return;
@@ -127,6 +140,28 @@ void Window::preview()
     left.SizeChanged([this, life = alive](auto&&, auto&&) {
         if (*life) requestPreview();
     });
+}
+
+void Window::updateMusicButton()
+{
+    const auto text = scene.session ? "Stop music" : "Start music";
+    const auto title = str(text);
+    const bool changed = musicCaption.Text() != title;
+    if (changed) {
+        name(music, text);
+        musicCaption.Text(title);
+    }
+    if (!changed && musicIcon.Source() && musicSymbol.generation == device.generation() &&
+        musicSymbol.width == std::ceil(musicIconSize * dpi))
+        return;
+
+    // Use the same solid transport icons as the timer controls.
+    const auto symbol = scene.session ? Glyph::StopSolid : Glyph::PlaySolid;
+    const Rect frame{0, 0, musicIconSize, musicIconSize};
+    settings::Scene icon;
+    icon.marks = {{settings::Kind::CardGlyph, frame, {255, 255, 255}, musicIconSize, {}, int(symbol)}};
+    icon.slice(settings::Part::Preview) = {frame, 0, icon.marks.size()};
+    musicSymbol.draw(device, paint, musicIcon, icon, settings::Part::Preview, dpi);
 }
 
 void Window::playback(const std::string& id)
@@ -189,6 +224,7 @@ void Window::frame(bool full)
             full = true;
         }
     }
+    if (full) updateMusicButton();
     using settings::Part;
     bool bandOnly = !full && scene.playing && previous == scene.track && !scene.moving && scene.slice(Part::Playback).frame.width > 0 &&
                     art.generation == device.generation();

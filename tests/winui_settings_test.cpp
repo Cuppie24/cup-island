@@ -158,6 +158,14 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (page == 4 && window.s.record != -1) throw std::runtime_error("Shortcut capture continued on General");
         if (page == 5 && window.s.status != "Up to date") throw std::runtime_error("Missing update result");
     }
+    // Check both button states without depending on the runner's audio device.
+    for (bool session : {true, false}) {
+        window.scene.changeSession(session);
+        window.scene.playing = false;
+        window.frame(true);
+        if (!window.musicIcon.Source() || window.musicCaption.Text() != (session ? L"Stop music" : L"Start music"))
+            throw std::runtime_error("Preview music button lost its icon or label");
+    }
     // An animation or a custom size can produce a zero-height island.
     // Closing that clip must leave the surrounding wallpaper layer intact.
     using settings::Kind;

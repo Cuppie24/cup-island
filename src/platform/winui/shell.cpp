@@ -288,12 +288,6 @@ void Window::update()
         show(dots[i], fresh || offered);
         x::Automation::AutomationProperties::SetItemStatus(tabs[i], fresh ? L"New settings" : offered ? L"Update available" : L"");
     }
-    auto caption = horizontal(8);
-    auto text = scene.session ? "Stop music" : "Start music";
-    name(music, text);
-    caption.Children().Append(glyph(scene.session ? 0xe71a : 0xe768, 0xffffff, 13));
-    caption.Children().Append(label(text, 0xffffff, 13, 600));
-    music.Content(caption);
     updating = false;
 }
 } // namespace cup::platform::graphite

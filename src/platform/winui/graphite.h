@@ -108,10 +108,10 @@ struct Window
     Grid stage, root{nullptr}, left{nullptr};
     ui::ScrollViewer scroll{nullptr};
     Stack panel{nullptr};
-    Image picture{nullptr}, band{nullptr};
+    Image picture{nullptr}, band{nullptr}, musicIcon{nullptr};
     Button music{nullptr}, mode{nullptr}, hideKeys{nullptr};
-    Label toast{nullptr};
-    Surface art, strip;
+    Label toast{nullptr}, musicCaption{nullptr};
+    Surface art, strip, musicSymbol;
     std::array<std::vector<settings::Mark>, 2> painted;
     float paintedDpi = 0;
     std::array<StyleSample, 3> samples;
@@ -145,6 +145,7 @@ struct Window
     void requestPreview();
     void renderMotion();
     void preview();
+    void updateMusicButton();
     void playback(const std::string& action);
     void stylePreview(int style, float progress);
     void hoverStyle(int style, bool enter);
