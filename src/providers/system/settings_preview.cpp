@@ -1,6 +1,7 @@
 #include "providers/system/settings_scene.h"
 #include "providers/system/settings_window.h"
 #include "core/slot_layout.h"
+#include "core/hit_test.h"
 #include "providers/media/now_playing.h"
 
 #include <algorithm>
@@ -22,6 +23,7 @@ void Scene::changeSession(bool start)
 {
     session = playing = start;
     position = 0;
+    volumeHover.close();
     layoutKey = -1;
     palette.clear();
 }
@@ -34,6 +36,14 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
     panelScale = 1 / pixelsPerDip;
     now = time;
     moving = false;
+    auto pointerHit = pointer ? hitTest(playerInput, *pointer) : std::nullopt;
+    const bool overVolume = pointerHit && (pointerHit->action.actionId == media_action::kMute ||
+                                           pointerHit->action.actionId == media_action::kVolume);
+    volumeHover.observe(session && open && (overVolume || pressed == media_action::kVolume), time, tokens().volumeOpenDelay);
+    volumeHover.advance(time);
+    playerInput.elements.clear();
+    playerInput.collapseZone.reset();
+    playerInput.tabs.reset();
     slices = {};
     targets.clear();
     marks.clear();
@@ -41,11 +51,12 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
     firstPlayback = lastPlayback = 0;
     preview = {0, 0, size.x, size.y};
     if (size.x < 32 || size.y < 32) return;
-    if (!session && !open) {
+    if (!open && (!session || previewHidden)) {
         auto& idle = idleIsland;
         idle.style = static_cast<IslandStyle>(state.style);
         idle.floatingOffsetFactor = float(state.gap) / kDefaultOffset;
         idle.visibility.idle = state.idle;
+        idle.visibility.manual = previewHidden;
         idle = reduce(idle, clock, time);
         auto pill = cup::layout(idle, time);
         if (pointer) {
@@ -54,7 +65,7 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
         }
         else
             idle = reduce(idle, HandleHovered{false}, time);
-        music[0] = cup::layout(idle, time);
+        music[3] = cup::layout(idle, time);
     }
     else
         idleIsland = {};
@@ -62,6 +73,13 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
     hero(preview);
     slice(Part::Preview) = {preview, 0, marks.size()};
     if (playing && !moving && playback.width > 0) slice(Part::Playback) = {playback, firstPlayback, lastPlayback};
+}
+
+const cup::Scene& Scene::visiblePlayer() const
+{
+    if (open) return music[1];
+    if (panelOnly && (!session || (previewHidden && !idleIsland.peek))) return music[3];
+    return music[0];
 }
 
 Vec2 panelIslandExtent()

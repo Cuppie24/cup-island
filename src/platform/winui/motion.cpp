@@ -60,12 +60,11 @@ void Window::stylePreview(int style, float progress)
 {
     auto& sample = samples[style];
     sample.progress = progress;
-    // A notch stays attached. Hybrid loses its shoulders as it floats down.
-    // Keep the distinct resting silhouettes from the original thumbnails.
-    const bool notch = style == 0;
-    float floating = notch ? 0.f : style == 1 ? 1.f : progress;
-    float width = notch ? std::lerp(106.f, 132.f, progress) : std::lerp(65.f, 106.f, progress);
-    float height = notch ? std::lerp(45.f, 64.f, progress) : std::lerp(16.f, 45.f, progress);
+    // All three styles share the compact and expanded dimensions.
+    // Notch stays attached and Hybrid loses its shoulders as it floats down.
+    float floating = style == 0 ? 0.f : style == 1 ? 1.f : progress;
+    float width = std::lerp(65.f, 106.f, progress);
+    float height = std::lerp(16.f, 45.f, progress);
     Rect body{(168 - width) / 2, 10 * floating, width, height};
     settings::Scene tile;
     using enum settings::Kind;

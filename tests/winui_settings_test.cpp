@@ -109,6 +109,10 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     if (light) SetWindowPos(host.hwnd(), nullptr, 0, 0, 720, 600, SWP_NOZORDER);
     std::fprintf(stderr, "Showing Settings\n");
     host.drawThenShow(sync);
+    waitForLayout();
+    if (!window.scene.session || !window.scene.playing || window.scene.volume != 0)
+        throw std::runtime_error("Settings did not start the preview sample at zero volume");
+    window.run("session");
     for (int page = 0; page < 6; ++page) {
         std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
         // Appearance is the initial page. Navigate explicitly to Behaviour
@@ -157,6 +161,14 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (page == 3 && (!window.hideKeys || window.s.record != 3)) throw std::runtime_error("Missing shortcut recorder");
         if (page == 4 && window.s.record != -1) throw std::runtime_error("Shortcut capture continued on General");
         if (page == 5 && window.s.status != "Up to date") throw std::runtime_error("Missing update result");
+    }
+    // Check both button states without depending on the runner's audio device.
+    for (bool session : {true, false}) {
+        window.scene.changeSession(session);
+        window.scene.playing = false;
+        window.frame(true);
+        if (!window.musicIcon.Source() || window.musicCaption.Text() != (session ? L"Stop music" : L"Start music"))
+            throw std::runtime_error("Preview music button lost its icon or label");
     }
     // An animation or a custom size can produce a zero-height island.
     // Closing that clip must leave the surrounding wallpaper layer intact.

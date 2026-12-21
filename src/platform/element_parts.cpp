@@ -1,5 +1,6 @@
 #include "platform/element_parts.h"
 
+#include "core/item_metrics.h"
 #include "core/waveform.h"
 #include "platform/effects.h"
 #include "platform/log.h"
@@ -229,7 +230,7 @@ ProgressParts createProgress(Compositor const& c, Vec2 frame, const Color& accen
         parts.wave.visual.Offset({ x, 0.0f, 0.0f });
         parts.visual.Children().InsertAtTop(parts.wave.visual);
         // The track starts past the head, and past the knob with a little gap if there is one.
-        float gap = parts.pinned ? t.progressPinWidth / 2 + t.progressPinGap : 0.0f;
+        float gap = parts.pinned ? progressPinGap() : 0.0f;
         auto start = c.CreateExpressionAnimation(L"Vector2(Min(fill.Offset.X + fill.Size.X + gap, fill.Offset.X + width), fill.Offset.Y)");
         start.SetReferenceParameter(L"fill", fill);
         start.SetScalarParameter(L"gap", gap);

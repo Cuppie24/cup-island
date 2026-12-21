@@ -71,9 +71,8 @@ private:
     std::string volumeOf_;     // the session whose volume this is
     std::optional<float> volume_;
     bool muted_ = false;
-    bool volumeOpen_ = false;
+    MediaVolumeHover volumeHover_;
     bool speakerHovered_ = false, barHovered_ = false;
-    std::optional<Ms> volumeOpenAt_; // the pointer is on the speaker: its bar opens then, if it's still there
     bool lyricsPage_ = false; // the card is the lyrics' page while the song has lyrics
     bool lyricsSynced_ = true; // ...and it follows the line being sung (the user hasn't scrolled it away)
     void armWake();           // the host's one wake: the session's grace, or the page's next line, whichever is first

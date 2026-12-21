@@ -79,6 +79,10 @@ void Window::behaviour()
         sample.background = brush(colors.control);
         fixedBackground(b, sample.background);
         b.BorderThickness({2, 2, 2, 2});
+        auto outline = brush(colors.accent, 0);
+        b.BorderBrush(outline);
+        b.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPointerOver"), outline);
+        b.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPressed"), outline);
         b.Padding({4, 4, 4, 10});
         b.HorizontalAlignment(H::Stretch);
         b.HorizontalContentAlignment(H::Stretch);
@@ -112,12 +116,11 @@ void Window::behaviour()
         content.Children().Append(caption);
         b.Content(content);
         add(choices, b, i);
-        bindings.push_back([this, b, check, i] {
+        bindings.push_back([this, b, check, outline, i] {
             show(check, s.style == i);
-            auto outline = brush(colors.accent, s.style == i ? 255 : 0);
-            b.BorderBrush(outline);
-            b.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPointerOver"), outline);
-            b.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPressed"), outline);
+            auto color = outline.Color();
+            color.A = s.style == i ? 255 : 0;
+            outline.Color(color);
             x::Automation::AutomationProperties::SetItemStatus(b, s.style == i ? L"Selected" : L"");
         });
     }
@@ -129,7 +132,16 @@ void Window::behaviour()
     auto shortcut = label("", colors.sub, 13);
     jump.Children().Append(shortcut);
     auto go = button("Go to Hide shortcut", "hidekeys");
-    go.Content(glyph(0xe72a, colors.ink, 15));
+    auto goFill = brush(colors.control);
+    fixedBackground(go, goFill);
+    go.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPointerOver"), go.BorderBrush());
+    go.Resources().Insert(winrt::box_value(L"ButtonBorderBrushPressed"), go.BorderBrush());
+    go.RegisterPropertyChangedCallback(ui::Primitives::ButtonBase::IsPointerOverProperty(),
+                                      [goFill, base = colors.control, hot = colors.fill](x::DependencyObject const& sender, auto&&) {
+        const auto rgb = sender.as<Button>().IsPointerOver() ? hot : base;
+        goFill.Color({255, uint8_t(rgb >> 16), uint8_t(rgb >> 8), uint8_t(rgb)});
+    });
+    go.Content(glyph(0xe76c, colors.ink, 15));
     ui::ToolTipService::SetToolTip(go, winrt::box_value(L"Go to Shortcuts"));
     jump.Children().Append(go);
     bindings.push_back([this, shortcut] {

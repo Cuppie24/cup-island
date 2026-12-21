@@ -1,4 +1,6 @@
 #include "providers/system/settings_scene.h"
+#include "core/hit_test.h"
+#include "core/tabs.h"
 #include "providers/system/settings_window.h"
 
 #include <algorithm>
@@ -68,9 +70,35 @@ void Scene::target(Rect r, const std::string& id)
 }
 std::string Scene::hit(Vec2 p) const
 {
+    if (panelOnly) {
+        if (inCollapseZone(playerInput, p)) return "collapse";
+        if (playerInput.tabs) {
+            if (const auto* tab = tabAt(*playerInput.tabs, p)) {
+                if (tab->id == "#panel/search") return "collapse";
+                if (tab->id == "#panel/theme") return "islandTheme";
+                if (tab->id == kHideTab) return "previewHide";
+                return "previewNoAction";
+            }
+        }
+        if (auto hit = hitTest(playerInput, p)) {
+            const auto& id = hit->action.actionId;
+            if (id == media_action::kPlayPause) return "play";
+            if (id == media_action::kPrevious) return "prev";
+            if (!id.empty()) return id;
+        }
+        if (onDisabledControl(playerInput, p)) return "previewNoAction";
+    }
     for (auto i = targets.rbegin(); i != targets.rend(); ++i)
         if (i->rect.contains(p)) return i->action;
     return {};
+}
+
+float Scene::playerFraction(std::string_view action, float x) const
+{
+    for (const auto& item : playerInput.elements)
+        if (const auto* bar = std::get_if<Progress>(&item.item); bar && seekAction(*bar) == action)
+            return seekFraction(item, x);
+    return 0;
 }
 std::array<std::span<const Mark>, 2> Scene::pixelsFor(Part part) const
 {

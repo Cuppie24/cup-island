@@ -257,6 +257,10 @@ void Window::segments(std::string title, std::string detail, std::string key, co
         b.Padding({});
         b.HorizontalContentAlignment(H::Center);
         b.VerticalContentAlignment(V::Center);
+        auto caption = label(text, colors.sub, 13, 600);
+        caption.TextLineBounds(x::TextLineBounds::Tight);
+        caption.TextWrapping(x::TextWrapping::NoWrap);
+        b.Content(caption);
         choices.Children().Append(b);
         options.push_back(b);
     }
@@ -278,7 +282,7 @@ void Window::segments(std::string title, std::string detail, std::string key, co
         // updates leave a moving indicator on its original timeline.
         slide(marker, (width + 2) * value, last >= 0 && motion());
         for (int i = 0; i < int(options.size()); ++i) {
-            options[i].Foreground(brush(value == i ? colors.ink : colors.sub));
+            options[i].Content().as<Label>().Foreground(brush(value == i ? colors.ink : colors.sub));
             x::Automation::AutomationProperties::SetItemStatus(options[i], value == i ? L"Selected" : L"");
         }
         last = value;

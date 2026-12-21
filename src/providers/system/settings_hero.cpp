@@ -2,6 +2,7 @@
 #include "providers/system/settings_window.h"
 #include "core/cover_palette.h"
 #include "core/liquid_glass.h"
+#include "core/tokens_json.h"
 
 #include <algorithm>
 #include <cmath>
@@ -27,7 +28,7 @@ void Scene::hero(Rect r)
     const auto& s = state;
     const bool floating = s.style == 1 || (s.style == 2 && open);
     prepareMusic();
-    auto& player = music[open ? 1 : 0];
+    const auto& player = visiblePlayer();
     // WinUI works in DIPs, whereas the island layout already uses screen pixels.
     const float gap = t.floatingGap * s.gap / kDefaultOffset;
     const float k = panelOnly ? panelScale
@@ -43,7 +44,7 @@ void Scene::hero(Rect r)
     if (goal != to) {
         from = morphRect(from, to, motion, now - started);
         cup::Scene was, next;
-        was.mode = to.width == music[0].size.x ? Mode::Compact : Mode::Expanded;
+        was.mode = to.width == music[1].size.x ? Mode::Expanded : Mode::Compact;
         next.mode = player.mode;
         was.handle = to.height <= t.handleHoverSize.y;
         next.handle = player.handle;
@@ -72,7 +73,7 @@ void Scene::hero(Rect r)
     Rect body{cx + bounds.x * k, top, bounds.width * k, bounds.height * k};
     float radius = std::min(t.maxCornerRadius, bounds.height / 2) * k;
 
-    Color fill{0, 0, 0}, title{}, accent{}, glow{0, 0, 0, 0};
+    Color fill{0, 0, 0}, title{}, accent{}, glow{0, 0, 0, 0}, edge{0, 0, 0, 0};
     bool light = false;
     for (const auto& theme : t.themes)
         if (theme.name == s.themeName) {
@@ -82,21 +83,23 @@ void Scene::hero(Rect r)
             title = pick(theme.colors, "titleTextColor", light ? Color{25, 32, 45} : Color{});
             break;
         }
-    const bool cover = (panelOnly ? playing && page != 1 : page == 2) && s.cover && (open || s.compact) && tints[track];
+    const bool cover = (panelOnly ? playing && session : page == 2) && s.cover && (open || s.compact) && tints[track];
     if (cover) {
         std::string key = s.themeName + std::to_string(track) + (open ? "card" : "pill");
         if (key != palette) {
             palette = key;
-            Tokens themed = t;
+            Tokens themed = withTheme(t, s.themeName);
             themed.islandColor = fill;
+            themed.islandGlowColor = themed.islandCardGlowColor = themed.islandGlowEdgeColor = {0, 0, 0, 0};
             auto colors = islandCoverColors(*tints[track], themed, Tokens{});
-            album = pick(colors, open ? "islandCardGlowColor" : "islandGlowColor", glow);
+            albumGlow = glowLook(withColors(themed, colors), open);
             base = pick(colors, "islandColor", fill);
             progress = pick(colors, "liveColor", accent);
         }
         fill = base;
         accent = progress;
-        glow = album;
+        glow = albumGlow.color;
+        edge = albumGlow.edge;
     }
     auto fade = [&](std::string id, Color c) {
         int ms = id == "glow" && open && cover ? (s.fade == 0 ? 4000 : s.fade == 1 ? 2000 : 800) : 165;
@@ -107,6 +110,7 @@ void Scene::hero(Rect r)
     accent = fade("progress", accent);
     title = fade("title", title);
     glow = fade("glow", glow);
+    edge = fade("edge", edge);
     int glass = light ? 0 : s.glass == 2 && !open ? 1 : s.glass;
     float tint = s.opacity == 0 ? t.glassDenseOpacity : s.opacity == 1 ? t.glassOpacity : t.glassClearOpacity;
     float opacity = animate("opacityValue", glass ? tint : 1.f, 205);
@@ -133,9 +137,11 @@ void Scene::hero(Rect r)
     marks.push_back({Kind::Clip, skin, {}, radius, {}, 0, ear});
     marks.push_back({Kind::Lens, skin, alpha(fill, opacity), radius, {}, glass, ear});
     if (glow.a) {
-        float gh = std::min(body.height, (open ? t.glassCardGlowHeight : t.glassGlowHeight) * k);
-        marks.push_back({Kind::Glow, {body.x, body.y + body.height - gh, body.width, gh}, glow});
+        float gh = std::min(body.height, albumGlow.height * k);
+        marks.push_back({Kind::Glow, {body.x, body.y + body.height - gh, body.width, gh}, glow, albumGlow.curve});
     }
+    if (edge.a && glass == 1 && !floating && !player.handle)
+        marks.push_back({Kind::GlowEdge, skin, edge, radius, {}, 0, ear});
     if (glass == 1) marks.push_back({Kind::Shine, skin, alpha(title, .28f), radius, {}, 0, ear});
     Rect hit = body;
     if (player.handle) { hit.height += 2 * (hit.y - r.y); hit.y = r.y; }

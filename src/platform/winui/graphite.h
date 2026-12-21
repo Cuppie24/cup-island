@@ -108,15 +108,16 @@ struct Window
     Grid stage, root{nullptr}, left{nullptr};
     ui::ScrollViewer scroll{nullptr};
     Stack panel{nullptr};
-    Image picture{nullptr}, band{nullptr};
+    Image picture{nullptr}, band{nullptr}, musicIcon{nullptr};
     Button music{nullptr}, mode{nullptr}, hideKeys{nullptr};
-    Label toast{nullptr};
-    Surface art, strip;
+    Label toast{nullptr}, musicCaption{nullptr};
+    Surface art, strip, musicSymbol;
     std::array<std::vector<settings::Mark>, 2> painted;
     float paintedDpi = 0;
     std::array<StyleSample, 3> samples;
     winrt::event_token rendering{};
     bool previewDirty = false;
+    bool startSample = true, volumeDirty = false;
     Palette colors = night;
     std::vector<std::function<void()>> bindings;
     std::array<Button, 6> tabs{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
@@ -128,6 +129,7 @@ struct Window
     Ms revealEnd{}, toastEnd{};
     std::string lastDark, lastLight, down;
     Vec2 pressAt;
+    float positionBeforeDrag = 0;
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action);
     ~Window();
@@ -145,6 +147,7 @@ struct Window
     void requestPreview();
     void renderMotion();
     void preview();
+    void updateMusicButton();
     void playback(const std::string& action);
     void stylePreview(int style, float progress);
     void hoverStyle(int style, bool enter);

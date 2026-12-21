@@ -126,7 +126,8 @@ Window::Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& 
             e.Handled(true);
         }
     });
-    scene.changeSession(false);
+    scene.volume = 0;
+    scene.changeSession(true);
     try {
         source.Initialize(GetWindowIdFromWindow(parent));
         source.Content(stage);
@@ -185,6 +186,7 @@ void Window::schedule()
         if (auto wall = timeOfDay(scene.idleIsland, time)) delay = std::min(delay, nextMinute(*wall, time) - time);
     }
     if (scene.idleIsland.handleDue) delay = std::min(delay, *scene.idleIsland.handleDue - time);
+    if (scene.volumeHover.deadline) delay = std::min(delay, *scene.volumeHover.deadline - time);
     if (toastEnd.count()) delay = std::min(delay, toastEnd - time);
     if (revealEnd.count()) delay = std::min(delay, revealEnd - time);
     if (delay <= 60s) SetTimer(parent, timerId, UINT(std::max(Ms{1}, delay).count()), nullptr);
@@ -323,7 +325,7 @@ void Window::notify(const std::string& message)
 
 void Window::run(std::string message)
 {
-    if (s.confirm) return;
+    if (s.confirm || message == "previewNoAction") return;
     if (message.starts_with("page:")) return navigate(message.back() - '0');
     if (message == "hidekeys") {
         navigate(3);
@@ -334,6 +336,10 @@ void Window::run(std::string message)
         scene.expand(message == "expand" && !scene.open);
         return frame(true);
     }
+    if (message == "previewHide") {
+        scene.previewHidden = !scene.previewHidden;
+        return frame(true);
+    }
     if (message == "session" || message == "play" || message == "prev" || message == "next" || message == "mute" || message == "repeat" ||
         message == "shuffle")
         return playback(message);
@@ -342,6 +348,8 @@ void Window::run(std::string message)
         scene.track = 0;
         scene.duration = 306.504f;
         scene.muted = scene.repeat = scene.shuffle = false;
+        scene.previewHidden = false;
+        scene.volume = 0;
         if (s.reducePreview) act("reduce:0");
         audio.stop();
         scene.expand(false);
