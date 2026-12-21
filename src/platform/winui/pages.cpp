@@ -1,8 +1,21 @@
 #include "platform/winui/graphite.h"
-#include <winrt/Microsoft.UI.Xaml.Shapes.h>
+#include <cmath>
 
 namespace cup::platform::graphite
 {
+namespace
+{
+std::string shortcutLabel(const std::string& chord)
+{
+    std::string label;
+    for (char c : chord) {
+        if (c == '+') label += " + ";
+        else label += c;
+    }
+    return label;
+}
+} // namespace
+
 void Window::contents()
 {
     auto title = columns({-1, 0});
@@ -55,6 +68,7 @@ void Window::behaviour()
 {
     heading("Island style", "style");
     auto choices = columns({-1, -1, -1}, 12);
+    name(choices, "Island style");
     choices.Margin({0, 9, 0, 12});
     panel.Children().Append(choices);
     const char* names[]{"Notch", "Floating", "Hybrid"};
@@ -66,6 +80,7 @@ void Window::behaviour()
         b.Padding({4, 4, 4, 10});
         b.HorizontalAlignment(H::Stretch);
         b.HorizontalContentAlignment(H::Stretch);
+        b.VerticalAlignment(V::Stretch);
         b.VerticalContentAlignment(V::Top);
         b.CornerRadius({13, 13, 13, 13});
         Stack content;
@@ -103,63 +118,7 @@ void Window::behaviour()
             x::Automation::AutomationProperties::SetItemStatus(b, s.style == i ? L"Selected" : L"");
         });
     }
-    auto range = horizontal(9);
-    ui::Slider slider;
-    name(slider, "Floating offset");
-    slider.Width(140);
-    slider.Foreground(brush(colors.accent));
-    slider.IsThumbToolTipEnabled(false); // The stepper already shows the exact offset.
-    const auto track = brush(s.light ? 0xdededc : 0x48494d);
-    slider.Background(track);
-    for (auto suffix : {L"", L"PointerOver", L"Pressed"}) {
-        auto resource = [&](std::wstring key, Brush const& color) {
-            slider.Resources().Insert(winrt::box_value(winrt::hstring(key + suffix)), color);
-        };
-        resource(L"SliderTrackValueFill", brush(colors.accent));
-        resource(L"SliderTrackFill", track);
-        resource(L"SliderThumbBackground", brush(0xffffff));
-    }
-    slider.Resources().Insert(winrt::box_value(L"SliderOuterThumbBackground"), brush(colors.accent, 56));
-    slider.Resources().Insert(winrt::box_value(L"SliderThumbBorderBrush"), brush(0, 0));
-    slider.Minimum(kMinOffset);
-    slider.Maximum(kMaxOffset);
-    slider.StepFrequency(1);
-    slider.Value(s.gap);
-    slider.ValueChanged([this, life = alive](auto&&, ui::Primitives::RangeBaseValueChangedEventArgs const& e) {
-        if (*life && !updating) run("gap:" + std::to_string(int(std::round(e.NewValue()))));
-    });
-    range.Children().Append(slider);
-    auto less = button("−", "less", true), more = button("+", "more", true);
-    for (auto const& button : {less, more}) {
-        button.Width(30);
-        button.Height(30);
-        button.Padding({});
-        button.FontSize(16);
-    }
-    name(less, "Decrease offset");
-    name(more, "Increase offset");
-    auto step = horizontal();
-    step.CornerRadius({7, 7, 7, 7});
-    step.Background(brush(colors.control));
-    step.BorderBrush(brush(colors.outline));
-    step.BorderThickness({1, 1, 1, 1});
-    auto amount = label("", colors.ink, 13);
-    amount.Width(46);
-    amount.TextAlignment(x::TextAlignment::Center);
-    step.Children().Append(less);
-    step.Children().Append(amount);
-    step.Children().Append(more);
-    range.Children().Append(step);
-    auto gap = row("Floating offset", "Distance from the top of the screen", range);
-    auto description = gap.Children().GetAt(0).as<Stack>().Children().GetAt(1).as<Label>();
-    bindings.push_back([this, gap, slider, amount, less, more, description] {
-        description.Text(s.style == 2 ? L"Gap above the expanded island" : L"Distance from the top of the screen");
-        show(gap, s.style != 0);
-        if (slider.Value() != s.gap) slider.Value(s.gap);
-        amount.Text(str(std::to_string(s.gap) + " px"));
-        less.IsEnabled(s.gap > kMinOffset);
-        more.IsEnabled(s.gap < kMaxOffset);
-    });
+    floatingOffset();
     row("Island position", "Move the island to the middle", button("Centre island", "center"));
     heading("Visibility");
     toggle("Hide when idle", "Show a thin line when there are no activities", "idle", s.idle);
@@ -171,7 +130,7 @@ void Window::behaviour()
     ui::ToolTipService::SetToolTip(go, winrt::box_value(L"Go to Shortcuts"));
     jump.Children().Append(go);
     bindings.push_back([this, shortcut] {
-        if (s.keys.size() > 3) shortcut.Text(str(s.keys[3]));
+        shortcut.Text(str(s.keys.size() > 3 ? shortcutLabel(s.keys[3]) : ""));
     });
     row("Hide shortcut", "", jump);
 }
@@ -286,7 +245,8 @@ void Window::shortcuts()
         keys.Children().Append(edit);
         if (i == 3) hideKeys = edit;
         bindings.push_back([this, edit, reset, i] {
-            edit.Content(winrt::box_value(str(s.record == i ? "Press keys… Esc to cancel" : s.keys.at(i))));
+            const auto text = s.record == i ? "Press keys… Esc to cancel" : shortcutLabel(s.keys.at(i));
+            edit.Content(winrt::box_value(str(text)));
             show(reset, i < int(s.defaults.size()) && s.keys[i] != s.defaults[i] && s.record != i);
         });
         row(names[i], "", keys);
@@ -298,7 +258,7 @@ void Window::shortcuts()
     add(message, undo, 1);
     panel.Children().Append(message);
     bindings.push_back([this, note, undo] {
-        note.Text(str(s.note));
+        note.Text(str(s.undo && s.note.empty() ? "Shortcuts reset to defaults" : s.note));
         show(undo, s.undo);
     });
     heading("On the island");

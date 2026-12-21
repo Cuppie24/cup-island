@@ -66,9 +66,9 @@ void renderSettings(wuc::Compositor const& compositor, GraphicsDevice& device, b
     state.glass=state.style=1;
     state.cover=true;
     state.keys = state.defaults;
-    state.keys[3] = "Ctrl + Shift + Alt + F12";
+    state.keys[3] = "Ctrl+Shift+Alt+F12";
     state.record=light?2:-1;
-    state.undo=true;
+    state.undo=false;
     state.idle=true;
     state.offer = "0.20.2";
     state.status="0.20.2 available";
@@ -221,6 +221,18 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (window.scene.page != page || window.selection.ActualWidth() != window.tabs[page].ActualWidth())
             throw std::runtime_error("Wrong active Settings tab");
         checkLabels(window.root);
+        if (page == 0) {
+            bool found = false;
+            for (auto const& child : window.panel.Children()) {
+                if (graphite::x::Automation::AutomationProperties::GetName(child) != L"Island style") continue;
+                auto cards = child.as<graphite::Grid>().Children();
+                found = cards.Size() == 3;
+                for (auto const& card : cards)
+                    if (card.as<graphite::Button>().ActualHeight() != child.as<graphite::Grid>().ActualHeight())
+                        throw std::runtime_error("Island style cards are misaligned");
+            }
+            if (!found) throw std::runtime_error("Missing island style choices");
+        }
         if (page == 2 && !window.s.cover) throw std::runtime_error("Music colour controls did not open");
         if (page == 3 && (!window.hideKeys || window.s.record != 3)) throw std::runtime_error("Missing shortcut recorder");
         if (page == 4 && window.s.record != -1) throw std::runtime_error("Shortcut capture continued on General");
