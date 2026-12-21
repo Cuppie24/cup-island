@@ -1,5 +1,6 @@
 #include "platform/winui/graphite.h"
 #include "platform/wall_clock.h"
+#include "platform/element_painting.h"
 #include "platform/watchdog.h"
 #include "platform/theme_reveal.h"
 #include "core/cover_palette.h"
@@ -103,6 +104,9 @@ void Window::preview()
     band.IsHitTestVisible(false);
     previousPlayer = Grid();
     previousPlayer.IsHitTestVisible(false);
+    lastTitle.reset();
+    titleVisual = nullptr;
+    scene.measure = [this](const Text& text) { return measureText(device.dwrite(), text); };
     playerLayer = Grid();
     add(left, previousPlayer);
     add(left, playerLayer);
@@ -256,6 +260,7 @@ void Window::revealPlayer()
     auto visual = host::ElementCompositionPreview::GetElementVisual(playerLayer);
     visual.Clip(nullptr);
     previousPlayer.Children().Clear();
+    host::ElementCompositionPreview::SetElementChildVisual(previousPlayer, nullptr);
     if (!motion() || !art.source || tokens().islandThemeDuration.count() <= 0) return;
     Image old;
     old.Stretch(media::Stretch::Fill);
@@ -272,6 +277,12 @@ void Window::revealPlayer()
         oldBand.Source(strip.source);
         add(previousPlayer, oldBand);
     }
+    if (titleVisual) {
+        host::ElementCompositionPreview::SetElementChildVisual(playerLayer, nullptr);
+        host::ElementCompositionPreview::SetElementChildVisual(previousPlayer, titleVisual);
+        titleVisual = nullptr;
+        lastTitle.reset();
+    }
     art = {};
     strip = {};
     const auto& t = tokens();
@@ -282,6 +293,7 @@ void Window::revealPlayer()
         if (!*life || visual.Clip() != clip) return;
         visual.Clip(nullptr);
         oldLayer.Children().Clear();
+        host::ElementCompositionPreview::SetElementChildVisual(oldLayer, nullptr);
     });
     batch.End();
 }
@@ -326,6 +338,7 @@ void Window::frame(bool full)
         const bool switching = scene.changingTheme;
         scene.layoutPanel(size, time, readWallClock(), dpi);
         if (switching) revealPlayer();
+        syncMarquee();
         // A changing hit target or seek position does not necessarily change
         // the artwork. The two spans exclude the independent playback strip.
         const auto ranges = scene.pixelsFor(Part::Preview);

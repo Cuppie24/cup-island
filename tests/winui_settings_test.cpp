@@ -134,6 +134,27 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     if (!window.scene.session || !window.scene.playing || window.scene.volume != 0)
         throw std::runtime_error("Settings did not start the preview sample at zero volume");
     settle(window, [&] { return window.scene.position >= .15f; });
+    // The bundled songs can fit the full card. Exercise overflow in each
+    // real layout without changing the sample's metadata.
+    const bool reduce = window.s.reducePreview;
+    window.s.reducePreview = true;
+    for (bool expanded : {false, true}) {
+        window.scene.expand(expanded);
+        window.frame(true);
+        auto& marks = window.scene.marks;
+        auto title = std::find_if(marks.begin(), marks.end(), [](const auto& m) { return m.marquee; });
+        if (title == marks.end()) throw std::runtime_error("Missing preview title");
+        title->kind = settings::Kind::CardText;
+        title->text = std::string(100, 'W');
+        window.syncMarquee();
+        if (!window.titleVisual || title->kind != settings::Kind::ScrollingTitle)
+            throw std::runtime_error("Long preview title did not scroll");
+        title->kind = settings::Kind::CardText;
+        title->text = "Hi";
+        window.syncMarquee();
+        if (window.titleVisual) throw std::runtime_error("Short preview title scrolled");
+    }
+    window.s.reducePreview = reduce;
     window.run("session");
     const auto appearance = window.panel;
     for (int page = 0; page < 6; ++page) {

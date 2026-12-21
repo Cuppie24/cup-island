@@ -367,6 +367,14 @@ void graphitePreview()
     draw(10);
     expect(!text("Nothing playing") && text("House of the Rising Sun")==1 && action("play") && action("seek"),
            "WinUI: starting the sample replaces the empty panel with a live player");
+    auto scrolling = [&](std::string_view title) {
+        return std::count_if(page.marks.begin(), page.marks.end(), [](const auto& m) { return m.marquee; }) == 1 &&
+               std::any_of(page.marks.begin(), page.marks.end(), [&](const auto& m) { return m.marquee && m.text == title; });
+    };
+    expect(scrolling("House of the Rising Sun"), "expanded preview scrolls only the song title on overflow");
+    page.expand(false);
+    draw(11);
+    expect(scrolling("House of the Rising Sun - HoliznaCC0"), "compact preview scrolls the song and artist together");
     page.previewHidden = true;
     page.expand(false);
     draw(11);

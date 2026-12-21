@@ -61,11 +61,11 @@ void Scene::prepareMusic()
                      {.id = "search", .rowButton = Glyph::Search, .rowSpot = Panel::RowSpot::LeftCorner},
                      {.id = "theme", .rowButton = Glyph::Sun, .rowSpot = Panel::RowSpot::BesideCorner},
                      {.id = "gear", .rowButton = Glyph::Settings}};
-    if (session) music[0] = cup::layout(island, Ms{});
+    if (session) music[0] = cup::layout(island, Ms{}, measure);
     island = reduce(island, CardOpened{"music"}, Ms{});
-    music[1] = cup::layout(island, Ms{});
+    music[1] = cup::layout(island, Ms{}, measure);
     island.tabsOnTop = false;
-    music[2] = cup::layout(island, Ms{});
+    music[2] = cup::layout(island, Ms{}, measure);
     mediaScale = music[1].size.x / 480;
     layoutKey = key;
 }
@@ -201,7 +201,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
                 continue;
             }
             auto ink = alpha(fg, (label->style == TextStyle::CardTitle || label->style == TextStyle::Title || e.key == "clock") ? 1.f : label->style == TextStyle::Caption ? .6f : .75f);
-            marks.push_back({Kind::CardText, r, ink, k, label->value, int(label->style), label->centred ? 1.f : 0.f});
+            marks.push_back({Kind::CardText, r, ink, k, label->value, int(label->style), label->centred ? 1.f : 0.f, label->marquee});
         }
         else if (auto* bar = std::get_if<Progress>(&e.item)) {
             if (bar->level) {
