@@ -194,7 +194,7 @@ void relayout(Shown& s)
         chrome.key = w->key;
         chrome.spec = w->spec;
         chrome.content.title = w->content.title;
-        s.scene = windowLayout(chrome, s.window->clientSize(), 0, now, g_hooks.measure);
+        s.scene = windowLayout(chrome, s.window->clientSize(), 0, now, g_hooks.measure, nullptr, maximized);
         auto data = g_hooks.settingsState(pale(windowColours().islandColor));
         data.confirm = bool(w->dialog);
         s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));

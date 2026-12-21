@@ -29,8 +29,7 @@ struct WindowSpec {
     bool resizable = true;  // its frame resizes it, down to windowMinSize; false: one size, and Windows doesn't snap it
     // Windows may make it as big as the screen: a double click on its title
     // bar, dragging it to the screen's top, Win+Up; a double click on its top
-    // or bottom edge, as tall as the screen. False: none of them. A provider
-    // whose page reads best at one size says so (Settings).
+    // or bottom edge, as tall as the screen. False: none of them.
     bool maximizable = true;
     // Above other apps, like the island (a timer kept in view). Off: an
     // ordinary window, behind whatever the user clicks next.

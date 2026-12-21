@@ -7,7 +7,7 @@ CMake stages the x64 framework files, resources and Visual C++ runtime beside Cu
 ## Implementation
 
 * [host.cpp](../src/platform/winui/host.cpp) attaches the XAML source, passes shortcut keys to the host recorder and routes settings through the existing provider. Check, download and install use the app updater. Installation restarts Cup Island.
-* [shell.cpp](../src/platform/winui/shell.cpp) keeps the preview in place while the right pane scrolls. The sun or moon at the left end of the top row changes the app window theme. The one in the music card switches island palettes.
+* [shell.cpp](../src/platform/winui/shell.cpp) keeps the preview in place while the right pane scrolls. The sun or moon beside Cup Island changes the window theme. The one in the music card switches island palettes. The liquid glass confirmation uses the same colours as the page.
 * [pages.cpp](../src/platform/winui/pages.cpp) and [controls.cpp](../src/platform/winui/controls.cpp) implement the six tabs, style samples, theme pills, switches, segments and actions. The provider supplies unseen setting IDs. A hidden child stays unseen until it becomes visible.
 * [preview.cpp](../src/platform/winui/preview.cpp) uses the app's graphics device, SettingsPaint and SettingsMedia. The preview builds its own island state from nowPlayingContent or nothingPlayingContent, the wall clock and the same layout, movement and hover rules as the desktop island. The editor cannot drag the desktop island. Only the preview's bundled samples are played.
 * The preview has a separate drawing target for playback updates. Its wallpaper and glass come from the bundled image. The preview represents the player and idle states. Its search, timer, task and settings icons are illustrative.
@@ -21,7 +21,7 @@ The Windows test suite runs `CupIsland.exe --test-settings` from the build outpu
 
 ## Windows checks
 
-1. Open Settings from the gear, close it and open it again. Check window placement, keyboard navigation and the six tabs at 100%, 125% and 150% display scaling.
+1. Open Settings from the gear. Resize from each edge and corner down to 720 × 480, then maximize and restore. Close and reopen to check the saved size. Check the Cup Island name, keyboard navigation and all six tabs at 100%, 125% and 150% display scaling.
 2. With audio stopped, collapse the card. Turn on Hide when idle. Choose Floating, set the offset to 48 px and collapse again. Hover above the line for 350 ms, then move down through the gap. The clock stays visible until the pointer leaves. Check Notch and Hybrid too.
 3. Start music, seek and pause it. Switch tabs. Stop music and verify that only the empty media card remains. Dragging the island should leave it centred.
 4. Switch dark palettes without moving the glass indicators. Change Frosted to Off. Check Liquid confirmation on supported devices. Change to a light palette and back. Check that transparency is restored.

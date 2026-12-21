@@ -71,27 +71,24 @@ void Window::build(bool reveal)
     root = Grid();
     root.RequestedTheme(s.light ? x::ElementTheme::Light : x::ElementTheme::Dark);
     root.Background(brush(colors.paper));
-    rowHeight(root, 62);
+    rowHeight(root, 56);
     rowHeight(root, -1);
-    auto header = columns({0, 0, -1}, 12);
-    header.Margin({16, 0, 22, 0});
+    // Keep the name and switch together even when the tabs need to shrink.
+    constexpr double contentWidth = 1200;
+    auto header = columns({0, 0, -1}, 8);
+    header.MaxWidth(contentWidth);
+    header.Margin({20, 0, 20, 0});
+    add(header, brand(colors));
     const auto hint = s.light ? "Switch settings to dark mode" : "Switch settings to light mode";
     mode = button(hint, "window", true);
-    mode.Width(48);
-    mode.Height(44);
+    mode.Width(34);
+    mode.Height(34);
     mode.Padding({});
     mode.BorderThickness({});
-    mode.CornerRadius({12, 12, 12, 12});
-    mode.Background(brush(colors.control));
-    const auto shade = s.light ? 0u : 0xffffffu;
-    mode.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(shade, 32));
-    mode.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(shade, 44));
-    auto symbol = glyph(s.light ? 0xe708 : 0xe706, colors.ink, 21);
+    auto symbol = glyph(s.light ? 0xe708 : 0xe706, colors.sub, 16);
     mode.Content(symbol);
     ui::ToolTipService::SetToolTip(mode, winrt::box_value(str(hint)));
-    add(header, mode);
-    auto logo = brand(colors);
-    add(header, logo, 1);
+    add(header, mode, 1);
     Grid nav;
     nav.VerticalAlignment(V::Center);
     selection = ui::Border();
@@ -126,8 +123,16 @@ void Window::build(bool reveal)
     bar.Child(nav);
     add(header, bar, 2);
     add(root, header);
-    auto body = columns({-39, -61}, 36);
-    body.Margin({34, 30, 34, 30});
+    auto body = columns({220, -1}, 24);
+    body.MaxWidth(contentWidth);
+    body.Margin({20, 12, 20, 20});
+    // Give the controls more room at small widths. Grow the preview smoothly
+    // instead of jumping between two layouts in the middle of a resize.
+    body.SizeChanged([](auto&& sender, x::SizeChangedEventArgs const& e) {
+        auto first = sender.template as<Grid>().ColumnDefinitions().GetAt(0);
+        double width = std::clamp(std::round((e.NewSize().Width - 260.) / 2), 220., 440.);
+        if (first.Width().Value != width) first.Width({width, x::GridUnitType::Pixel});
+    });
     preview();
     add(body, left);
     scroll = ui::ScrollViewer();
@@ -137,13 +142,6 @@ void Window::build(bool reveal)
     scroll.HorizontalContentAlignment(H::Stretch);
     add(body, scroll, 1);
     add(root, body, 0, 1);
-    root.SizeChanged([logo, body](auto&&, x::SizeChangedEventArgs const& e) {
-        const bool compact = e.NewSize().Width < 960;
-        show(logo, !compact);
-        body.Margin(compact ? x::Thickness{16, 14, 16, 14} : x::Thickness{34, 30, 34, 30});
-        body.ColumnSpacing(compact ? 18 : 36);
-        body.ColumnDefinitions().GetAt(0).Width({compact ? 33.0 : 39.0, x::GridUnitType::Star});
-    });
     toast = label("", 0xffffff, 13, 500);
     toast.HorizontalAlignment(H::Center);
     toast.VerticalAlignment(V::Bottom);
@@ -194,6 +192,65 @@ void Window::build(bool reveal)
     host::ElementCompositionPreview::GetElementVisual(symbol).StartAnimation(L"Opacity", fade);
     revealEnd = now() + duration + 20ms;
     schedule();
+}
+
+void Window::confirm()
+{
+    // Keep WinUI's focus trap, Escape handling and screen reader support.
+    // The message and its actions share one surface without a second footer.
+    question = ui::ContentDialog();
+    question.XamlRoot(stage.XamlRoot());
+    question.RequestedTheme(root.RequestedTheme());
+    question.Background(brush(colors.paper));
+    question.BorderBrush(brush(colors.outline));
+    question.CornerRadius({12, 12, 12, 12});
+    auto resources = question.Resources();
+    resources.Insert(winrt::box_value(L"ContentDialogTopOverlay"), brush(colors.paper));
+    resources.Insert(winrt::box_value(L"ContentDialogSeparatorThickness"), winrt::box_value(x::Thickness{}));
+    resources.Insert(winrt::box_value(L"ContentDialogPadding"), winrt::box_value(x::Thickness{22, 20, 22, 18}));
+    resources.Insert(winrt::box_value(L"ContentDialogMinHeight"), winrt::box_value(0.));
+    resources.Insert(winrt::box_value(L"ContentDialogMaxWidth"), winrt::box_value(392.));
+
+    Stack card;
+    card.MaxWidth(346);
+    card.Spacing(8);
+    const auto title = "Turn on liquid glass?";
+    name(question, title);
+    card.Children().Append(label(title, colors.ink, 18, 620));
+    auto message = label("This experimental effect can increase GPU use and drain your battery faster. "
+                         "It also hides the island from screenshots and recordings.", colors.sub);
+    message.LineHeight(20);
+    card.Children().Append(message);
+
+    auto actions = horizontal(8);
+    actions.HorizontalAlignment(H::Right);
+    actions.Margin({0, 12, 0, 0});
+    auto cancel = button("Cancel", {}, true);
+    auto enable = button("Turn on", {});
+    enable.Background(brush(colors.accent));
+    enable.BorderThickness({});
+    enable.Foreground(brush(s.light ? 0xffffff : 0x101011));
+    enable.FontWeight({600});
+    enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(s.light ? 0x2269b7 : 0x80b0fa));
+    enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(colors.accent, 200));
+    auto accepted = std::make_shared<bool>(false);
+    for (auto const& action : {cancel, enable}) {
+        action.MinWidth(76);
+        action.Height(32);
+        action.Click([dialog = winrt::make_weak(question), accepted, yes = action == enable](auto&&, auto&&) {
+            if (auto q = dialog.get()) {
+                *accepted = yes;
+                q.Hide();
+            }
+        });
+        actions.Children().Append(action);
+    }
+    card.Children().Append(actions);
+    question.Content(card);
+    question.Closed([this, life = alive, accepted](auto&& sender, auto&&) {
+        if (*life && sender == question && s.confirm) act(*accepted ? "confirm" : "cancel");
+    });
+    question.ShowAsync();
 }
 
 void Window::refreshPanel()
