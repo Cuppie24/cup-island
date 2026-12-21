@@ -5,6 +5,7 @@
 #include "platform/render_layer.h"
 #include "providers/system/settings_provider.h"
 #include "core/tokens_json.h"
+#include "panel_host.h"
 
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.Graphics.Imaging.h>
@@ -45,7 +46,7 @@ void capture(graphite::Window& win, const std::string& id)
     std::ofstream(id + ".png", std::ios::binary).write(reinterpret_cast<char*>(buf.data()), buf.Length());
 }
 
-void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
+void renderSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
 {
     ProviderWindow host;
     if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, {}, false, false, false, {}))
@@ -138,6 +139,106 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.sync(36,state);
     settle();
     capture(window,light?"compact-back":"dark-back");
+    state.themeName="Lavender";
+    state.style=0;
+    window.navigate(1);
+    window.sync(36,state);
+    settle();
+    capture(window,light?"compact-lavender":"dark-lavender");
+    window.run("hidekeys");
+    settle();
+    capture(window,light?"compact-keys":"dark-keys");
+}
+void checkLabels(graphite::x::DependencyObject const& node)
+{
+    using namespace graphite;
+    if (auto e = node.try_as<Element>(); e && e.Visibility() == x::Visibility::Collapsed) return;
+    if (auto text = node.try_as<Label>(); text && text.IsTextTrimmed())
+        throw std::runtime_error("Clipped Settings label: " + winrt::to_string(text.Text()));
+    for (int i = 0; i < media::VisualTreeHelper::GetChildrenCount(node); ++i)
+        checkLabels(media::VisualTreeHelper::GetChild(node, i));
+}
+
+void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
+{
+    ProviderWindow host;
+    if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, {}, false, false, false, {}))
+        throw std::runtime_error("could not create the Settings host");
+
+    // Exercise WinUI directly. A working Direct2D fallback must not mask a
+    // broken resource dictionary or an empty XAML root in the native client.
+    std::fprintf(stderr, "Starting WinUI (%s)\n", light ? "light" : "dark");
+    graphite::ensureRuntime();
+    std::fprintf(stderr, "Attaching XAML source\n");
+    // Use the app's real command routing with in-memory preferences only.
+    test::PanelHost storage;
+    storage.store[SettingsProvider::kStyleKey] = "floating";
+    storage.store[SettingsProvider::kThemeKey] = "Graphite";
+    SettingsProvider provider({.captureKeys = [](bool) {},
+                               .version = "1.0",
+                               .checkForUpdates = [](auto done) { done(CheckOutcome::UpToDate, ""); },
+                               .setCoverColours = [](bool) {},
+                               .setGlass = [](bool) {},
+                               .setGlassStyle = [](GlassStyle) {},
+                               .nativePage = true});
+    provider.start(storage);
+    provider.onAction({provider.id(), SettingsProvider::kPanelId, settings_action::kOpenWindow, 0});
+    graphite::Window window(host.hwnd(), device, [&](const std::string& command) { return provider.pageAction(command); });
+    auto sync = [&] { window.sync(36, provider.pageState(light)); };
+    if (light) SetWindowPos(host.hwnd(), nullptr, 0, 0, 720, 600, SWP_NOZORDER);
+    std::fprintf(stderr, "Showing Settings\n");
+    host.drawThenShow(sync);
+    for (int page = 0; page < 6; ++page) {
+        std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
+        // Appearance is the initial page. Navigate explicitly to Behaviour
+        // and exercise the animations used by a real tab click.
+        window.run("page:" + std::to_string(page));
+        if (page == 2) window.run("cover:1");
+        if (page == 3) window.run("edit:3");
+        if (page == 5) window.run("check");
+        sync();
+        // The XAML bridge posts its first resize. An initially empty Win32
+        // message queue doesn't mean the new tree has been measured yet.
+        const auto deadline = GetTickCount64() + 5000;
+        for (;;) {
+            MSG msg{};
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            window.stage.UpdateLayout();
+            window.frame(true);
+            if (window.stage.XamlRoot() && window.art.source && window.panel.ActualHeight() > 0 && IsWindowVisible(host.hwnd())) break;
+            if (GetTickCount64() >= deadline) {
+                std::fprintf(stderr, "theme=%d page=%d visible=%d root=%d stage=%.0fx%.0f panel=%.0f preview=%.0fx%.0f image=%d\n",
+                             light, page, IsWindowVisible(host.hwnd()), bool(window.stage.XamlRoot()), window.stage.ActualWidth(),
+                             window.stage.ActualHeight(), window.panel.ActualHeight(), window.left.ActualWidth(),
+                             window.left.ActualHeight(), bool(window.art.source));
+                throw std::runtime_error("Settings did not show its controls and island preview");
+            }
+            MsgWaitForMultipleObjectsEx(0, nullptr, 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        }
+        if (window.scene.page != page || window.selection.ActualWidth() != window.tabs[page].ActualWidth())
+            throw std::runtime_error("Wrong active Settings tab");
+        checkLabels(window.root);
+        if (page == 2 && !window.s.cover) throw std::runtime_error("Music colour controls did not open");
+        if (page == 3 && (!window.hideKeys || window.s.record != 3)) throw std::runtime_error("Missing shortcut recorder");
+        if (page == 4 && window.s.record != -1) throw std::runtime_error("Shortcut capture continued on General");
+        if (page == 5 && window.s.status != "Up to date") throw std::runtime_error("Missing update result");
+    }
+    window.run("hidekeys");
+    window.stage.UpdateLayout();
+    if (window.scene.page != 3 || !window.hideKeys) throw std::runtime_error("Shortcut link did not navigate");
+    // A theme reveal must survive a second click before the first one ends.
+    for (int i = 0; i < 2; ++i) {
+        light = !light;
+        sync();
+        window.stage.UpdateLayout();
+        if (window.root.RequestedTheme() != (light ? graphite::x::ElementTheme::Light : graphite::x::ElementTheme::Dark) ||
+            window.stage.Children().Size() > 2 || window.scene.page != 3)
+            throw std::runtime_error("Theme reveal lost the active settings page");
+    }
+    provider.stop();
 }
 } // namespace
 
@@ -155,6 +256,8 @@ int testWinUISettings()
         GraphicsDevice device;
         device.create(compositor);
         try {
+            renderSettings(compositor, device, false);
+            renderSettings(compositor, device, true);
             openSettings(compositor, device, false);
             openSettings(compositor, device, true);
         }

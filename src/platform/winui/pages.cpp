@@ -107,6 +107,20 @@ void Window::behaviour()
     ui::Slider slider;
     name(slider, "Floating offset");
     slider.Width(140);
+    slider.Foreground(brush(colors.accent));
+    slider.IsThumbToolTipEnabled(false); // The stepper already shows the exact offset.
+    const auto track = brush(s.light ? 0xdededc : 0x48494d);
+    slider.Background(track);
+    for (auto suffix : {L"", L"PointerOver", L"Pressed"}) {
+        auto resource = [&](std::wstring key, Brush const& color) {
+            slider.Resources().Insert(winrt::box_value(winrt::hstring(key + suffix)), color);
+        };
+        resource(L"SliderTrackValueFill", brush(colors.accent));
+        resource(L"SliderTrackFill", track);
+        resource(L"SliderThumbBackground", brush(0xffffff));
+    }
+    slider.Resources().Insert(winrt::box_value(L"SliderOuterThumbBackground"), brush(colors.accent, 56));
+    slider.Resources().Insert(winrt::box_value(L"SliderThumbBorderBrush"), brush(0, 0));
     slider.Minimum(kMinOffset);
     slider.Maximum(kMaxOffset);
     slider.StepFrequency(1);
@@ -116,6 +130,12 @@ void Window::behaviour()
     });
     range.Children().Append(slider);
     auto less = button("−", "less", true), more = button("+", "more", true);
+    for (auto const& button : {less, more}) {
+        button.Width(30);
+        button.Height(30);
+        button.Padding({});
+        button.FontSize(16);
+    }
     name(less, "Decrease offset");
     name(more, "Increase offset");
     auto step = horizontal();
@@ -184,8 +204,9 @@ void Window::appearance()
                     row.Height({1, x::GridUnitType::Auto});
                     grid.RowDefinitions().Append(row);
                 }
-                Grid::SetRow(tile, i / count);
-                Grid::SetColumn(tile, i % count);
+                auto element = tile.template as<Element>();
+                Grid::SetRow(element, i / count);
+                Grid::SetColumn(element, i % count);
                 ++i;
             }
         });
