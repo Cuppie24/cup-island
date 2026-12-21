@@ -40,6 +40,7 @@ std::vector<SettingNotice> SettingsProvider::nativeNotices() const
         if (seen_.contains(id)) continue;
         if (id == "islandstyle") result.push_back({id, "style", 0});
         else if (id == "hideidle") result.push_back({id, "idle", 0});
+        else if (id == "themeswitch") result.push_back({id, "themeswitch", 1});
         else if (id == "tabrow") result.push_back({id, "tabs", 1});
         else if (light && hooks_.setGlass && (id == "glass" || (id == "liquidglass" && hooks_.setGlassStyle) ||
                                               (id == "transparency" && hooks_.setTransparency)))
@@ -72,6 +73,11 @@ SettingsState SettingsProvider::pageState(bool light) const
     s.gap = offset_;
     s.tabs = tabsOnTop_ ? 0 : 1;
     s.themeName = theme_;
+    s.lightTheme = lightTheme_;
+    s.darkTheme = darkTheme_;
+    s.islandMode = islandMode_;
+    s.switchSystem = switchSystem_;
+    s.windowsLight = windowsLight_;
     s.glass = !hooks_.setGlass || !glass_ ? 0 : liquid_ ? 2 : 1;
     s.glassMax = !hooks_.setGlass ? 0 : hooks_.setGlassStyle ? 2 : 1;
     s.opacity = static_cast<int>(transparency_);
@@ -154,11 +160,18 @@ std::string SettingsProvider::pageAction(const std::string& message)
     } else if (message.starts_with("key:") && recording_) {
         if (auto chord = parseChord(message.substr(4))) keysPressed(chord);
         else return "Use Ctrl, Alt or Win with a letter, digit, Space or F1–F12";
-    } else if (message.starts_with("theme:")) {
-        const auto& themes = tokens().themes;
-        for (std::size_t i = 0; i < themes.size(); ++i) {
-            if (themes[i].name != message.substr(6)) continue;
-            press(P::kPickTheme + std::to_string(i));
+    } else if (message == "islandTheme") {
+        if (!switchSystem_) toggleIslandTheme();
+        else if (hooks_.switchWindows) hooks_.switchWindows();
+    } else if (message.starts_with("light:") || message.starts_with("dark:")) {
+        const bool light = message.starts_with("light:");
+        const auto name = message.substr(light ? 6 : 5);
+        for (const auto& theme : tokens().themes) {
+            if (theme.name != name || !isIslandTheme(theme) || theme.light != light) continue;
+            (light ? lightTheme_ : darkTheme_) = name;
+            host_->save(light ? "islandlight" : "islanddark", name);
+            if (light == islandLight_) pick(name);
+            else publish();
             return {};
         }
     } else {
@@ -171,6 +184,13 @@ std::string SettingsProvider::pageAction(const std::string& message)
         if (error != std::errc{} || end != arg.data() + arg.size() || value < 0 || std::to_string(value) != arg) return {};
         if (key == "gap" && value >= kMinOffset && value <= kMaxOffset)
             press(P::kSetOffset, float(value - kMinOffset) / (kMaxOffset - kMinOffset));
+        else if (key == "islandMode" && value <= 2) setIslandMode(value);
+        else if (key == "themeswitch" && value <= 1) {
+            switchSystem_ = value != 0;
+            host_->save("themeswitch", switchSystem_ ? "system" : "island");
+            updateThemeButton();
+            publish();
+        }
         else if (key == "style" && value <= 2) press(P::kPickStyle + arg);
         else if (key == "tabs" && value <= 1) press(P::kPickTabRow + arg);
         else if (key == "opacity" && value <= 2) press(P::kPickTransparency + arg);

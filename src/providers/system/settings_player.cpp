@@ -129,7 +129,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
                 break;
             }
     }
-    const bool lightTheme = pale(fill);
+    const bool lightTheme = state.switchSystem ? state.windowsLight : state.themeName.empty() ? pale(fill) : state.themeName == state.lightTheme;
     const bool volumeOpened = open && session && volumeHover.open;
     const float volumeWidth = animate("volumeWidth", volumeOpened, int(t.openButtonDuration.count()), t.morphEase);
     const float volumeAlpha = animate("volumePill", volumeOpened, int((volumeOpened ? t.contentFadeDuration : t.openButtonDuration).count()), t.morphEase);

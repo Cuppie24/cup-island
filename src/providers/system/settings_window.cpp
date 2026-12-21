@@ -290,6 +290,7 @@ std::vector<SettingItem> announcedSettings()
         { "islandstyle", "" },
         { "musicwave", "" },
         { "hideidle", "" },
+        { "themeswitch", "" },
         { "tabrow", "" }, // decision 048
         { "covercolours", "musiccolours" }, // decision 052; on Music colours' page since 053
         { "musiccolours", "" },            // decision 053

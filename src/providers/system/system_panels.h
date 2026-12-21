@@ -16,13 +16,14 @@ namespace cup {
 class ThemePresenter {
 public:
     explicit ThemePresenter(Host& host) : host_(host) {}
-    void show(std::optional<bool> dark); // nullopt = can't tell (no such setting): no button
+    void show(std::optional<bool> dark, bool island = false); // nullopt = can't tell (no such setting): no button
     static constexpr const char* kPanelId = "system.theme";
     static constexpr const char* kToggle = "toggle"; // the button's tap action
 
 private:
     Host& host_;
     std::optional<bool> last_;
+    bool island_ = false;
 };
 
 // Content, pure.

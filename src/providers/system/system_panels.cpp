@@ -21,13 +21,26 @@ CommandSpec themeCommand(bool dark)
              .activityId = ThemePresenter::kPanelId };
 }
 
-void ThemePresenter::show(std::optional<bool> dark)
+void ThemePresenter::show(std::optional<bool> dark, bool island)
 {
-    if (dark == last_) return;
+    if (dark == last_ && island == island_) return;
     last_ = dark;
-    if (dark) host_.publishPanel(themePanel(*dark));
-    else host_.removePanel(kPanelId);
-    host_.publishCommands(dark ? std::vector<CommandSpec>{ themeCommand(*dark) } : std::vector<CommandSpec>{}); // none if it can't tell
+    island_ = island;
+    if (!dark) {
+        host_.removePanel(kPanelId);
+        host_.publishCommands({});
+        return;
+    }
+    auto panel = themePanel(*dark);
+    auto command = themeCommand(*dark);
+    if (island) {
+        command.title = *dark ? "Switch island to light mode" : "Switch island to dark mode";
+        command.keywords = {"theme", "dark mode", "light mode", "island theme", "night"};
+    }
+    panel.rowButton = command.glyph;
+    panel.content.label = command.title;
+    host_.publishPanel(panel);
+    host_.publishCommands({command});
 }
 
 } // namespace cup

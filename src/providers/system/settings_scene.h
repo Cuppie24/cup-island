@@ -30,6 +30,9 @@ struct SettingsState {
     bool undo = false, checking = false, canCheck = false, notes = false, installing = false;
     bool mandatory = false, download = false;
     std::optional<Dialog> confirm;
+    int islandMode = 2; // light, dark, follow Windows
+    bool switchSystem = false, windowsLight = false;
+    std::string lightTheme, darkTheme;
     std::string themeName, note, version, status, offer, problem;
     std::vector<std::string> keys, defaults;
     std::vector<SettingNotice> notices;

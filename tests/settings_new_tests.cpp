@@ -248,7 +248,7 @@ void hiddenGraphiteSettings()
            "WinUI: light theme and disabled album colours leave hidden options unseen");
     openWindow(provider);
     provider.pageAction("page:1");
-    provider.pageAction("theme:Midnight");
+    provider.pageAction("islandMode:1");
     provider.onWindowClosed(kSettingsWindowId);
     auto remaining = provider.pageState(false).notices;
     expect(remaining.size()==2 && remaining[0].row=="glass" && remaining[0].nested,

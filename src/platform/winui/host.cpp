@@ -297,6 +297,8 @@ void Window::sync(Rect themeButton, SettingsState next)
         const auto rgb = (next.light ? day : night).paper;
         paper.Brush(paper.Compositor().CreateColorBrush(brush(rgb).Color()));
     }
+    if (ready && s.glassMax != next.glassMax) cached[1] = {};
+    if (ready && updateRows(s) != updateRows(next)) cached[5] = {};
     const bool rebuild = ready && ((scene.page == 1 && s.glassMax != next.glassMax) ||
                                    (scene.page == 5 && updateRows(s) != updateRows(next)));
     if (ready && s == next && art.generation == device.generation()) {
@@ -326,14 +328,15 @@ void Window::navigate(int index, bool animate)
 {
     if (index == scene.page || index < 0 || index >= int(tabs.size()) || s.confirm) return;
     int direction = index > scene.page ? 1 : -1;
-    scene.page = index;
-    if (index == 1 || index == 2) scene.expand(true);
-    act("page:" + std::to_string(index));
     const bool transition = animate && motion();
+    cached[scene.page] = {std::move(panel), std::move(bindings)};
+    scene.page = index;
+    selectTab(transition);
+    if (index == 1 || index == 2) scene.expand(true);
     refreshPanel(transition ? direction : 0);
     update();
     scroll.ChangeView(nullptr, winrt::box_value(0.).as<wf::IReference<double>>(), nullptr, true);
-    selectTab(transition);
+    act("page:" + std::to_string(index));
     requestPreview();
 }
 
@@ -423,21 +426,6 @@ void Window::run(std::string message)
         update();
         notify("Preview reset", ToastKind::Success);
         return frame(true);
-    }
-    if (message == "islandTheme") {
-        bool pale = false;
-        for (const auto& t : tokens().themes)
-            if (t.name == s.themeName) pale = t.light;
-        (pale ? lastLight : lastDark) = s.themeName;
-        const auto& saved = pale ? lastDark : lastLight;
-        const auto preferred = saved.empty() ? (pale ? "Midnight" : "Paper") : saved;
-        std::string target;
-        for (const auto& t : tokens().themes) {
-            if (t.light == pale || !isIslandTheme(t)) continue;
-            if (target.empty() || t.name == preferred) target = t.name;
-        }
-        if (target.empty()) return;
-        message = "theme:" + target;
     }
     if (message == "less" || message == "more")
         message = "gap:" + std::to_string(std::clamp(s.gap + (message == "less" ? -1 : 1), kMinOffset, kMaxOffset));

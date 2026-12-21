@@ -1686,7 +1686,13 @@ int main(int argc, char** argv)
     g_providers->onWakesChanged([] { armDeadline(now()); }); // a wake asked outside a dispatch (decision 163)
     g_providers->add(std::make_unique<SmtcMediaProvider>(postToUi, CUP_VERSION_STRING));
     g_providers->add(std::make_unique<DemoMediaProvider>()); // M key
-    g_providers->add(std::make_unique<ThemeProvider>(postToUi));
+    auto themeProvider = std::make_unique<ThemeProvider>(postToUi);
+    auto* themeButton = themeProvider.get();
+    themeButton->toggleIsland = [] { g_settings->toggleIslandTheme(); };
+    themeButton->windowsChanged = [](bool light, bool fromButton) {
+        if (g_settings) g_settings->windowsChanged(light, fromButton);
+    };
+    g_providers->add(std::move(themeProvider));
     // Fake statistics on its settings page (decision 061): Debug builds, or any build started under a
     // debugger (Visual Studio's preset dropdown starts on Release, which has a pdb and debugs fine).
     // A group's export (decision 197): the clipboard, and Windows' Save As over Pomodoro's window, posted
@@ -1755,9 +1761,12 @@ int main(int argc, char** argv)
             g_windowThemeName = manual;
             applyWindowTheme();
         },
+        .themeButton = [themeButton](std::optional<bool> dark) { themeButton->target(dark); },
+        .switchWindows = [themeButton] { themeButton->switchWindows(); },
         .nativePage = true,
     });
     g_settings = settings.get();
+    g_settings->windowsChanged(appsLight(), false);
     g_settings->setHotkeysActive(!g_state.hidden); // started under a fullscreen app: none until it's gone
     app::setKeyboardHooks({
         .state = []() -> const IslandState& { return g_state; },
