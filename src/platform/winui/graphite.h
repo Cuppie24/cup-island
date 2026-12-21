@@ -181,6 +181,7 @@ struct Window
     void hoverStyle(int style, bool enter);
     void themeMenu();
     void showThemeMenu();
+    bool dismissThemeMenu();
     Image glyph(int code, unsigned ink, float size = 16);
     Image windowInk(settings::Mark mark);
     void drawControlInk(ControlInk& ink, const Image& image);
