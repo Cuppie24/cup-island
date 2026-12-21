@@ -155,7 +155,10 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         SetWindowPos(host.hwnd(), nullptr, 0, 0, width, height, SWP_NOZORDER);
         sync();
         waitForLayout();
-        POINT corner{width - 2, height - 2};
+        // Windows may clamp the requested width to the monitor's tracking limit.
+        RECT bounds{};
+        GetClientRect(host.hwnd(), &bounds);
+        POINT corner{bounds.right - 2, bounds.bottom - 2};
         ClientToScreen(host.hwnd(), &corner);
         auto point = MAKELPARAM(corner.x, corner.y);
         if (SendMessageW(child, WM_NCHITTEST, 0, point) != HTTRANSPARENT ||
