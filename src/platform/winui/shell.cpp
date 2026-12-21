@@ -45,7 +45,7 @@ void Window::selectTab(bool animate)
     for (int i = 0; i < 6; ++i) {
         const bool active = i == scene.page;
         auto caption = tabs[i].Content().as<Stack>().Children().GetAt(0).as<Label>();
-        caption.Foreground(brush(active ? colors.ink : colors.sub));
+        caption.Foreground(brush(active || tabs[i].IsPointerOver() ? colors.ink : colors.sub));
         if (active) {
             // Resize the same highlight on the same timeline as its slide.
             x::Vector3Transition transition{nullptr};
@@ -109,7 +109,12 @@ void Window::build(bool reveal)
         tab.Height(34);
         tab.Width(widths[i]);
         auto title = horizontal(6);
-        title.Children().Append(label(pages[i], colors.sub, 13, 600));
+        auto caption = label(pages[i], colors.sub, 13, 600);
+        title.Children().Append(caption);
+        tab.RegisterPropertyChangedCallback(ui::Primitives::ButtonBase::IsPointerOverProperty(),
+                                           [this, life = alive, i, caption, palette = colors](x::DependencyObject const& sender, auto&&) {
+            if (*life) caption.Foreground(brush(i == scene.page || sender.as<Button>().IsPointerOver() ? palette.ink : palette.sub));
+        });
         auto dot = ui::Border();
         dot.Width(7);
         dot.Height(7);
