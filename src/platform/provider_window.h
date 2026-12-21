@@ -38,7 +38,7 @@ struct ProviderWindowCallbacks {
     std::function<void()> onMoved;           // the user let go after moving or resizing it
     std::function<bool(Vec2 point)> isCaption; // the title bar's empty part: it drags the window
     // Native caption presses are outside the XAML flyout's light-dismiss area.
-    std::function<bool(bool theme)> onTitlePress; // true consumes the theme press before capture
+    std::function<void()> onOutsideTitlePress;
     std::function<void()> onTick;            // armTick's time came: lay it out again (a time label, a toast's end)
 };
 

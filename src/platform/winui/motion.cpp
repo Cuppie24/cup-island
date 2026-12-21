@@ -6,6 +6,43 @@
 
 namespace cup::platform::graphite
 {
+namespace
+{
+// A bottom Flyout normally slides from 50 DIPs above its position. Here that
+// starts behind the native title bar, outside the XAML island. Animate the
+// whole presenter from a visible first frame, including its border and fill.
+void animateThemeMenu(x::DependencyObject node)
+{
+    while (node && !node.try_as<ui::FlyoutPresenter>()) node = media::VisualTreeHelper::GetParent(node);
+    if (!node) return;
+    auto presenter = node.as<ui::FlyoutPresenter>();
+    if (tokens().reducedMotion || !winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled()) {
+        host::ElementCompositionPreview::SetImplicitHideAnimation(presenter, nullptr);
+        return;
+    }
+    auto c = host::ElementCompositionPreview::GetElementVisual(presenter).Compositor();
+    auto ease = c.CreateCubicBezierEasingFunction({.16f, .8f}, {.25f, 1.f});
+    auto slide = c.CreateVector3KeyFrameAnimation();
+    slide.Target(L"Translation");
+    slide.InsertKeyFrame(0, {0, -4, 0});
+    slide.InsertKeyFrame(1, {0, 0, 0}, ease);
+    slide.Duration(160ms);
+    auto fade = c.CreateScalarKeyFrameAnimation();
+    fade.Target(L"Opacity");
+    fade.InsertKeyFrame(0, .65f);
+    fade.InsertKeyFrame(1, 1.f, ease);
+    fade.Duration(120ms);
+    presenter.StartAnimation(slide);
+    presenter.StartAnimation(fade);
+
+    auto hide = c.CreateScalarKeyFrameAnimation();
+    hide.Target(L"Opacity");
+    hide.InsertKeyFrame(1, 0.f);
+    hide.Duration(90ms);
+    host::ElementCompositionPreview::SetImplicitHideAnimation(presenter, hide);
+}
+} // namespace
+
 ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings::Mark)> render,
                             std::function<void(int)> choose)
 {
@@ -18,6 +55,7 @@ ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings
     ui::Flyout menu;
     menu.Placement(ui::Primitives::FlyoutPlacementMode::Bottom);
     menu.ShouldConstrainToRootBounds(true);
+    menu.AreOpenCloseAnimationsEnabled(false);
     x::Style presenter(winrt::xaml_typename<ui::FlyoutPresenter>());
     auto set = [&](x::DependencyProperty const& property, wf::IInspectable const& value) {
         presenter.Setters().Append(x::Setter(property, value));
@@ -33,6 +71,9 @@ ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings
     name(choices, std::string("Window theme · ") + titles[selected]);
     choices.RequestedTheme(light ? x::ElementTheme::Light : x::ElementTheme::Dark);
     choices.Spacing(2);
+    choices.Loaded([](auto&& sender, auto&&) {
+        guardedTask("Animating theme menu", [&] { animateThemeMenu(sender.template as<Stack>()); });
+    });
     menu.Content(choices);
     // Prepare between frames. Opening also handles an immediate click before the queue runs.
     auto populate = [=](const ui::Flyout& menu) {

@@ -665,16 +665,11 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
         Shown* s = find(id);
         return s && windowHitTest(s->scene, p).part == WindowPart::Caption;
     };
-    c.onTitlePress = [id](bool theme) {
-        auto* s = find(id);
-        if (!s || (!s->settings && !s->timerTheme)) return false;
-        if (theme && !s->menu && !s->wheel) {
-            changeTheme(*s);
-            return true; // Don't reopen a dismissed flyout on button-up.
+    c.onOutsideTitlePress = [id] {
+        if (auto* s = find(id)) {
+            if (s->settings) s->settings->dismissThemeMenu();
+            if (s->timerTheme) s->timerTheme->dismiss();
         }
-        if (s->settings) s->settings->dismissThemeMenu();
-        if (s->timerTheme) s->timerTheme->dismiss();
-        return false;
     };
     c.onPointerMoved = [id](Vec2 p) {
         if (Shown* s = find(id)) {

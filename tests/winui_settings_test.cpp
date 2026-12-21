@@ -94,13 +94,12 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         return addWindowThemeButton(scene, Glyph::SystemTheme);
     };
     if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, spec.minSize.value(), false,
-                     spec.resizable, spec.maximizable, {.onResized = [&](Vec2) {
+                     spec.resizable, spec.maximizable, {.onPressRelease = [&](Vec2 p, bool inside) {
+                         if (client && inside && client->themeFrame.contains(p)) client->showThemeMenu();
+                     }, .onResized = [&](Vec2) {
                          if (client) client->sync(themeFrame(), provider.pageState(light));
-                     }, .onTitlePress = [&](bool theme) {
-                         if (!client) return false;
-                         if (theme) client->showThemeMenu();
-                         else client->dismissThemeMenu();
-                         return theme;
+                     }, .onOutsideTitlePress = [&] {
+                         if (client) client->dismissThemeMenu();
                      }}))
         throw std::runtime_error("could not create the Settings host");
     std::string answer;
@@ -257,11 +256,13 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         sync();
         auto menu = window.themeFlyout;
         auto choices = menu.Content().as<graphite::Stack>();
+        if (menu.AreOpenCloseAnimationsEnabled())
+            throw std::runtime_error("Default popup transition would stack with the theme menu animation");
         if (system) settle(window, [&] { return choices.Children().Size() == 3; });
         SendMessageW(host.hwnd(), WM_LBUTTONDOWN, MK_LBUTTON, point);
-        // Opening must start without waiting for release.
-        settle(window, [&] { return menu.IsOpen() && choices.ActualHeight() > 0; });
+        if (menu.IsOpen()) throw std::runtime_error("Theme menu opened before a completed click");
         SendMessageW(host.hwnd(), WM_LBUTTONUP, 0, point);
+        settle(window, [&] { return menu.IsOpen() && choices.ActualHeight() > 0; });
         auto items = choices.Children();
         if (items.Size() != 3 || window.s.systemTheme != system || window.root != root ||
             menu.Placement() != graphite::ui::Primitives::FlyoutPlacementMode::Bottom)
@@ -277,6 +278,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         }
         if (system) {
             SendMessageW(host.hwnd(), WM_LBUTTONDOWN, MK_LBUTTON, point);
+            if (!menu.IsOpen()) throw std::runtime_error("Theme button dismissed its menu before release");
             SendMessageW(host.hwnd(), WM_LBUTTONUP, 0, point);
         } else {
             // Exercise non-client dismissal without entering the OS move loop.
