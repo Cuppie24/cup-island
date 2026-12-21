@@ -27,6 +27,7 @@ ui::FontIcon glyph(int code, unsigned ink, double size)
     icon.Glyph(winrt::hstring(std::wstring(1, wchar_t(code))));
     icon.FontFamily(media::FontFamily(L"Segoe MDL2 Assets"));
     icon.FontSize(size);
+    icon.FontWeight({600});
     icon.Foreground(brush(ink));
     return icon;
 }
@@ -84,20 +85,22 @@ void slide(Element const& element, float xPos, bool animate)
 
 void arrive(Element const& element, int direction)
 {
-    // Accessing the backing visual rules out XAML TranslationTransition
-    // on this element. Run both animations on the composition visual.
-    host::ElementCompositionPreview::SetIsTranslationEnabled(element, true);
-    auto visual = host::ElementCompositionPreview::GetElementVisual(element);
-    auto fade = visual.Compositor().CreateScalarKeyFrameAnimation();
-    fade.InsertKeyFrame(0, .25f);
-    fade.InsertKeyFrame(1, 1);
-    fade.Duration(230ms);
-    visual.StartAnimation(L"Opacity", fade);
-    auto move = visual.Compositor().CreateVector3KeyFrameAnimation();
-    move.InsertKeyFrame(0, {12.f * direction, 0, 0});
-    move.InsertKeyFrame(1, {0, 0, 0});
-    move.Duration(300ms);
-    visual.StartAnimation(L"Translation", move);
+    // Arm the transition before attaching the page. Loaded comes after
+    // measurement, so building controls cannot consume the first frames.
+    element.Opacity(.25);
+    element.Translation({12.f * direction, 0, 0});
+    element.Loaded([](auto&& sender, auto&&) {
+        auto page = sender.template as<Element>();
+        constexpr auto duration = 230ms;
+        x::ScalarTransition fade;
+        fade.Duration(duration);
+        x::Vector3Transition move;
+        move.Duration(duration);
+        page.OpacityTransition(fade);
+        page.TranslationTransition(move);
+        page.Opacity(1);
+        page.Translation({});
+    });
 }
 
 Button Window::button(const std::string& text, const std::string& action, bool quiet)
@@ -108,7 +111,7 @@ Button Window::button(const std::string& text, const std::string& action, bool q
     b.MinWidth(0);
     b.MinHeight(0);
     b.FontSize(13);
-    b.FontWeight({450});
+    b.FontWeight({600});
     b.Padding({10, 6, 10, 6});
     b.CornerRadius({6, 6, 6, 6});
     b.Background(brush(colors.control, quiet ? 0 : 255));
@@ -177,7 +180,7 @@ Grid Window::row(std::string title, std::string detail, const Element& control, 
     // lets long text collide with the control when the window is narrow.
     auto caption = columns({-1, 0}, 8);
     caption.HorizontalAlignment(H::Left);
-    add(caption, label(title, colors.ink, dependent ? 14 : 15, dependent ? 500 : 550));
+    add(caption, label(title, colors.ink, dependent ? 14 : 15, dependent ? 550 : 600));
     auto marks = horizontal();
     badge(marks, key);
     add(caption, marks, 1);
@@ -193,7 +196,7 @@ void Window::heading(const std::string& title, const std::string& key)
 {
     auto line = horizontal(8);
     line.Margin({0, panel.Children().Size() > 1 ? 19.0 : 0.0, 0, 6});
-    line.Children().Append(label(title, colors.ink, 17, 620));
+    line.Children().Append(label(title, colors.ink, 17, 650));
     badge(line, key);
     panel.Children().Append(line);
 }
@@ -240,6 +243,7 @@ void Window::segments(std::string title, std::string detail, std::string key, co
     group.Padding({3, 3, 3, 3});
     ui::Border marker;
     marker.HorizontalAlignment(H::Left);
+    marker.IsHitTestVisible(false);
     marker.Width(width);
     marker.CornerRadius({5, 5, 5, 5});
     marker.Background(brush(colors.selected));
@@ -251,6 +255,8 @@ void Window::segments(std::string title, std::string detail, std::string key, co
         b.Width(width);
         b.Height(27);
         b.Padding({});
+        b.HorizontalContentAlignment(H::Center);
+        b.VerticalContentAlignment(V::Center);
         choices.Children().Append(b);
         options.push_back(b);
     }
@@ -321,7 +327,7 @@ void Window::floatingOffset()
     step.Background(brush(colors.control));
     step.BorderBrush(brush(colors.outline));
     step.BorderThickness({1, 1, 1, 1});
-    auto amount = label("", colors.ink, 13);
+    auto amount = label("", colors.ink, 13, 600);
     amount.Width(46);
     amount.TextAlignment(x::TextAlignment::Center);
     step.Children().Append(less);

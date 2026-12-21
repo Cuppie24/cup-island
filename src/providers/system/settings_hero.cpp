@@ -1,4 +1,5 @@
 #include "providers/system/settings_scene.h"
+#include "providers/system/settings_window.h"
 #include "core/cover_palette.h"
 #include "core/liquid_glass.h"
 
@@ -27,11 +28,13 @@ void Scene::hero(Rect r)
     const bool floating = s.style == 1 || (s.style == 2 && open);
     prepareMusic();
     auto& player = music[open ? 1 : 0];
-    // In a short, wide WinUI window the player must clear Start/Stop music.
-    const float bottom = panelOnly ? std::min(64.f, r.height / 4) : 12.f;
-    float k = std::min({480.f / music[1].size.x, (r.width - 14) / music[1].size.x, (r.height - bottom) / (music[1].size.y + std::max(20, s.gap) * mediaScale)});
+    // WinUI works in DIPs, whereas the island layout already uses screen pixels.
+    const float gap = t.floatingGap * s.gap / kDefaultOffset;
+    const float k = panelOnly ? panelScale
+                             : std::min({480.f / music[1].size.x, (r.width - 14) / music[1].size.x,
+                                         (r.height - 12) / (music[1].size.y + std::max(20 * mediaScale, gap))});
     previewScale = k;
-    Rect goal{-player.size.x / 2, player.handle ? player.offset.y : floating ? float(s.gap) * mediaScale : 0, player.size.x, player.size.y};
+    Rect goal{-player.size.x / 2, player.handle ? player.offset.y : floating ? gap : 0, player.size.x, player.size.y};
     if (to.width == 0 || reduced()) {
         from = to = goal;
         motion.duration = Ms{0};
@@ -64,7 +67,7 @@ void Scene::hero(Rect r)
     if (now - started < motion.duration) moving = true;
     float cx = r.x + r.width / 2;
     float top = r.y + bounds.y * k;
-    float ear = std::clamp(1 - bounds.y / std::max(s.gap * mediaScale, 1.f), 0.f, 1.f) * t.flareRadius * k;
+    float ear = std::clamp(1 - bounds.y / std::max(gap, 1.f), 0.f, 1.f) * t.flareRadius * k;
     if (player.handle || (floating && !s.gap)) ear = 0;
     Rect body{cx + bounds.x * k, top, bounds.width * k, bounds.height * k};
     float radius = std::min(t.maxCornerRadius, bounds.height / 2) * k;

@@ -26,7 +26,7 @@ void Window::contents()
         auto reset = button("Reset shortcuts", "resetkeys");
         auto text = horizontal(7);
         text.Children().Append(glyph(0xe777, colors.ink, 15));
-        text.Children().Append(label("Reset shortcuts", colors.ink, 13));
+        text.Children().Append(label("Reset shortcuts", colors.ink, 13, 600));
         reset.Content(text);
         add(title, reset, 1);
     }
@@ -183,7 +183,7 @@ void Window::appearance()
                 if (c.token == "buttonColor") controls = c.color;
             }
             auto body = columns({-1, 0}, 8);
-            auto text = label(theme.name, 0, 13, 500);
+            auto text = label(theme.name, 0, 13, 600);
             text.TextWrapping(x::TextWrapping::NoWrap);
             text.TextTrimming(x::TextTrimming::CharacterEllipsis);
             text.Foreground(Brush(toUiColor(ink)));

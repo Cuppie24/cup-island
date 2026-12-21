@@ -46,7 +46,6 @@ void Window::selectTab(bool animate)
         const bool active = i == scene.page;
         auto caption = tabs[i].Content().as<Stack>().Children().GetAt(0).as<Label>();
         caption.Foreground(brush(active ? colors.ink : colors.sub));
-        caption.FontWeight({uint16_t(active ? 600 : 400)});
         if (active) {
             // Resize the same highlight on the same timeline as its slide.
             x::Vector3Transition transition{nullptr};
@@ -110,7 +109,7 @@ void Window::build(bool reveal)
         tab.Height(34);
         tab.Width(widths[i]);
         auto title = horizontal(6);
-        title.Children().Append(label(pages[i], colors.sub, 13));
+        title.Children().Append(label(pages[i], colors.sub, 13, 600));
         auto dot = ui::Border();
         dot.Width(7);
         dot.Height(7);
@@ -131,6 +130,8 @@ void Window::build(bool reveal)
     add(header, bar, 2);
     add(root, header);
     auto body = columns({220, -1}, 24);
+    previewColumn = body.ColumnDefinitions().GetAt(0);
+    previewColumn.MinWidth(previewWidth);
     body.Margin({14, 12, 0, 14});
     preview();
     add(body, left);
@@ -242,7 +243,6 @@ void Window::confirm()
     enable.Background(brush(colors.accent));
     enable.BorderThickness({});
     enable.Foreground(brush(s.light ? 0xffffff : 0x101011));
-    enable.FontWeight({600});
     enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(s.light ? 0x2269b7 : 0x80b0fa));
     enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(colors.accent, 200));
     auto accepted = std::make_shared<bool>(false);
@@ -265,7 +265,7 @@ void Window::confirm()
     question.ShowAsync();
 }
 
-void Window::refreshPanel()
+void Window::refreshPanel(int direction)
 {
     bindings.clear();
     for (auto& sample : samples) sample = {};
@@ -273,6 +273,7 @@ void Window::refreshPanel()
     panel = Stack();
     panel.Margin({5, 0, 20, 10});
     contents();
+    if (direction) arrive(panel, direction);
     scroll.Content(panel);
 }
 

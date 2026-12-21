@@ -60,15 +60,16 @@ void Window::preview()
     add(left, picture);
     add(left, band);
     music = button("Start music", "session");
-    music.Background(brush(0x141b25, 235));
-    music.BorderBrush(brush(0xffffff, 51));
+    music.Background(brush(0x141b25));
+    music.BorderThickness({});
     music.HorizontalAlignment(H::Center);
     music.VerticalAlignment(V::Bottom);
     music.CornerRadius({18, 18, 18, 18});
     music.Padding({16, 8, 16, 8});
     music.Margin({0, 0, 0, 14});
     music.RequestedTheme(x::ElementTheme::Dark);
-    music.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(0x383838));
+    music.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(0x252c36));
+    music.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(0x303741));
     add(left, music);
     auto pointer = [this, life = alive](auto&& sender, x::Input::PointerRoutedEventArgs const& e) {
         if (!*life) return;
@@ -195,7 +196,7 @@ void Window::frame(bool full)
         scene.updatePlayback(time);
     else {
         if (s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
-        scene.layoutPanel(size, time, readWallClock());
+        scene.layoutPanel(size, time, readWallClock(), dpi);
         // A changing hit target or seek position does not necessarily change
         // the artwork. The two spans exclude the independent playback strip.
         const auto ranges = scene.pixelsFor(Part::Preview);

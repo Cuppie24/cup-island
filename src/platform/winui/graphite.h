@@ -102,6 +102,9 @@ struct Window
     host::DesktopWindowXamlSource source;
     wuc::SpriteVisual paper{nullptr};
     winrt::Windows::Graphics::RectInt32 viewport{};
+    Vec2 minTrack{};
+    double previewWidth = 220;
+    ui::ColumnDefinition previewColumn{nullptr};
     Grid stage, root{nullptr}, left{nullptr};
     ui::ScrollViewer scroll{nullptr};
     Stack panel{nullptr};
@@ -129,6 +132,7 @@ struct Window
     Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action);
     ~Window();
     void sync(int top, SettingsState state);
+    void updateMinimum(int top, float displayScale);
     void visible(bool value);
     void build(bool reveal);
     void navigate(int index, bool animate = true);
@@ -157,7 +161,7 @@ struct Window
     void appearance();
     void shortcuts();
     void updates();
-    void refreshPanel();
+    void refreshPanel(int direction = 0);
     void selectTab(bool animate);
     bool motion() const { return !scene.reduced(); }
 };

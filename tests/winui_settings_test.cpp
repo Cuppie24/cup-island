@@ -84,8 +84,11 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     provider.onAction({provider.id(), SettingsProvider::kPanelId, settings_action::kOpenWindow, 0});
     ProviderWindow host;
     const auto& spec = storage.windowSpec.value();
+    graphite::Window* client = nullptr;
     if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, spec.minSize.value(), false,
-                     spec.resizable, spec.maximizable, {}))
+                     spec.resizable, spec.maximizable, {.onResized = [&](Vec2) {
+                         if (client) client->sync(36, provider.pageState(light));
+                     }}))
         throw std::runtime_error("could not create the Settings host");
     std::string answer;
     graphite::Window window(host.hwnd(), device, host.root(), [&](const std::string& command) {
@@ -93,6 +96,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         return provider.pageAction(command);
     });
     auto sync = [&] { window.sync(36, provider.pageState(light)); };
+    client = &window;
     auto waitForLayout = [&] {
         settle(window, [&] {
             return window.stage.XamlRoot() && window.art.source && window.panel.ActualHeight() > 0 && IsWindowVisible(host.hwnd()) &&
@@ -115,6 +119,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (page == 5) window.run("check");
         sync();
         waitForLayout();
+        settle(window, [&] { return window.panel.Opacity() == 1 && window.panel.Translation().x == 0; });
         if (window.scene.page != page || std::abs(window.selection.ActualWidth() * window.selection.Scale().x - window.tabs[page].ActualWidth()) > .01)
             throw std::runtime_error("Wrong active Settings tab");
         auto& tab = window.tabs[page];
@@ -167,7 +172,9 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.run("hidekeys");
     window.stage.UpdateLayout();
     if (window.scene.page != 3 || !window.hideKeys) throw std::runtime_error("Shortcut link did not navigate");
-    for (auto [width, height] : {std::pair{910, 680}, std::pair{1280, 760}, std::pair{720, 480}}) {
+    MINMAXINFO limits{};
+    SendMessageW(host.hwnd(), WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&limits));
+    for (auto [width, height] : {std::pair{1280L, 760L}, std::pair{limits.ptMinTrackSize.x, limits.ptMinTrackSize.y}}) {
         SetWindowPos(host.hwnd(), nullptr, 0, 0, width, height, SWP_NOZORDER);
         sync();
         waitForLayout();
@@ -189,6 +196,10 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         auto right = window.scroll.TransformToVisual(window.root).TransformPoint({float(window.scroll.ActualWidth()), 0});
         if (std::abs(right.X - window.root.ActualWidth()) > 1 || window.scene.page != 3)
             throw std::runtime_error("Resize inset the scrollbar or lost the active page");
+        if (bounds.right < limits.ptMinTrackSize.x || bounds.bottom < limits.ptMinTrackSize.y ||
+            window.left.ActualWidth() * window.dpi < settings::panelIslandExtent().x ||
+            std::abs(window.scene.previewScale * window.dpi - 1.f) > .001f)
+            throw std::runtime_error("Settings can shrink the full-size preview");
     }
     const auto normal = host.frame();
     for (bool maximize : {true, false}) {
@@ -203,10 +214,21 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         auto root = window.root;
         window.run(system ? "window:0" : light ? "window:1" : "window:2");
         sync();
-        auto items = window.mode.Flyout().as<graphite::ui::MenuFlyout>().Items();
+        auto menu = window.mode.Flyout().as<graphite::ui::Flyout>();
+        auto items = menu.Content().as<graphite::Stack>().Children();
         if (items.Size() != 3 || window.s.systemTheme != system || window.root != root ||
-            !items.GetAt(system ? 2 : light ? 0 : 1).as<graphite::ui::RadioMenuFlyoutItem>().IsChecked())
-            throw std::runtime_error("System preference did not update in place");
+            menu.Placement() != graphite::ui::Primitives::FlyoutPlacementMode::Bottom)
+            throw std::runtime_error("System preference did not update in the dropdown below the theme button");
+        for (unsigned i = 0; i < items.Size(); ++i) {
+            auto item = items.GetAt(i).as<graphite::Button>();
+            const bool active = i == (system ? 2u : light ? 0u : 1u);
+            if (bool(item.Background().as<graphite::Brush>().Color().A) != active)
+                throw std::runtime_error("The theme dropdown highlights the wrong row");
+        }
+        menu.ShowAt(window.mode);
+        auto choices = menu.Content().as<graphite::Stack>();
+        settle(window, [&] { return choices.ActualHeight() > 0; });
+        menu.Hide();
     }
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {
@@ -244,6 +266,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         sync();
     }
     provider.stop();
+    client = nullptr;
 }
 } // namespace
 

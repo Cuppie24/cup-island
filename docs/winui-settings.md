@@ -22,7 +22,7 @@ The Windows test suite runs `CupIsland.exe --test-settings` from the build outpu
 
 ## Windows checks
 
-1. Open Settings from the gear. Resize from each edge and corner down to 720 × 480, then maximize and restore. Close and reopen to check the saved size. Check the Cup Island name, keyboard navigation and all six tabs at 100%, 125% and 150% display scaling.
+1. Open Settings from the gear. Resize to the minimum from each edge and corner, then maximize and restore. The expanded preview should match the desktop Music card's width at every size. Close and reopen to check the saved size. Check the Cup Island name, keyboard navigation and all six tabs at 100%, 125% and 150% display scaling.
 2. With audio stopped, collapse the card. Turn on Hide when idle. Choose Floating, set the offset to 48 px and collapse again. Hover above the line for 350 ms, then move down through the gap. The clock stays visible until the pointer leaves. Check Notch and Hybrid too.
 3. Start music, seek and pause it. Switch tabs. Stop music and verify that only the empty media card remains. Dragging the island should leave it centred.
 4. Switch dark palettes without moving the glass indicators. Change Frosted to Off. Check Liquid confirmation on supported devices. Change to a light palette and back. Check that transparency is restored.

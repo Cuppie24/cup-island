@@ -98,7 +98,7 @@ struct Scene {
     bool moving = false, searching = false;
     std::optional<Vec2> pointer;
     IslandState idleIsland;
-    void layoutPanel(Vec2 size, Ms time, ClockSynced clock);
+    void layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDip = 1);
     void changeSession(bool start);
     void settingChanged(const SettingsState& next);
     bool reduced() const { return state.reducePreview || tokens().reducedMotion; }
@@ -133,6 +133,7 @@ struct Scene {
     void icon(Rect r, int glyph, Color c, float size = 16);
 
   private:
+    float panelScale = 1;
     Tween scrolling;
     bool scrollFrame(Ms time);
     std::array<cup::Scene, 3> music;
@@ -146,6 +147,8 @@ struct Scene {
     std::string palette;
     Color album{}, progress{}, base{};
 };
+// Physical pixels needed for the full-size player, its flares and floating gap.
+Vec2 panelIslandExtent();
 Color mix(Color a, Color b, float share);
 Color alpha(Color c, float opacity);
 } // namespace settings
