@@ -60,15 +60,16 @@ void Window::preview()
     add(left, picture);
     add(left, band);
     music = button("Start music", "session");
-    music.Background(brush(0x141b25, 235));
-    music.BorderBrush(brush(0xffffff, 51));
+    music.Background(brush(0x141b25));
+    music.BorderThickness({});
     music.HorizontalAlignment(H::Center);
     music.VerticalAlignment(V::Bottom);
     music.CornerRadius({18, 18, 18, 18});
     music.Padding({16, 8, 16, 8});
     music.Margin({0, 0, 0, 14});
     music.RequestedTheme(x::ElementTheme::Dark);
-    music.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(0x383838));
+    music.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(0x252c36));
+    music.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(0x303741));
     add(left, music);
     auto pointer = [this, life = alive](auto&& sender, x::Input::PointerRoutedEventArgs const& e) {
         if (!*life) return;

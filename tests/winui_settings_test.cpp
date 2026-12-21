@@ -214,10 +214,21 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         auto root = window.root;
         window.run(system ? "window:0" : light ? "window:1" : "window:2");
         sync();
-        auto items = window.mode.Flyout().as<graphite::ui::MenuFlyout>().Items();
+        auto menu = window.mode.Flyout().as<graphite::ui::Flyout>();
+        auto items = menu.Content().as<graphite::Stack>().Children();
         if (items.Size() != 3 || window.s.systemTheme != system || window.root != root ||
-            !items.GetAt(system ? 2 : light ? 0 : 1).as<graphite::ui::RadioMenuFlyoutItem>().IsChecked())
-            throw std::runtime_error("System preference did not update in place");
+            menu.Placement() != graphite::ui::Primitives::FlyoutPlacementMode::Bottom)
+            throw std::runtime_error("System preference did not update in the dropdown below the theme button");
+        for (unsigned i = 0; i < items.Size(); ++i) {
+            auto item = items.GetAt(i).as<graphite::Button>();
+            const bool active = i == (system ? 2u : light ? 0u : 1u);
+            if (bool(item.Background().as<graphite::Brush>().Color().A) != active)
+                throw std::runtime_error("The theme dropdown highlights the wrong row");
+        }
+        menu.ShowAt(window.mode);
+        auto choices = menu.Content().as<graphite::Stack>();
+        settle(window, [&] { return choices.ActualHeight() > 0; });
+        menu.Hide();
     }
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {

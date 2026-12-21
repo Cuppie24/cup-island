@@ -180,7 +180,7 @@ Grid Window::row(std::string title, std::string detail, const Element& control, 
     // lets long text collide with the control when the window is narrow.
     auto caption = columns({-1, 0}, 8);
     caption.HorizontalAlignment(H::Left);
-    add(caption, label(title, colors.ink, dependent ? 14 : 15, dependent ? 500 : 550));
+    add(caption, label(title, colors.ink, dependent ? 14 : 15, dependent ? 550 : 600));
     auto marks = horizontal();
     badge(marks, key);
     add(caption, marks, 1);
@@ -196,7 +196,7 @@ void Window::heading(const std::string& title, const std::string& key)
 {
     auto line = horizontal(8);
     line.Margin({0, panel.Children().Size() > 1 ? 19.0 : 0.0, 0, 6});
-    line.Children().Append(label(title, colors.ink, 17, 620));
+    line.Children().Append(label(title, colors.ink, 17, 650));
     badge(line, key);
     panel.Children().Append(line);
 }

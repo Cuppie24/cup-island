@@ -1,5 +1,6 @@
 #include "platform/winui/graphite.h"
 #include "platform/watchdog.h"
+#include <winrt/Windows.UI.Xaml.Interop.h>
 #include <cmath>
 
 namespace cup::platform::graphite
@@ -15,19 +16,43 @@ void Window::themeMenu()
     name(mode, hint);
     mode.Content(glyph(icons[selected], colors.sub, 16));
     ui::ToolTipService::SetToolTip(mode, winrt::box_value(str(hint)));
-    ui::MenuFlyout menu;
+    ui::Flyout menu;
+    menu.Placement(ui::Primitives::FlyoutPlacementMode::Bottom);
+    x::Style presenter(winrt::xaml_typename<ui::FlyoutPresenter>());
+    auto set = [&](x::DependencyProperty const& property, wf::IInspectable const& value) {
+        presenter.Setters().Append(x::Setter(property, value));
+    };
+    set(Element::MinWidthProperty(), winrt::box_value(0.));
+    set(ui::Control::PaddingProperty(), winrt::box_value(x::Thickness{4, 4, 4, 4}));
+    set(ui::Control::CornerRadiusProperty(), winrt::box_value(x::CornerRadius{9, 9, 9, 9}));
+    set(ui::Control::BackgroundProperty(), brush(colors.paper));
+    set(ui::Control::BorderBrushProperty(), brush(colors.outline));
+    set(ui::Control::BorderThicknessProperty(), winrt::box_value(x::Thickness{1, 1, 1, 1}));
+    menu.FlyoutPresenterStyle(presenter);
+    Stack choices;
+    choices.RequestedTheme(root.RequestedTheme());
+    choices.Spacing(2);
     for (int i : {1, 2, 0}) {
-        ui::RadioMenuFlyoutItem item;
-        item.Text(str(titles[i]));
-        item.FontWeight({600});
-        item.Icon(glyph(icons[i], colors.sub, 15));
-        item.RequestedTheme(root.RequestedTheme());
-        item.IsChecked(i == selected);
-        item.Click([this, life = alive, i, selected](auto&&, auto&&) {
-            if (*life && i != selected) guardedTask("Window theme", [&] { run("window:" + std::to_string(i)); });
+        auto item = button(titles[i], {}, true);
+        auto caption = horizontal(8);
+        caption.Children().Append(glyph(icons[i], colors.ink, 15));
+        caption.Children().Append(label(titles[i], colors.ink, 13, 600));
+        item.Content(caption);
+        item.Width(100);
+        item.Height(30);
+        item.Padding({8, 0, 8, 0});
+        item.BorderThickness({});
+        item.HorizontalContentAlignment(H::Left);
+        if (i == selected) fixedBackground(item, brush(colors.fill));
+        x::Automation::AutomationProperties::SetItemStatus(item, i == selected ? L"Selected" : L"");
+        item.Click([this, life = alive, popup = winrt::make_weak(menu), i, selected](auto&&, auto&&) {
+            if (!*life) return;
+            if (auto flyout = popup.get()) flyout.Hide();
+            if (i != selected) guardedTask("Window theme", [&] { run("window:" + std::to_string(i)); });
         });
-        menu.Items().Append(item);
+        choices.Children().Append(item);
     }
+    menu.Content(choices);
     mode.Flyout(menu);
 }
 
