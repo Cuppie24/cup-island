@@ -4,8 +4,7 @@
 #include "core/tokens.h"
 #include "platform/log.h"
 
-#include <windows.graphics.interop.h>
-#include <winrt/Windows.Graphics.h>
+#include "platform/geometry_source.h"
 
 #include <algorithm>
 #include <chrono>
@@ -22,25 +21,6 @@ using namespace winrt::Windows::UI::Composition;
 // swing dips a little between them; at twelve, by 3%, which isn't seen.
 constexpr int kPhases = 12;
 constexpr float kTurn = 6.2831853f;
-
-// How Composition takes a Direct2D geometry: an object that hands it over.
-struct GeometrySource : winrt::implements<GeometrySource, winrt::Windows::Graphics::IGeometrySource2D,
-                                          ABI::Windows::Graphics::IGeometrySource2DInterop> {
-    explicit GeometrySource(winrt::com_ptr<ID2D1Geometry> geometry) : geometry_(std::move(geometry)) {}
-    HRESULT __stdcall GetGeometry(ID2D1Geometry** value) noexcept override
-    {
-        geometry_.copy_to(value);
-        return S_OK;
-    }
-    HRESULT __stdcall TryGetGeometryUsingFactory(ID2D1Factory*, ID2D1Geometry** value) noexcept override
-    {
-        *value = nullptr;
-        return E_NOTIMPL;
-    }
-
-private:
-    winrt::com_ptr<ID2D1Geometry> geometry_;
-};
 
 winrt::com_ptr<ID2D1Geometry> lineThrough(ID2D1Factory* factory, const std::vector<Vec2>& points)
 {

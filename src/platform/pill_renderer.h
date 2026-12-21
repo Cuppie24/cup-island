@@ -43,6 +43,7 @@ public:
     // changed, content is recoloured in place instead of rebuilt.
     // `everything`: rebuilt whatever changed (the screen came back, decision 187).
     void refreshAnimations(bool everything = false);
+    void changeTheme(const Scene& scene);
 
     // A Text's width with the real font, for layout() (core's MeasureText).
     // Cached per string and style; a tokens reload clears it (font sizes).
@@ -90,6 +91,12 @@ public:
     void setFocusRing(std::optional<Rect> area, float cornerRadius) { pill_.setFocusRing(area, cornerRadius); }
 
 private:
+    void buildLayers(GraphicsDevice& device, const wuc::ContainerVisual& root, const Scene& initial);
+    void placeLayers(const Scene& scene, const SceneMotion& motion);
+    void revealPalette(const Scene& scene);
+    void cancelReveal();
+    wuc::ContainerVisual live_{nullptr}, outgoing_{nullptr};
+    Rect revealBounds_{};
     void applyContent(); // the latest pending scene's content, for both blobs
     static bool isToast(const std::string& key) { return toastIdOf(key).has_value(); }
     ElementVisuals& elementsFor(const std::string&) { return pill_.elements(); } // scrubbing: a toast has no bar to scrub

@@ -119,6 +119,12 @@ struct Window
     Grid stage, root{nullptr}, left{nullptr};
     ui::ScrollViewer scroll{nullptr};
     Stack panel{nullptr};
+    Grid playerLayer{nullptr}, previousPlayer{nullptr};
+    void revealPlayer();
+    void syncMarquee();
+    mc::SpriteVisual titleVisual{nullptr};
+    std::optional<settings::Mark> lastTitle;
+    std::uint64_t titleGeneration = 0;
     Image picture{nullptr}, band{nullptr}, musicIcon{nullptr};
     Button music{nullptr}, hideKeys{nullptr};
     ui::Border themeAnchor{nullptr};

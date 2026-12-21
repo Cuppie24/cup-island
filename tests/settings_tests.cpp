@@ -359,6 +359,7 @@ void graphitePreview()
                 return Vec2{m.rect.x + m.rect.width / 2, m.rect.y + m.rect.height / 2};
         return Vec2{-1, -1};
     };
+    expect(page.hit(page.themeReveal.centre) == "islandTheme", "theme reveal originates at the preview switch");
     expect(page.hit(glyphCenter(Glyph::Sun)) == "islandTheme", "the island theme button uses its real tab target");
     expect(page.hit(glyphCenter(Glyph::Search)) == "previewNoAction" && page.hit(glyphCenter(Glyph::Eye)) == "previewHide",
            "WinUI: Search gives hover feedback without closing the card, and the eye is interactive");
@@ -366,6 +367,14 @@ void graphitePreview()
     draw(10);
     expect(!text("Nothing playing") && text("House of the Rising Sun")==1 && action("play") && action("seek"),
            "WinUI: starting the sample replaces the empty panel with a live player");
+    auto scrolling = [&](std::string_view title) {
+        return std::count_if(page.marks.begin(), page.marks.end(), [](const auto& m) { return m.marquee; }) == 1 &&
+               std::any_of(page.marks.begin(), page.marks.end(), [&](const auto& m) { return m.marquee && m.text == title; });
+    };
+    expect(scrolling("House of the Rising Sun"), "expanded preview scrolls only the song title on overflow");
+    page.expand(false);
+    draw(11);
+    expect(scrolling("House of the Rising Sun - HoliznaCC0"), "compact preview scrolls the song and artist together");
     page.previewHidden = true;
     page.expand(false);
     draw(11);

@@ -56,6 +56,7 @@ enum class Kind
     OpenButton,
     CardGlyph,
     CardText,
+    ScrollingTitle,
     Wave,
     Shine
 };
@@ -67,6 +68,7 @@ struct Mark {
     std::string text;
     int style = 0;
     float value = 0;
+    bool marquee = false;
     bool operator==(const Mark&) const = default;
 };
 
@@ -93,6 +95,8 @@ struct Scene {
     SettingsState state;
     int page = 1, track = 0;
     bool open = true, playing = false, muted = false, repeat = false, shuffle = false;
+    bool changingTheme = false;
+    ThemeReveal themeReveal{};
     bool session = false, previewHidden = false, moving = false;
     std::optional<Vec2> pointer;
     IslandState idleIsland;
@@ -113,6 +117,7 @@ struct Scene {
     std::array<std::span<const Mark>, 2> pixelsFor(Part part) const;
     std::vector<Mark> marks;
     std::vector<Target> targets;
+    MeasureText measure;
     float previewScale = 1;
     Rect preview{}, seek{}, playback{};
     std::size_t firstPlayback = 0, lastPlayback = 0;

@@ -4,6 +4,7 @@
 #include "core/waveform.h"
 #include "platform/effects.h"
 #include "platform/log.h"
+#include "platform/marquee.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -446,33 +447,7 @@ ButtonParts createButton(Compositor const& c, Vec2 frame, float cornerRadius, Co
 MarqueeBrush createMarqueeBrush(Compositor const& c, CompositionDrawingSurface const& surface, Vec2 visualSize, float fadeWidth,
                                 float travel, CompositionColorBrush const& ink)
 {
-    const Tokens& t = tokens();
-    auto text = c.CreateSurfaceBrush(surface);
-    text.Stretch(CompositionStretch::None); // natural size, pinned left: the visual is a window onto it
-    text.HorizontalAlignmentRatio(0.0f);
-    text.VerticalAlignmentRatio(0.0f);
-
-    Ms scroll{ static_cast<long long>(travel / std::max(t.marqueeSpeed, 1.0f) * 1000.0f) };
-    Ms total = atLeast1(t.marqueePause + scroll);
-    float hold = static_cast<float>(t.marqueePause.count()) / static_cast<float>(total.count());
-    auto anim = c.CreateVector2KeyFrameAnimation();
-    anim.InsertKeyFrame(0.0f, { 0.0f, 0.0f });
-    if (hold > 0.0f && hold < 1.0f) anim.InsertKeyFrame(hold, { 0.0f, 0.0f });
-    anim.InsertKeyFrame(1.0f, { -travel, 0.0f }, c.CreateLinearEasingFunction());
-    anim.Duration(total);
-    anim.IterationBehavior(AnimationIterationBehavior::Forever);
-    text.StartAnimation(L"Offset", anim);
-
-    // Soft edges: text dissolves where it enters and leaves instead of being cut.
-    float fade = std::clamp(fadeWidth / std::max(visualSize.x, 1.0f), 0.0f, 0.5f);
-    auto mask = c.CreateLinearGradientBrush();
-    mask.StartPoint({ 0.0f, 0.0f });
-    mask.EndPoint({ 1.0f, 0.0f });
-    const std::pair<float, std::uint8_t> stops[] = { { 0.0f, 0 }, { fade, 255 }, { 1.0f - fade, 255 }, { 1.0f, 0 } };
-    // An opacity mask: only alpha matters, so it's not a colour token.
-    for (auto [offset, alpha] : stops)
-        mask.ColorStops().Append(c.CreateColorGradientStop(offset, winrt::Windows::UI::Color{ alpha, 255, 255, 255 }));
-
+    auto [text, mask] = marqueeBrushes(c, surface, visualSize, fadeWidth, travel);
     if (ink) {
         // Each layer source-in the ones before: the edges' alpha, the text's
         // in it, the colour in both. One effect, nothing nested (decision 100).

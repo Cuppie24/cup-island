@@ -3,6 +3,7 @@
 #include "platform/winui/graphite.h"
 #include "platform/element_painting.h"
 #include "platform/provider_window.h"
+#include "platform/pill_renderer.h"
 #include "platform/render_layer.h"
 #include "providers/system/settings_provider.h"
 #include "core/tokens_json.h"
@@ -133,6 +134,27 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     if (!window.scene.session || !window.scene.playing || window.scene.volume != 0)
         throw std::runtime_error("Settings did not start the preview sample at zero volume");
     settle(window, [&] { return window.scene.position >= .15f; });
+    // The bundled songs can fit the full card. Exercise overflow in each
+    // real layout without changing the sample's metadata.
+    const bool reduce = window.s.reducePreview;
+    window.s.reducePreview = true;
+    for (bool expanded : {false, true}) {
+        window.scene.expand(expanded);
+        window.frame(true);
+        auto& marks = window.scene.marks;
+        auto title = std::find_if(marks.begin(), marks.end(), [](const auto& m) { return m.marquee; });
+        if (title == marks.end()) throw std::runtime_error("Missing preview title");
+        title->kind = settings::Kind::CardText;
+        title->text = std::string(100, 'W');
+        window.syncMarquee();
+        if (!window.titleVisual || title->kind != settings::Kind::ScrollingTitle)
+            throw std::runtime_error("Long preview title did not scroll");
+        title->kind = settings::Kind::CardText;
+        title->text = "Hi";
+        window.syncMarquee();
+        if (window.titleVisual) throw std::runtime_error("Short preview title scrolled");
+    }
+    window.s.reducePreview = reduce;
     window.run("session");
     const auto appearance = window.panel;
     for (int page = 0; page < 6; ++page) {
@@ -388,6 +410,49 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         throw std::runtime_error("The native Settings page lost its host toast or pointer target");
     window.syncToasts(toastScene.pane, {});
     if (window.toastCanvas.Children().Size() != 0) throw std::runtime_error("A dismissed toast still covers the Settings page");
+    // Exercise real compositor paths with no desktop capture or registry writes.
+    if (light) {
+        auto stage = compositor.CreateContainerVisual();
+        stage.RelativeSizeAdjustment({1, 1});
+        host.root().Children().InsertAtTop(stage);
+        auto renderer = std::make_unique<PillRenderer>();
+        renderer->setWindow(host.hwnd());
+        const Tokens saved = tokens();
+        Tokens original = saved;
+        original.reducedMotion = false;
+        setTokens(original);
+        if (!IsWindowVisible(host.hwnd())) throw std::runtime_error("Island test host is hidden");
+        Scene pill;
+        pill.size = {160, 36};
+        pill.offset = {48, 0};
+        std::fprintf(stderr, "Building the desktop island\n");
+        renderer->build(compositor, stage, pill);
+        // A single message pump can finish before the first content callback.
+        auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+        bool ready = false;
+        if (!queue.TryEnqueue(winrt::Windows::System::DispatcherQueuePriority::Low, [&] { ready = true; }))
+            throw std::runtime_error("Island queue unavailable");
+        settle(window, [&] { return ready; });
+        auto change = [&](Tokens palette) {
+            setTokens(palette);
+            renderer->changeTheme(pill);
+        };
+        std::fprintf(stderr, "Switching the desktop theme\n");
+        change(withTheme(original, "Paper"));
+        if (stage.Children().Count() != 2) throw std::runtime_error("Missing outgoing island");
+        std::fprintf(stderr, "Interrupting the desktop reveal\n");
+        change(original);
+        if (stage.Children().Count() != 2) throw std::runtime_error("Interrupted theme left an extra island");
+        settle(window, [&] { return stage.Children().Count() == 1; });
+        std::fprintf(stderr, "Checking reduced motion\n");
+        Tokens reduced = original;
+        reduced.reducedMotion = true;
+        change(reduced);
+        if (stage.Children().Count() != 1) throw std::runtime_error("Reduced motion started a reveal");
+        setTokens(saved);
+        host.root().Children().Remove(stage);
+    }
+    std::fprintf(stderr, "Closing Settings\n");
     provider.stop();
     client = nullptr;
 }
