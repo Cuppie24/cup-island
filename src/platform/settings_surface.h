@@ -12,6 +12,8 @@ class ThemePopup {
   public:
     ThemePopup();
     ~ThemePopup();
+    bool dismiss();
+    void prepare(HWND parent, GraphicsDevice& device, bool light, bool system, std::function<void(int)> choose);
     void show(HWND parent, GraphicsDevice& device, Rect button, bool light, bool system,
               std::function<void(int)> choose);
   private:
@@ -29,6 +31,7 @@ class SettingsSurface {
     SettingsSurface& operator=(const SettingsSurface&) = delete;
     void sync(Rect themeButton, SettingsState state);
     void showThemeMenu();
+    void dismissThemeMenu();
     void syncToasts(Rect pane, const std::vector<ToastScene>& toasts);
     std::optional<Color> paperColor() const;
     void visible(bool shown);

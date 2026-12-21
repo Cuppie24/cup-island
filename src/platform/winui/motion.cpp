@@ -6,6 +6,43 @@
 
 namespace cup::platform::graphite
 {
+namespace
+{
+// A bottom Flyout normally slides from 50 DIPs above its position. Here that
+// starts behind the native title bar, outside the XAML island. Animate the
+// whole presenter from a visible first frame, including its border and fill.
+void animateThemeMenu(x::DependencyObject node)
+{
+    while (node && !node.try_as<ui::FlyoutPresenter>()) node = media::VisualTreeHelper::GetParent(node);
+    if (!node) return;
+    auto presenter = node.as<ui::FlyoutPresenter>();
+    if (tokens().reducedMotion || !winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled()) {
+        host::ElementCompositionPreview::SetImplicitHideAnimation(presenter, nullptr);
+        return;
+    }
+    auto c = host::ElementCompositionPreview::GetElementVisual(presenter).Compositor();
+    auto ease = c.CreateCubicBezierEasingFunction({.16f, .8f}, {.25f, 1.f});
+    auto slide = c.CreateVector3KeyFrameAnimation();
+    slide.Target(L"Translation");
+    slide.InsertKeyFrame(0, {0, -4, 0});
+    slide.InsertKeyFrame(1, {0, 0, 0}, ease);
+    slide.Duration(160ms);
+    auto fade = c.CreateScalarKeyFrameAnimation();
+    fade.Target(L"Opacity");
+    fade.InsertKeyFrame(0, .65f);
+    fade.InsertKeyFrame(1, 1.f, ease);
+    fade.Duration(120ms);
+    presenter.StartAnimation(slide);
+    presenter.StartAnimation(fade);
+
+    auto hide = c.CreateScalarKeyFrameAnimation();
+    hide.Target(L"Opacity");
+    hide.InsertKeyFrame(1, 0.f);
+    hide.Duration(90ms);
+    host::ElementCompositionPreview::SetImplicitHideAnimation(presenter, hide);
+}
+} // namespace
+
 ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings::Mark)> render,
                             std::function<void(int)> choose)
 {
@@ -18,6 +55,7 @@ ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings
     ui::Flyout menu;
     menu.Placement(ui::Primitives::FlyoutPlacementMode::Bottom);
     menu.ShouldConstrainToRootBounds(true);
+    menu.AreOpenCloseAnimationsEnabled(false);
     x::Style presenter(winrt::xaml_typename<ui::FlyoutPresenter>());
     auto set = [&](x::DependencyProperty const& property, wf::IInspectable const& value) {
         presenter.Setters().Append(x::Setter(property, value));
@@ -33,11 +71,13 @@ ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings
     name(choices, std::string("Window theme · ") + titles[selected]);
     choices.RequestedTheme(light ? x::ElementTheme::Light : x::ElementTheme::Dark);
     choices.Spacing(2);
+    choices.Loaded([](auto&& sender, auto&&) {
+        guardedTask("Animating theme menu", [&] { animateThemeMenu(sender.template as<Stack>()); });
+    });
     menu.Content(choices);
-    // Rasterize the popup's icons and labels only when it is opened.
-    menu.Opening([=](auto&& sender, auto&&) {
-        auto menu = sender.template as<ui::Flyout>();
-        auto choices = menu.Content().template as<Stack>();
+    // Prepare between frames. Opening also handles an immediate click before the queue runs.
+    auto populate = [=](const ui::Flyout& menu) {
+        auto choices = menu.Content().as<Stack>();
         if (choices.Children().Size()) return;
         const auto textScale = float(winrt::Windows::UI::ViewManagement::UISettings().TextScaleFactor());
         const Color ink{uint8_t(colors.ink >> 16), uint8_t(colors.ink >> 8), uint8_t(colors.ink)};
@@ -61,6 +101,12 @@ ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings
             });
             choices.Children().Append(item);
         }
+    };
+    menu.Opening([populate](auto&& sender, auto&&) { populate(sender.template as<ui::Flyout>()); });
+    namespace dispatch = winrt::Microsoft::UI::Dispatching;
+    auto queue = dispatch::DispatcherQueue::GetForCurrentThread();
+    if (queue) queue.TryEnqueue(dispatch::DispatcherQueuePriority::Low, [weak = winrt::make_weak(menu), populate] {
+        if (auto flyout = weak.get()) guardedTask("Preparing theme choices", [&] { populate(flyout); });
     });
     return menu;
 }
@@ -72,9 +118,16 @@ void Window::themeMenu()
         [this, life = alive](int i) { if (*life) run("window:" + std::to_string(i)); });
 }
 
+bool Window::dismissThemeMenu()
+{
+    if (!themeFlyout || !themeFlyout.IsOpen()) return false;
+    themeFlyout.Hide();
+    return true;
+}
+
 void Window::showThemeMenu()
 {
-    if (s.confirm || !themeFlyout || !themeAnchor) return;
+    if (s.confirm || !themeFlyout || !themeAnchor || dismissThemeMenu()) return;
     themeFlyout.ShowAt(themeAnchor);
 }
 
