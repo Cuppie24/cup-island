@@ -104,6 +104,7 @@ add_library(cup_providers STATIC
     src/providers/system/settings_page.cpp
     src/providers/system/settings_scene.cpp
     src/providers/system/settings_hero.cpp
+    src/providers/system/settings_preview.cpp
     src/providers/system/settings_lens.cpp
     src/providers/system/settings_player.cpp
     src/providers/system/settings_provider.cpp
@@ -252,9 +253,7 @@ if(WIN32)
 
     add_executable(CupIsland
         assets/settings.rc
-        src/platform/settings_surface.cpp
         src/platform/settings_paint.cpp
-        src/platform/settings_layers.cpp
         src/platform/settings_media.cpp
         assets/cup_island.rc
         src/app/file_picker.cpp
@@ -340,6 +339,12 @@ if(WIN32)
         src/providers/system/theme_provider.cpp
         src/providers/update/github.cpp
     )
+    option(CUP_WINUI_SETTINGS "Host Graphite settings in WinUI 3" ON)
+    if(CUP_WINUI_SETTINGS)
+        include(cmake/WinUI.cmake)
+    else()
+        target_sources(CupIsland PRIVATE src/platform/settings_surface.cpp src/platform/settings_layers.cpp)
+    endif()
     # The icon isn't an #include, so the build doesn't see it change on its own.
     set_source_files_properties(assets/cup_island.rc PROPERTIES OBJECT_DEPENDS
         "${CMAKE_SOURCE_DIR}/assets/cup_island.ico;${CMAKE_SOURCE_DIR}/assets/productivity.ico;${CMAKE_SOURCE_DIR}/assets/grab.cur;${CMAKE_SOURCE_DIR}/assets/grabbing.cur")

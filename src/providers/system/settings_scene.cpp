@@ -44,7 +44,7 @@ float Scene::animate(const std::string& id, float value, int ms)
     float p = t.duration.count() ? std::clamp(float(elapsed.count()) / t.duration.count(), 0.f, 1.f) : 1;
     float current = std::lerp(t.from, t.to, p * p * (3 - 2 * p));
     if (value != t.to) t = {current, value, now, Ms{ms}};
-    if (tokens().reducedMotion || !ms) current = value;
+    if (reduced() || !ms) { t = {value, value}; current = value; }
     if (current != value) moving = true;
     return current;
 }
@@ -86,8 +86,8 @@ bool Scene::needsFrames() const
 {
     const auto& strip = slice(Part::Playback);
     float y = strip.frame.y + strip.offset;
-    bool visible = strip.frame.width > 0 && y < slice(Part::Sidebar).frame.height && y + strip.frame.height > 0;
-    return moving || (playing && visible && !tokens().reducedMotion && (state.wave || !open));
+    bool visible = strip.frame.width > 0 && y < (panelOnly ? preview.height : slice(Part::Sidebar).frame.height) && y + strip.frame.height > 0;
+    return moving || (playing && visible && !reduced() && (state.wave || !open));
 }
 
 void Scene::scrollTo(float y)
@@ -189,6 +189,10 @@ void Scene::layout(Vec2 size, Ms time)
         if (!on) box(r, alpha(active, animate("nav" + id, hover == id, 125) * .58f), 11);
         icon({9, y, 39, 41}, icons[i], fg);
         text({51, y, bar - 66, 41}, pages[i], fg, 14, on ? 1 : 0);
+        if (std::any_of(s.notices.begin(), s.notices.end(), [i](const SettingNotice& n) { return n.page == i; })) {
+            float d = tokens().badgeSize;
+            box({bar - 33, y + (r.height - d) / 2, d, d}, tokens().badgeColor, d / 2);
+        }
         if (i == 5 && !s.offer.empty()) box({bar - 33, y + 17, 7, 7}, accent, 4);
         target(r, id);
     }
@@ -206,15 +210,25 @@ void Scene::layout(Vec2 size, Ms time)
     float y = 19;
     text({x, y, w, 36}, query.empty() ? pages[page] : "Search results", ink, 24, 1);
     y += 49;
-    auto heading = [&](std::string title) {
+    auto markTitle = [&](const std::string& key) {
+        if (key.empty()) return;
+        for (const auto& n : s.notices) {
+            if (n.page != page || n.row != key) continue;
+            marks.back().kind = n.nested ? Kind::DottedLabel : Kind::NewLabel;
+            if (!n.nested) break; // one tag even when several announcements share this row
+        }
+    };
+    auto heading = [&](std::string title, const std::string& key = "") {
         text({x, y, w, 22}, std::move(title), ink, 15, 1);
+        markTitle(key);
         y += 30;
     };
-    auto item = [&](int glyph, std::string title, std::string detail, float space = 0.f) {
+    auto item = [&](int glyph, std::string title, std::string detail, float space = 0.f, const std::string& key = "") {
         box({x, y, w, 55}, row, 13);
         box({x + 13, y + 10, 35, 35}, paper, 10);
         icon({x + 13, y + 10, 35, 35}, glyph, accent);
         text({x + 60, y + (detail.empty() ? 0 : 6), w - 78 - space, detail.empty() ? 55.f : 21.f}, title, ink, 14, 1);
+        markTitle(key);
         if (!detail.empty()) text({x + 60, y + 26, w - 78 - space, 20}, detail, sub, 13);
         y += 60;
     };
@@ -226,7 +240,7 @@ void Scene::layout(Vec2 size, Ms time)
         target(r, id);
     };
     auto toggle = [&](int glyph, std::string title, std::string detail, std::string key, bool on) {
-        item(glyph, title, detail, 56);
+        item(glyph, title, detail, 56, key);
         float t = animate(key, on);
         box({end - 55, y - 44, 40, 24}, mix(sub, blue, t), 12);
         box({end - 52 + 16 * t, y - 41, 18, 18}, white, 9);
@@ -234,7 +248,7 @@ void Scene::layout(Vec2 size, Ms time)
     };
     auto segment = [&](int glyph, std::string title, std::string detail, std::string key, int selected, std::vector<std::string> labels) {
         float width = labels.size() == 2 ? 60.f : 67.f, left = end - 14 - width * labels.size();
-        item(glyph, title, detail, end - left);
+        item(glyph, title, detail, end - left, key);
         box({left - 3, y - 50, width * labels.size() + 6, 35}, mix(edge, row, .48f), 9);
         box({left + width * animate(key, float(selected)), y - 47, width, 29}, paper, 7);
         for (size_t i = 0; i < labels.size(); i++) {
@@ -255,7 +269,7 @@ void Scene::layout(Vec2 size, Ms time)
         if (!found) text({x, y, w, 38}, "No matching settings", sub);
     }
     else if (page == 0) {
-        heading("Island style");
+        heading("Island style", "style");
         const char* styles[] = {"Notch", "Floating", "Hybrid"};
         const char* details[] = {"Always attached", "Always floating", "Floats when expanded"};
         for (int i = 0; i < 3; i++) {
@@ -309,7 +323,6 @@ void Scene::layout(Vec2 size, Ms time)
             int i = 0;
             bool pale = false;
             for (const Theme& theme : tokens().themes) {
-                if (theme.name == "Graphite") continue;
                 float cell = w / 7, cx = x + (i % 7 + .5f) * cell, cy = y + (i / 7) * 57;
                 std::string id = "theme:" + theme.name;
                 bool on = s.themeName == theme.name;
@@ -332,7 +345,7 @@ void Scene::layout(Vec2 size, Ms time)
                 segment(0xe81e, "Glass effect",
                         pale           ? "Light colours stay solid"
                         : s.glass == 2 ? "Uses more GPU and battery"
-                                       : "How the wallpaper shows through",
+                                       : "Available only with dark themes",
                         "glass", s.glass, labels);
                 if (s.glass) segment(0xe890, "Transparency", "", "opacity", s.opacity, {"Low", "Medium", "High"});
             }

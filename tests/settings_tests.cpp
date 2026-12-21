@@ -370,6 +370,78 @@ void settingsFrames()
     setTokens(saved);
 }
 
+void graphitePreview()
+{
+    settings::Scene page;
+    page.changeSession(false);
+    page.state.reducePreview = true;
+    auto draw = [&](int ms) { page.layoutPanel({390,624}, Ms{ms}, {Ms{12*3600000+34*60000+ms},true}); };
+    auto text = [&](std::string_view value) {
+        return std::count_if(page.marks.begin(), page.marks.end(), [&](const auto& m){ return m.text == value; });
+    };
+    auto action = [&](std::string_view id) {
+        return std::any_of(page.targets.begin(),page.targets.end(),[&](const auto& t){ return t.action==id; });
+    };
+    draw(0);
+    expect(text("Nothing playing")==1 && text("Music and videos from any app show here")==1 && !action("play"),
+           "WinUI: stopped preview is the app's empty media panel, without transport underneath");
+    expect(action("islandTheme") && !action("window"), "the island sun changes the island only");
+    page.changeSession(true);
+    draw(10);
+    expect(!text("Nothing playing") && text("House of the Rising Sun")==1 && action("play") && action("seek"),
+           "WinUI: starting the sample replaces the empty panel with a live player");
+    page.playing=false;
+    page.position=123;
+    draw(250);
+    expect(action("play") && page.position==123 && !text("Nothing playing"), "WinUI: paused media keeps its place");
+    page.changeSession(false);
+    page.expand(false);
+    auto state=page.state;
+    state.idle=false;
+    state.light=!state.light;
+    state.style=1;
+    page.settingChanged(state);
+    draw(300);
+    expect(!page.open && text("12:34") && !action("play"), "style and window theme preserve the collapsed clock");
+    state.gap=48;
+    page.settingChanged(state);
+    expect(page.open,"WinUI: changing offset expands the card");
+    page.expand(false);
+    state.idle=true;
+    page.settingChanged(state);
+    draw(400);
+    expect(page.hit({195,0})=="expand" && !text("12:34"),"WinUI: hit the hidden handle against the top edge");
+    page.pointer=Vec2{195,0};
+    draw(500);
+    draw(849);
+    expect(!page.idleIsland.peek,"WinUI: respect the handle hover delay");
+    draw(850);
+    draw(1700);
+    expect(page.idleIsland.peek && text("12:34"), "WinUI: large floating gap keeps the revealed clock open");
+    page.pointer=Vec2{195,18};
+    draw(2200);
+    expect(page.idleIsland.peek, "WinUI: crossing the gap stays inside the grace zone");
+    page.pointer.reset();
+    draw(2300);
+    draw(2520);
+    expect(!page.idleIsland.peek && !text("12:34"),"WinUI: pointer leaving hides the clock again");
+    state.glass=1;
+    page.settingChanged(state);
+    draw(2600);
+    expect(page.open && text("Nothing playing")==1 && !action("seek"),"WinUI: changing glass expands only the stopped panel");
+    state.reducePreview=false;
+    state.glass=0;
+    page.settingChanged(state);
+    draw(2601);
+    draw(2690);
+    for (auto& mark : page.marks)
+        if (mark.kind==settings::Kind::Lens) expect(mark.color.a>0 && (mark.style==1 || mark.color.a==255),"WinUI: frosted to solid never drops the island surface");
+    page.expand(false);
+    state.compact=!state.compact;
+    page.settingChanged(state);
+    expect(!page.open, "WinUI: a pill-only preference preserves the collapsed view");
+}
+
 void sharedSettingsPreview()
 {
     using settings::Part;
@@ -552,8 +624,12 @@ void interactiveSettings()
     expect(wave, "settings page: ignore actions while closed");
     settings.onAction({ "system.settings", SettingsProvider::kPanelId, P::kOpenWindow, 0 });
     settings.pageAction("style:2");
+    settings.pageAction("gap:48");
+    expect(settings.pageState(false).gap == 48, "WinUI: maximum floating offset");
+    settings.pageAction("gap:0");
+    expect(settings.pageState(false).gap == 0, "WinUI: no gap is allowed for floating styles");
     settings.pageAction("gap:18");
-    settings.pageAction("gap:22");
+    settings.pageAction("gap:49");
     settings.pageAction("gap:4px");
     settings.pageAction("style:-1");
     settings.pageAction("fade:0");
@@ -571,6 +647,9 @@ void interactiveSettings()
     expect(!recording && settings.pageState(false).keys.at(1) == "Ctrl+Alt+J", "settings page: key saved");
     settings.pageAction("resetkeys");
     expect(settings.pageState(false).keys.at(1) != "Ctrl+Alt+J", "settings page: restore defaults");
+    settings.pageAction("reduce:1");
+    expect(settings.pageState(false).reducePreview && host.store[SettingsProvider::kPreviewMotionKey] == "on",
+           "WinUI: remember the window motion choice");
     settings.pageAction("undokeys");
     expect(settings.pageState(false).keys.at(1) == "Ctrl+Alt+J", "settings page: undo restores the saved keys");
     settings.onWindowClosed(kSettingsWindowId);
@@ -587,6 +666,7 @@ void runSettingsTests()
     interactiveSettings();
     nativeScene();
     settingsFrames();
+    graphitePreview();
     sharedSettingsPreview();
     previewRefraction();
     updatesAndVersion();

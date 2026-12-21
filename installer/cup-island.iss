@@ -47,6 +47,8 @@ CloseApplications=force
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Files]
+; Private x64 Windows App SDK, including the WinUI resources and VC runtime.
+Source: "..\build\windows\winui\runtime\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "..\build\windows\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 ; Read from beside the exe (src/app/live_tokens.h); still live-tunable after install.
 Source: "..\assets\tokens.json"; DestDir: "{app}"; Flags: ignoreversion

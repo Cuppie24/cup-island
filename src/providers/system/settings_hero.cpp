@@ -27,10 +27,10 @@ void Scene::hero(Rect r)
     const bool floating = s.style == 1 || (s.style == 2 && open);
     prepareMusic();
     auto& player = music[open ? 1 : 0];
-    float k = std::min({480.f / music[1].size.x, (r.width - 14) / music[1].size.x, (r.height - 12) / (music[1].size.y + 20 * mediaScale)});
+    float k = std::min({480.f / music[1].size.x, (r.width - 14) / music[1].size.x, (r.height - 12) / (music[1].size.y + std::max(20, s.gap) * mediaScale)});
     previewScale = k;
-    Rect goal{-player.size.x / 2, floating ? float(s.gap) * mediaScale : 0, player.size.x, player.size.y};
-    if (to.width == 0 || t.reducedMotion) {
+    Rect goal{-player.size.x / 2, player.handle ? player.offset.y : floating ? float(s.gap) * mediaScale : 0, player.size.x, player.size.y};
+    if (to.width == 0 || reduced()) {
         from = to = goal;
         motion.duration = Ms{0};
         revealDelay = Ms{0};
@@ -40,6 +40,8 @@ void Scene::hero(Rect r)
         cup::Scene was, next;
         was.mode = to.width == music[0].size.x ? Mode::Compact : Mode::Expanded;
         next.mode = player.mode;
+        was.handle = to.height <= t.handleHoverSize.y;
+        next.handle = player.handle;
         was.size = {from.width, from.height};
         next.size = player.size;
         was.offset = {from.x, from.y};
@@ -57,6 +59,7 @@ void Scene::hero(Rect r)
     float cx = r.x + r.width / 2;
     float top = r.y + bounds.y * k;
     float ear = std::clamp(1 - bounds.y / std::max(s.gap * mediaScale, 1.f), 0.f, 1.f) * t.flareRadius * k;
+    if (player.handle || (floating && !s.gap)) ear = 0;
     Rect body{cx + bounds.x * k, top, bounds.width * k, bounds.height * k};
     float radius = std::min(t.maxCornerRadius, bounds.height / 2) * k;
 
@@ -70,7 +73,7 @@ void Scene::hero(Rect r)
             title = pick(theme.colors, "titleTextColor", light ? Color{25, 32, 45} : Color{});
             break;
         }
-    const bool cover = page == 2 && s.cover && (open || s.compact) && tints[track];
+    const bool cover = (panelOnly ? playing : page == 2) && s.cover && (open || s.compact) && tints[track];
     if (cover) {
         std::string key = s.themeName + std::to_string(track) + (open ? "card" : "pill");
         if (key != palette) {
@@ -98,16 +101,31 @@ void Scene::hero(Rect r)
     int glass = light ? 0 : s.glass == 2 && !open ? 1 : s.glass;
     float tint = s.opacity == 0 ? t.glassDenseOpacity : s.opacity == 1 ? t.glassOpacity : t.glassClearOpacity;
     float opacity = animate("opacityValue", glass ? tint : 1.f, 205);
-    marks.push_back({Kind::Clip, r, {}, 14});
+    // Keep the existing backdrop until the opaque theme fill covers it.
+    // Dropping the blur first exposes bare wallpaper on the first frame.
+    if (!glass && opacity < 1.f && !player.handle) glass = previousGlass;
+    else previousGlass = glass;
+    if (player.handle) {
+        fill = {255,255,255};
+        glass = 0;
+        opacity = 1;
+        glow.a = 0;
+    }
+    marks.push_back({Kind::Clip, r, {}, panelOnly ? 10.f : 14.f});
     marks.push_back({Kind::Picture, r, {}, 0, {}, 306});
-    marks.push_back({Kind::Clip, body, {}, radius, {}, 0, ear});
-    marks.push_back({Kind::Lens, body, alpha(fill, opacity), radius, {}, glass, ear});
+    // Overdraw into the wallpaper clip to cover fractional top-edge pixels.
+    Rect skin = body;
+    if (ear > 0 && bounds.y <= 0) { skin.y -= 1; skin.height += 1; }
+    marks.push_back({Kind::Clip, skin, {}, radius, {}, 0, ear});
+    marks.push_back({Kind::Lens, skin, alpha(fill, opacity), radius, {}, glass, ear});
     if (glow.a) {
         float gh = std::min(body.height, (open ? t.glassCardGlowHeight : t.glassGlowHeight) * k);
         marks.push_back({Kind::Glow, {body.x, body.y + body.height - gh, body.width, gh}, glow});
     }
-    if (glass == 1) marks.push_back({Kind::Shine, body, alpha(title, .28f), radius, {}, 0, ear});
-    target(body, "expand");
+    if (glass == 1) marks.push_back({Kind::Shine, skin, alpha(title, .28f), radius, {}, 0, ear});
+    Rect hit = body;
+    if (player.handle) { hit.height += 2 * (hit.y - r.y); hit.y = r.y; }
+    target(hit, "expand");
     float reveal = motion.duration.count()
                        ? std::clamp(float((now - started - revealDelay).count()) / std::max(1.f, float(t.contentFadeDuration.count())), 0.f, 1.f)
                        : 1;

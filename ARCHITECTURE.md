@@ -84,6 +84,14 @@ parts (`providers/media/smtc_*`) are Windows-only files next to it, compiled
 into the app.
 Nothing includes "upward". `core/` never includes `platform/`.
 
+### Settings
+
+The [WinUI 3 settings client](docs/winui-settings.md) lives in `src/platform/winui/`.
+The provider window owns the HWND and title bar. SettingsProvider owns the
+preferences, announcements, hotkeys and update actions. The live panel uses
+a local island state and the shared media content, layout and drawing code.
+Switching tabs preserves that state and the preview audio session.
+
 ## Data flow, concretely
 
 1. Something happens: a click, a timer, a provider update. The platform turns

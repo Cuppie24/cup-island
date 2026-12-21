@@ -28,10 +28,46 @@ std::string status(const UpdateNote& note)
 }
 } // namespace
 
+// Decision 048. Use the same offered, unseen IDs for the gear, pages and labels.
+// Native Settings folds the old subpages into switches and segmented controls.
+std::vector<SettingNotice> SettingsProvider::nativeNotices() const
+{
+    std::vector<SettingNotice> result;
+    const bool light = std::any_of(tokens().themes.begin(), tokens().themes.end(),
+                                   [&](const Theme& theme) { return theme.name == theme_ && theme.light; });
+    for (const auto& item : hooks_.announced) {
+        const auto& id = item.id;
+        if (seen_.contains(id)) continue;
+        if (id == "islandstyle") result.push_back({id, "style", 0});
+        else if (id == "hideidle") result.push_back({id, "idle", 0});
+        else if (id == "tabrow") result.push_back({id, "tabs", 1});
+        else if (light && hooks_.setGlass && (id == "glass" || (id == "liquidglass" && hooks_.setGlassStyle) ||
+                                              (id == "transparency" && hooks_.setTransparency)))
+            result.push_back({id, "theme", 1, true});
+        else if (id == "glass" && hooks_.setGlass) result.push_back({id, "glass", 1});
+        else if (id == "liquidglass" && hooks_.setGlass && hooks_.setGlassStyle) result.push_back({id, "glass", 1});
+        else if (id == "transparency" && hooks_.setGlass && hooks_.setTransparency)
+            result.push_back({id, glass_ ? "opacity" : "glass", 1, !glass_});
+        else if (id == "musicwave") result.push_back({id, "wave", 2});
+        else if ((id == "musiccolours" || id == "covercolours") && hooks_.setCoverColours) result.push_back({id, "cover", 2});
+        else if (id == "compactcolours" && hooks_.setCoverColours && hooks_.setCompactColours)
+            result.push_back({id, coverColours_ ? "compact" : "cover", 2, !coverColours_});
+        else if (id == "fade" && hooks_.setFadeSpeed) result.push_back({id, coverColours_ ? "fade" : "cover", 2, !coverColours_});
+    }
+    return result;
+}
+
+void SettingsProvider::noteShown(const std::vector<SettingNotice>& notices)
+{
+    for (const auto& n : notices)
+        if (n.page == nativePageIndex_ && !n.nested) seeing_.insert(n.id);
+}
+
 // The provider owns the preferences, including any changes from outside the page.
 SettingsState SettingsProvider::pageState(bool light) const
 {
     SettingsState s;
+    s.notices = nativeNotices();
     s.style = static_cast<int>(style_);
     s.gap = offset_;
     s.tabs = tabsOnTop_ ? 0 : 1;
@@ -41,6 +77,7 @@ SettingsState SettingsProvider::pageState(bool light) const
     s.opacity = static_cast<int>(transparency_);
     s.fade = 2 - static_cast<int>(fadeSpeed_);
     s.light = light;
+    s.reducePreview = reducePreview_;
     s.idle = visibility_.idle;
     s.wave = musicWave_;
     s.cover = coverColours_;
@@ -93,6 +130,7 @@ std::string SettingsProvider::pageAction(const std::string& message)
     else if (message == "install") press(P::kInstallUpdate);
     else if (message == "download") press(P::kDownloadUpdate);
     else if (message == "notes") press(P::kWhatsNew);
+    else if (message == "latest" && hooks_.openPage) hooks_.openPage("https://github.com/Cuppie24/cup-island/releases/latest");
     else if (message == "releases" && hooks_.openPage) hooks_.openPage("https://github.com/Cuppie24/cup-island/releases");
     else if (message == "cancel") keysPressed(std::nullopt);
     else if (message == "resetkeys") {
@@ -139,16 +177,19 @@ std::string SettingsProvider::pageAction(const std::string& message)
         } else if (key == "edit" && static_cast<std::size_t>(value) < commands().size()) {
             beforeReset_.reset();
             press(P::kEditShortcut + arg);
+        } else if (key == "resetkey" && static_cast<std::size_t>(value) < commands().size()) {
+            beforeReset_.reset();
+            press(P::kResetShortcut + arg);
         } else if (key == "page" && value <= 5) {
             if (value != 3) keysPressed(std::nullopt);
-            // Only count rows actually offered. The app theme now lives in the sidebar.
-            for (const auto& setting : hooks_.announced) {
-                const auto& id = setting.id;
-                int page = id == "hideidle" || id == "islandstyle" ? 0 :
-                    id == "musicwave" || id == "musiccolours" || setting.parent == "musiccolours" ? 2 : 1;
-                if (page == value || id == "windowtheme" || id == "appglass") seeing_.insert(id);
-            }
+            nativePageIndex_ = value;
+            noteShown(nativeNotices());
         } else if (value <= 1) {
+            if (key == "reduce" && reducePreview_ != bool(value)) {
+                reducePreview_ = bool(value);
+                host_->save(kPreviewMotionKey, reducePreview_ ? "on" : "off");
+                publish();
+            }
             if (key == "idle" && visibility_.idle != bool(value)) press(P::kToggleIdleHide);
             if (key == "wave" && musicWave_ != bool(value)) press(P::kToggleMusicWave);
             if (key == "cover" && coverColours_ != bool(value)) press(P::kToggleCoverColours);

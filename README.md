@@ -22,6 +22,9 @@ anywhere to glide straight up at its new horizontal position.
 .\build.ps1 -Debug -Run   # Windows: Debug build, with a console window for the log
 .\build.ps1 -Installer    # Windows: Release + dist\CupIsland-Setup-<version>.exe (needs Inno Setup 6.3+)
 ```
+The default Windows build includes [Graphite settings in WinUI 3](docs/winui-settings.md).
+The first configure needs NuGet access. The installer includes the Windows App SDK files.
+
 In Visual Studio: **File → Open → Folder**, pick the *Windows x64 Debug* or
 *Release* configure preset in the toolbar, select `CupIsland.exe` as startup item, F5.
 ```sh

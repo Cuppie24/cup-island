@@ -362,12 +362,21 @@ Rect pillHitBounds(const Scene& scene)
     Rect bounds{ scene.offset.x, scene.offset.y, scene.size.x, scene.size.y };
     if (scene.lifted) return bounds;
     if (scene.handle) bounds.height += scene.offset.y; // Extra grab area below the thin handle.
-    // Only the docked handle and an open floating card use the gap above.
-    if ((scene.handle && !scene.floatingDesktop) || (scene.floatingDesktop && scene.collapseZone)) {
+    // The line can be reached by running the pointer against the screen edge
+    // in every style. A revealed floating pill still leaves its gap click-through.
+    if (scene.handle || (scene.floatingDesktop && scene.collapseZone)) {
         bounds.height += bounds.y;
         bounds.y = 0;
     }
     return bounds;
+}
+
+bool inHandleGrace(const IslandState& state, const Scene& scene, Vec2 point)
+{
+    // The hit window follows the pill down. Keep the hover that revealed it
+    // while the pointer is anywhere between its top edge and the monitor edge.
+    if (!state.peek || !scene.floatingDesktop || scene.lifted || scene.handle) return false;
+    return Rect{ scene.offset.x, 0, scene.size.x, scene.offset.y }.contains(point);
 }
 
 Rect bubbleHitBounds(const Scene& scene)

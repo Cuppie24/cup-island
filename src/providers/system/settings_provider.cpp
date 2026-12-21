@@ -64,6 +64,7 @@ void SettingsProvider::start(Host& host)
                                .activityId = kPanelId } });
     page_ = SettingsPage::List;
     windowOpen_ = false;
+    nativePageIndex_ = -1;
     beforeReset_.reset();
     seeing_.clear();
     loadSeen(); // first: a first run is told by nothing saved yet, and the lines below save
@@ -89,6 +90,7 @@ void SettingsProvider::start(Host& host)
     offset_ = input >> savedOffset && input.eof() && savedOffset >= kMinOffset
                   ? std::min(savedOffset, kMaxOffset) : kDefaultOffset;
     if (hooks_.setOffset) hooks_.setOffset(float(offset_) / kDefaultOffset);
+    reducePreview_ = trimmed(host_->load(kPreviewMotionKey)) == "on";
     musicWave_ = trimmed(host_->load(kMusicWaveKey)) != "off";
     if (hooks_.setMusicWave) hooks_.setMusicWave(musicWave_);
     auto savedStyle = trimmed(host_->load(kStyleKey));
@@ -125,9 +127,6 @@ void SettingsProvider::start(Host& host)
     if (hooks_.setAppTransparency) hooks_.setAppTransparency(appTransparency_); // first: the glass comes on as see-through as picked
     if (hooks_.setAppGlass) hooks_.setAppGlass(appGlass_);
     auto savedTheme = trimmed(host_->load(kThemeKey));
-    // Graphite is still available to app windows. Retired island picks
-    // should agree with the selected swatch on the native page.
-    if (hooks_.nativePage && savedTheme == "Graphite") savedTheme = "Midnight";
     pick(known(savedTheme));
     // After the island's: with no theme of their own yet (nothing saved, or
     // "like the island" from before decision 226) the windows start at the
@@ -513,6 +512,7 @@ void SettingsProvider::onWindowClosed(const std::string& windowId)
 {
     if (!host_ || windowId != kSettingsWindowId) return;
     windowOpen_ = false;
+    nativePageIndex_ = -1;
     beforeReset_.reset();
     // What was shown this visit is seen now: next time it's not "New"
     // (decision 048). What wasn't shown (a page not opened) still is.
@@ -606,13 +606,9 @@ void SettingsProvider::publish()
         // No legacy page trees or registry reads just to compute the gear badge.
         SettingsView panel;
         panel.offer = offer_;
-        for (const auto& item : hooks_.announced) {
-            if (seen_.contains(item.id) || item.id == "appglass" || item.id == "windowtheme") continue;
-            if ((item.id == "glass" || item.parent == "glass") && !hooks_.setGlass) continue;
-            if (item.id == "liquidglass" && !hooks_.setGlassStyle) continue;
-            panel.unseen.insert(item.id);
-            break;
-        }
+        auto notices = nativeNotices();
+        for (const auto& item : notices) panel.unseen.insert(item.id);
+        if (windowOpen_) noteShown(notices); // a switch can expose a new row without navigation
         host_->publishPanel(settingsPanel(panel));
         if (windowOpen_) host_->updateWindow(kSettingsWindowId, { .title = "Settings" });
         return;

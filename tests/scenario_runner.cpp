@@ -28,7 +28,7 @@
 //                                                                     a, b, c; update-window's are pages=, default a)
 //            publish-commands <provider> <id,id...>  run-command <caller> <provider> <id>
 //                                                                    (providers' commands, decision 160; stop-provider removes them)
-//            style notch|floating  wave on|off
+//            style notch|floating|hybrid  wave on|off  hover-at <canvas x> <canvas y>
 //            tabrow top|bottom                                                       (Settings' Tab row, decision 048)
 //            ask <card>  close-dialog                                               (a provider's dialog, decision 020)
 //            toast <card>  toast-note <card>  toast-acted  toast-hover  toast-leave (a provider's toast, decisions 071, 199, 204:
@@ -296,6 +296,11 @@ struct Runner {
         }
         else if (cmd == "visibility") apply(IslandVisibility{ arg(1) == "on", arg(2) == "on" });
         else if (cmd == "hover-handle") apply(HandleHovered{ arg(1) == "on" });
+        else if (cmd == "hover-at") {
+            Scene view = layout(state, now);
+            Vec2 point{ std::stof(arg(1)), std::stof(arg(2)) };
+            apply(HandleHovered{ interactiveBounds(view).contains(point) || inHandleGrace(state, view, point) });
+        }
         else if (cmd == "wave") apply(MusicWaveChanged{ arg(1) == "on" });
         else if (cmd == "style") apply(IslandStyleChanged{ arg(1) == "hybrid" ? IslandStyle::Hybrid : arg(1) == "floating" ? IslandStyle::Floating : IslandStyle::Notch });
         else if (cmd == "tabrow") apply(TabRowPlaced{ arg(1) != "bottom" });

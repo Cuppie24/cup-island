@@ -34,6 +34,8 @@ public:
     bool draw(wuc::CompositionDrawingSurface const& surface, const std::function<void(ID2D1DeviceContext*)>& paint, bool bigText = false,
               bool windowText = false);
 
+    // SurfaceImageSource in WinUI uses the same device and bitmap cache as SettingsPaint.
+    ID2D1Device* d2d() const { return drawingDevice_.get(); }
     IDWriteFactory* dwrite() const { return dwrite_.get(); }
     ID2D1Factory* d2dFactory() const { return d2dFactory_.get(); } // for a path's geometry (a wavy bar, decision 167)
 
@@ -47,6 +49,7 @@ private:
     std::uint64_t generation_ = 0;
 
     winrt::com_ptr<ID2D1Factory1> d2dFactory_;
+    winrt::com_ptr<ID2D1Device> drawingDevice_;
     winrt::com_ptr<IDWriteFactory> dwrite_;
     winrt::com_ptr<IDWriteRenderingParams> textParams_; // crisp, fuller small text (decision 024)
     winrt::com_ptr<IDWriteRenderingParams> outlineParams_; // big text, smoothed both ways (decision 107)

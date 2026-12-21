@@ -213,6 +213,8 @@ Rect interactiveBounds(const Scene& scene);
 // Canvas coordinates. The gap above a collapsed floating island is click-through.
 Rect pillHitBounds(const Scene& scene);
 Rect bubbleHitBounds(const Scene& scene);
+// Hover only. The desktop still receives clicks in this gap above a revealed pill.
+bool inHandleGrace(const IslandState& state, const Scene& scene, Vec2 point);
 
 // The pill's bottom corner radius at `size`: half the height, capped by
 // tokens().maxCornerRadius. The renderer draws the same curve.

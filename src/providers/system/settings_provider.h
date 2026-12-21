@@ -131,6 +131,7 @@ public:
     static constexpr const char* kHideKey = "hideisland";
     static constexpr const char* kIdleKey = "hideidle";
     static constexpr const char* kOffsetKey = "floatingoffset";
+    static constexpr const char* kPreviewMotionKey = "preview-reduce-motion";
     static constexpr const char* kMusicWaveKey = "musicwave";
     static constexpr const char* kStyleKey = "islandstyle"; // "notch" (default) or "floating" or "hybrid"
     static constexpr const char* kTabRowKey = "tabrow";       // "top" or "bottom" ("": top)
@@ -158,6 +159,8 @@ private:
     void resetAll();                                  // every command to its default (decision 103)
     void bindAll(); // registers every shortcut; one another app has stays, the page says so
     void loadSeen();  // what's been seen; a first run has seen everything (nothing is new on a fresh install)
+    std::vector<SettingNotice> nativeNotices() const;
+    void noteShown(const std::vector<SettingNotice>& notices);
     void placeTabRow(bool top);
     void pickFade(FadeSpeed speed);
     void pickTransparency(Transparency level);
@@ -181,6 +184,7 @@ private:
     IslandVisibility visibility_{ false, true };
     int offset_ = kDefaultOffset;
     bool musicWave_ = true;
+    bool reducePreview_ = false;
     bool tabsOnTop_ = true;
     bool coverColours_ = true;
     FadeSpeed fadeSpeed_ = FadeSpeed::Medium;
@@ -196,6 +200,7 @@ private:
     std::set<std::string> seen_;     // announced settings seen in earlier visits (decision 048)
     std::set<std::string> seeing_;   // ...and shown during this one: seen once the window closes
     bool windowOpen_ = false;        // the window is on screen
+    int nativePageIndex_ = -1;       // first reported when the surface is drawn
     std::string sidebar_ = kAppearancePage; // the page the user has it on
 };
 
