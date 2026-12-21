@@ -39,6 +39,8 @@ windows, "add modern dark ... right now there's only pitch black midnight".
   mode. The island's default stays Midnight: with nothing saved, or a saved
   theme that's gone, the island takes the theme that is the colours as
   written, wherever it's listed, so an island never picked for stays black.
+  Current Settings omits Graphite from island theme choices. The palette
+  still resolves for app windows and previously saved island picks.
 - "App glass" is announced as new (decision 048) under its own id, `appglass`.
 
 **Consequences.** `tests/window_theme_tests.cpp`, `tests/settings_new_tests.cpp`.

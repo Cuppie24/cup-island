@@ -35,20 +35,26 @@ winrt::com_ptr<ID2D1Bitmap1> upload(ID2D1DeviceContext* dc, const ImageData& dat
 
 const ImageData& SettingsPaint::image(int id)
 {
-    if (!images_.contains(id)) images_[id] = settingsImage(id);
-    return images_.at(id);
+    // Embedded originals are immutable and shared by consecutive Settings
+    // windows. Only the D2D bitmap copies belong to the graphics device.
+    static std::map<int, ImageData> images;
+    auto it = images.find(id);
+    return it != images.end() ? it->second : images.emplace(id, settingsImage(id)).first->second;
 }
 
 void SettingsPaint::picture(ID2D1DeviceContext* dc, const Mark& mark)
 {
     auto& bmp = bitmaps_[mark.style];
     if (!bmp && mark.style == styleWallpaper) {
-        auto mountains = image(306);
-        auto& pixels = mountains.bgra;
-        for (size_t i = 0; i < pixels.size(); i += 4) {
-            auto gray = uint8_t((19 * pixels[i] + 183 * pixels[i + 1] + 54 * pixels[i + 2]) / 256);
-            pixels[i] = pixels[i + 1] = pixels[i + 2] = gray;
-        }
+        static const auto mountains = [] {
+            auto gray = image(306);
+            auto& pixels = gray.bgra;
+            for (size_t i = 0; i < pixels.size(); i += 4) {
+                auto y = uint8_t((19 * pixels[i] + 183 * pixels[i + 1] + 54 * pixels[i + 2]) / 256);
+                pixels[i] = pixels[i + 1] = pixels[i + 2] = y;
+            }
+            return gray;
+        }();
         bmp = upload(dc, mountains);
     }
     if (!bmp) bmp = upload(dc, image(mark.style));
@@ -175,6 +181,7 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
             }
             brush->SetColor(color(m.color));
             if (m.kind == Kind::Box) dc->FillRoundedRectangle({bounds(r), m.size, m.size}, brush.get());
+            if (m.kind == Kind::OpenButton) dc->FillRoundedRectangle({bounds(r), m.size * m.value, m.size}, brush.get());
             if (m.kind == Kind::Outline) dc->DrawRoundedRectangle({bounds(r), m.size, m.size}, brush.get(), m.style == 2 ? 2.f : 1.f);
             if (m.kind == Kind::Clip) clip(dc, outline(r, m.size, m.value).get());
             if (m.kind == Kind::Picture) picture(dc, m);
@@ -206,13 +213,16 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
                     dc->DrawTextLayout({badge.rect.x, badge.rect.y}, label(badge), brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
                 }
             }
+            if (m.kind == Kind::WindowIcon) paintWindowIcon(dc, device_.dwrite(), static_cast<wchar_t>(m.style), m.size, {r.width, r.height}, m.color);
+            if (m.kind == Kind::WindowLabel) paintWindowLabel(dc, device_.dwrite(), m.text, m.size, {r.width, r.height}, m.color);
             if (m.kind == Kind::CardGlyph || m.kind == Kind::CardText) {
                 D2D1::Matrix3x2F previous;
                 dc->GetTransform(&previous);
-                float factor = m.kind == Kind::CardText ? m.size : 1.f;
+                float factor = m.kind == Kind::CardText ? m.size : 1.f / scale;
                 dc->SetTransform(D2D1::Matrix3x2F::Scale(factor, factor) * D2D1::Matrix3x2F::Translation(r.x, r.y) * previous);
                 Vec2 size{r.width / factor, r.height / factor};
-                if (m.kind == Kind::CardGlyph) paintGlyph(dc, device_.dwrite(), static_cast<Glyph>(m.style), m.size, size, m.color, m.value > 0);
+                if (m.kind == Kind::CardGlyph)
+                    paintGlyph(dc, device_.dwrite(), static_cast<Glyph>(m.style), m.size * scale, size, m.color, m.value > 0, false, IconWeight{});
                 else {
                     Text text{.value = m.text, .style = static_cast<TextStyle>(m.style),
                               .alignEnd = m.value == 2, .centred = m.value == 1};

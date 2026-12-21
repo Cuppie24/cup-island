@@ -1,10 +1,12 @@
 #include "platform/winui/graphite.h"
 #include "platform/log.h"
+#include "platform/provider_window.h"
 #include "platform/watchdog.h"
 #include <commctrl.h>
 #include <winrt/Microsoft.UI.Interop.h>
 #include <winrt/Microsoft.UI.Xaml.Markup.h>
 #include <winrt/Microsoft.UI.Xaml.XamlTypeInfo.h>
+#include <winrt/Microsoft.UI.Input.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <cmath>
 #include <tuple>
@@ -95,10 +97,12 @@ void shutdownRuntime()
     if (closing->controller) closing->controller.ShutdownQueue();
 }
 
-Window::Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action)
-    : parent(hwnd), device(graphics), act(std::move(action)), paint(graphics)
+Window::Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& hostRoot, SettingsSurface::Action action,
+               SettingsSurface::Notice post)
+    : parent(hwnd), device(graphics), act(std::move(action)), notice(std::move(post)), paint(graphics)
 {
     using namespace winrt::Microsoft::UI;
+    stage.UseLayoutRounding(true);
     stage.PreviewKeyDown([this, life = alive](auto&&, x::Input::KeyRoutedEventArgs const& e) {
         if (!*life || s.confirm) return;
         auto key = static_cast<WPARAM>(e.OriginalKey());
@@ -187,7 +191,6 @@ void Window::schedule()
     }
     if (scene.idleIsland.handleDue) delay = std::min(delay, *scene.idleIsland.handleDue - time);
     if (scene.volumeHover.deadline) delay = std::min(delay, *scene.volumeHover.deadline - time);
-    if (toastEnd.count()) delay = std::min(delay, toastEnd - time);
     if (revealEnd.count()) delay = std::min(delay, revealEnd - time);
     if (delay <= 60s) SetTimer(parent, timerId, UINT(std::max(Ms{1}, delay).count()), nullptr);
 }
@@ -260,6 +263,9 @@ void Window::sync(int top, SettingsState next)
     const winrt::Windows::Graphics::RectInt32 bounds{edge, top, client.right - 2 * edge, client.bottom - top - edge};
     if (bounds.Width <= 0 || bounds.Height <= 0) return;
     const bool resized = !ready || bounds != viewport || dpi != scale / 96.f;
+    const auto& style = tokens();
+    const bool rasterChanged = dpi != scale / 96.f || inkGeneration != device.generation() ||
+                               lastIconEmbolden != style.windowIconEmbolden || lastTextContrast != style.windowTextContrast;
     const bool theme = ready && next.light != s.light;
     const bool changedMode = ready && next.systemTheme != s.systemTheme;
     if (resized) {
@@ -269,6 +275,14 @@ void Window::sync(int top, SettingsState next)
         paper.Size({float(client.right), float(client.bottom - top)});
         source.SiteBridge().MoveAndResize(bounds);
         if (shown) source.SiteBridge().Show();
+    }
+    if (rasterChanged) {
+        inkGeneration = device.generation();
+        lastIconEmbolden = style.windowIconEmbolden;
+        lastTextContrast = style.windowTextContrast;
+        std::erase_if(controlInk, [](const ControlInk& ink) { return !ink.image.get(); });
+        for (auto& ink : controlInk)
+            if (auto image = ink.image.get()) drawControlInk(ink, image);
     }
     if (!ready || theme) {
         const auto rgb = (next.light ? day : night).paper;
@@ -314,13 +328,56 @@ void Window::navigate(int index, bool animate)
     requestPreview();
 }
 
-void Window::notify(const std::string& message)
+void Window::notify(std::string message, ToastKind kind)
 {
-    if (message.empty()) return;
-    toast.Text(str(message));
-    show(toast, true);
-    toastEnd = now() + 1900ms;
-    schedule();
+    if (notice && !message.empty()) notice({.text = std::move(message), .kind = kind});
+}
+
+void Window::syncToasts(Rect pane, const std::vector<ToastScene>& toasts)
+{
+    if (!toastCanvas) return;
+    auto children = toastCanvas.Children();
+    for (auto it = toastTargets.begin(); it != toastTargets.end();) {
+        if (std::any_of(toasts.begin(), toasts.end(), [&](const auto& toast) { return toast.id == it->first; })) {
+            ++it;
+            continue;
+        }
+        unsigned index;
+        if (children.IndexOf(it->second, index)) children.RemoveAt(index);
+        it = toastTargets.erase(it);
+    }
+    for (const auto& toast : toasts) {
+        auto [it, added] = toastTargets.try_emplace(toast.id, nullptr);
+        auto& hit = it->second;
+        if (added) {
+            // The host draws the toast above XAML. This transparent element
+            // forwards input to the same hit and capture path as other toasts.
+            hit = ui::Border();
+            hit.Background(brush(0, 0));
+            auto relay = [this, life = alive](UINT msg, x::Input::PointerRoutedEventArgs const& e) {
+                if (!*life) return;
+                auto point = e.GetCurrentPoint(stage);
+                if (msg == WM_LBUTTONDOWN && !point.Properties().IsLeftButtonPressed()) return;
+                auto at = point.Position();
+                const auto x = std::lround(at.X * dpi) + viewport.X;
+                const auto y = std::lround(at.Y * dpi) + viewport.Y;
+                e.Handled(true);
+                SendMessageW(parent, msg, 0, MAKELPARAM(x, y));
+            };
+            hit.PointerEntered([relay](auto&&, auto&& e) { relay(ProviderWindow::kOverlayPointerMoved, e); });
+            hit.PointerMoved([relay](auto&&, auto&& e) { relay(ProviderWindow::kOverlayPointerMoved, e); });
+            hit.PointerExited([relay](auto&&, auto&& e) { relay(ProviderWindow::kOverlayPointerLeft, e); });
+            hit.PointerPressed([relay](auto&&, auto&& e) { relay(WM_LBUTTONDOWN, e); });
+            hit.PointerReleased([relay](auto&&, auto&& e) { relay(WM_LBUTTONUP, e); });
+            for (const auto& placed : toast.elements)
+                if (const auto* text = std::get_if<Text>(&placed.item)) { name(hit, text->value); break; }
+            children.Append(hit);
+        }
+        ui::Canvas::SetLeft(hit, (pane.x + toast.frame.x - viewport.X) / dpi);
+        ui::Canvas::SetTop(hit, (pane.y + toast.frame.y - viewport.Y) / dpi);
+        hit.Width(toast.frame.width / dpi);
+        hit.Height(toast.frame.height / dpi);
+    }
 }
 
 void Window::run(std::string message)
@@ -350,11 +407,12 @@ void Window::run(std::string message)
         scene.muted = scene.repeat = scene.shuffle = false;
         scene.previewHidden = false;
         scene.volume = 0;
+        lastAudibleVolume = defaultAudibleVolume;
         if (s.reducePreview) act("reduce:0");
         audio.stop();
         scene.expand(false);
         update();
-        notify("Preview reset");
+        notify("Preview reset", ToastKind::Success);
         return frame(true);
     }
     if (message == "islandTheme") {
@@ -363,10 +421,10 @@ void Window::run(std::string message)
             if (t.name == s.themeName) pale = t.light;
         (pale ? lastLight : lastDark) = s.themeName;
         const auto& saved = pale ? lastDark : lastLight;
-        const auto preferred = saved.empty() ? (pale ? "Graphite" : "Paper") : saved;
+        const auto preferred = saved.empty() ? (pale ? "Midnight" : "Paper") : saved;
         std::string target;
         for (const auto& t : tokens().themes) {
-            if (t.light == pale) continue;
+            if (t.light == pale || !isIslandTheme(t)) continue;
             if (target.empty() || t.name == preferred) target = t.name;
         }
         if (target.empty()) return;

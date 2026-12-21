@@ -19,7 +19,7 @@ float fitShift(float low, float high, float room)
 
 } // namespace
 
-bool paintHeavyIcon(ID2D1DeviceContext* dc, IDWriteFactory* dw, const wchar_t* family, wchar_t code, float fontSize, D2D1_POINT_2F origin,
+bool paintHeavyIcon(ID2D1DeviceContext* dc, IDWriteFactory* dw, const wchar_t* family, wchar_t code, float fontSize, std::optional<D2D1_POINT_2F> baseline,
                     ID2D1Brush* brush, float stroke, Vec2 size)
 {
     winrt::com_ptr<IDWriteFontCollection> fonts;
@@ -47,9 +47,17 @@ bool paintHeavyIcon(ID2D1DeviceContext* dc, IDWriteFactory* dw, const wchar_t* f
     // origin rounded to a whole pixel, then reached past the edge and was cut off (a palette's top).
     // Moved in; shrunk about its middle only if the stroked icon is bigger than the surface.
     D2D1_RECT_F ink{};
+    auto origin = baseline.value_or(D2D1_POINT_2F{});
     float scale = 1;
-    if (SUCCEEDED(path->GetWidenedBounds(stroke, nullptr, nullptr, &ink)) && ink.right > ink.left && ink.bottom > ink.top && size.x > 0 && size.y > 0) {
+    const bool measured = SUCCEEDED(path->GetWidenedBounds(stroke, nullptr, nullptr, &ink)) &&
+                          ink.right > ink.left && ink.bottom > ink.top && size.x > 0 && size.y > 0;
+    if (!measured && !baseline) return false;
+    if (measured) {
         scale = std::min({ 1.0f, size.x / (ink.right - ink.left), size.y / (ink.bottom - ink.top) });
+        if (!baseline) {
+            origin.x = std::round((size.x - (ink.left + ink.right) * scale) / 2);
+            origin.y = std::round((size.y - (ink.top + ink.bottom) * scale) / 2);
+        }
         origin.x += fitShift(origin.x + ink.left * scale, origin.x + ink.right * scale, size.x);
         origin.y += fitShift(origin.y + ink.top * scale, origin.y + ink.bottom * scale, size.y);
     }

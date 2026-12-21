@@ -104,6 +104,18 @@ ProviderWindow::~ProviderWindow()
     }
 }
 
+void ProviderWindow::raiseToastsAboveChildren()
+{
+    if (toastTarget_) return;
+    // A second target on the same HWND puts the shared toast layer above XAML.
+    auto target = createWindowTarget(compositor_, hwnd_, true);
+    auto above = compositor_.CreateContainerVisual();
+    target.Root(above);
+    root_.Children().Remove(toast_.frame());
+    above.Children().InsertAtTop(toast_.frame());
+    toastTarget_ = target;
+}
+
 void ProviderWindow::setIdentity(const WindowIdentity& identity)
 {
     if (hwnd_) ownIdentity_ = giveWindowIdentity(hwnd_, identity);
@@ -375,8 +387,15 @@ void ProviderWindow::paintBackground()
     DwmSetWindowAttribute(hwnd_, kImmersiveDarkMode, &dark, sizeof dark); // a theme change: Mica's light or dark too
     // Over Windows' Mica, which evens out what's behind (the wallpaper) as the
     // island's plain blur doesn't: the plain blur's opacities (glassPlainOpacity...), at the Transparency pick.
-    Color fill = glass_ ? islandFill(t, t.islandColor, false) : t.islandColor;
+    Color fill = clientPaper_.value_or(glass_ ? islandFill(t, t.islandColor, false) : t.islandColor);
     background_.Brush(compositor_.CreateColorBrush(toUiColor(fill)));
+}
+
+void ProviderWindow::setClientPaper(std::optional<Color> fill)
+{
+    if (fill == clientPaper_) return;
+    clientPaper_ = fill;
+    paintBackground();
 }
 
 void ProviderWindow::refresh(bool coloursOnly)

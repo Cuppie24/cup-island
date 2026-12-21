@@ -21,15 +21,11 @@ Label label(const std::string& text, unsigned ink, double size, int weight)
     return t;
 }
 
-ui::FontIcon glyph(int code, unsigned ink, double size)
+Image Window::glyph(int code, unsigned ink, float size)
 {
-    ui::FontIcon icon;
-    icon.Glyph(winrt::hstring(std::wstring(1, wchar_t(code))));
-    icon.FontFamily(media::FontFamily(L"Segoe MDL2 Assets"));
-    icon.FontSize(size);
-    icon.FontWeight({600});
-    icon.Foreground(brush(ink));
-    return icon;
+    const float box = std::ceil(size / 4) * 4;
+    return windowInk({settings::Kind::WindowIcon, {0, 0, box, box},
+                      {uint8_t(ink >> 16), uint8_t(ink >> 8), uint8_t(ink)}, size, {}, code});
 }
 
 Stack horizontal(double spacing)
@@ -112,6 +108,8 @@ Button Window::button(const std::string& text, const std::string& action, bool q
     b.MinHeight(0);
     b.FontSize(13);
     b.FontWeight({600});
+    b.HorizontalContentAlignment(H::Center);
+    b.VerticalContentAlignment(V::Center);
     b.Padding({10, 6, 10, 6});
     b.CornerRadius({6, 6, 6, 6});
     b.Background(brush(colors.control, quiet ? 0 : 255));
@@ -317,15 +315,14 @@ void Window::floatingOffset()
         if (*life && !updating) run("gap:" + std::to_string(int(std::round(e.NewValue()))));
     });
     range.Children().Append(slider);
-    auto less = button("−", "less", true), more = button("+", "more", true);
+    auto less = button("Decrease offset", "less", true), more = button("Increase offset", "more", true);
+    less.Content(glyph(0xe738, colors.ink, 12)); // Minus
+    more.Content(glyph(0xe710, colors.ink, 12)); // Plus
     for (auto const& button : {less, more}) {
         button.Width(30);
         button.Height(30);
         button.Padding({});
-        button.FontSize(16);
     }
-    name(less, "Decrease offset");
-    name(more, "Increase offset");
     auto step = horizontal();
     step.CornerRadius({7, 7, 7, 7});
     step.Background(brush(colors.control));

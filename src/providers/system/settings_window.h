@@ -39,6 +39,7 @@ inline constexpr const char* kPickWindowTheme = "windowtheme.pick:";     // + it
 inline constexpr const char* kEditShortcut = "shortcut.edit:"; // + its index in commands()
 inline constexpr const char* kResetShortcut = "shortcut.reset:"; // + its index in commands(): back to its default (decision 103)
 inline constexpr const char* kResetShortcuts = "shortcuts.reset"; // every command back to its default (decision 103)
+inline constexpr const char* kConfirmResetShortcuts = "shortcuts.reset.confirm";
 inline constexpr const char* kToggleAutostart = "autostart.toggle";
 inline constexpr const char* kToggleCoverColours = "covercolours.toggle"; // decision 052
 inline constexpr const char* kOpenMusicColours = "musiccolours.open";      // decision 053
@@ -152,6 +153,7 @@ struct ThemeListRow {
     std::string heading;   // a group's heading, or empty for a theme
     std::size_t theme = 0; // a theme: its index in tokens().themes
 };
-std::vector<ThemeListRow> themeListRows();
+bool isIslandTheme(const Theme& theme);
+std::vector<ThemeListRow> themeListRows(bool island);
 
 } // namespace cup

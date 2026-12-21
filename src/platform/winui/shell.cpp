@@ -160,20 +160,10 @@ void Window::build(bool reveal)
         }
     });
     add(root, body, 0, 1);
-    toast = label("", 0xffffff, 13, 500);
-    toast.HorizontalAlignment(H::Center);
-    toast.VerticalAlignment(V::Bottom);
-    auto box = ui::Border();
-    box.Background(brush(0x39393b));
-    box.CornerRadius({9, 9, 9, 9});
-    box.HorizontalAlignment(H::Center);
-    box.VerticalAlignment(V::Bottom);
-    box.IsHitTestVisible(false);
-    toast.Padding({16, 10, 16, 10});
-    box.Child(toast);
-    box.Margin({0, 0, 0, 20});
-    show(toast, false);
-    add(root, box, 0, 1);
+    toastTargets.clear();
+    toastCanvas = ui::Canvas();
+    Grid::SetRowSpan(toastCanvas, 2);
+    add(root, toastCanvas);
     refreshPanel();
     update();
     selectTab(false);
@@ -207,7 +197,7 @@ void Window::build(bool reveal)
     fade.InsertKeyFrame(0, .25f);
     fade.InsertKeyFrame(1, 1, ease);
     fade.Duration(160ms);
-    host::ElementCompositionPreview::GetElementVisual(mode.Content().as<ui::FontIcon>()).StartAnimation(L"Opacity", fade);
+    host::ElementCompositionPreview::GetElementVisual(mode.Content().as<Element>()).StartAnimation(L"Opacity", fade);
     revealEnd = now() + duration + 20ms;
     schedule();
 }
@@ -232,11 +222,10 @@ void Window::confirm()
     Stack card;
     card.MaxWidth(346);
     card.Spacing(8);
-    const auto title = "Turn on liquid glass?";
-    name(question, title);
-    card.Children().Append(label(title, colors.ink, 18, 620));
-    auto message = label("This experimental effect can increase GPU use and drain your battery faster. "
-                         "It also hides the island from screenshots and recordings.", colors.sub);
+    const auto& model = *s.confirm;
+    name(question, model.title);
+    card.Children().Append(label(model.title, colors.ink, 18, 620));
+    auto message = label(model.message, colors.sub);
     message.LineHeight(20);
     card.Children().Append(message);
 
@@ -244,12 +233,17 @@ void Window::confirm()
     actions.HorizontalAlignment(H::Right);
     actions.Margin({0, 12, 0, 0});
     auto cancel = button("Cancel", {}, true);
-    auto enable = button("Turn on", {});
-    enable.Background(brush(colors.accent));
-    enable.BorderThickness({});
-    enable.Foreground(brush(s.light ? 0xffffff : 0x101011));
-    enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(s.light ? 0x2269b7 : 0x80b0fa));
-    enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(colors.accent, 200));
+    auto enable = button(model.confirmLabel, {});
+    if (model.destructive) {
+        enable.Foreground(brush(s.light ? 0xb32720 : 0xff6e65));
+    }
+    else {
+        enable.Background(brush(colors.accent));
+        enable.BorderThickness({});
+        enable.Foreground(brush(s.light ? 0xffffff : 0x101011));
+        enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(s.light ? 0x2269b7 : 0x80b0fa));
+        enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(colors.accent, 200));
+    }
     auto accepted = std::make_shared<bool>(false);
     for (auto const& action : {cancel, enable}) {
         action.MinWidth(76);

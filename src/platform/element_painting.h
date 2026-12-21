@@ -47,7 +47,9 @@ void setIconWeight(IconWeight weight);
 // `precise`: exactly centred on its ink, unsnapped, a ▶ optically nudged (a primary button's glyph, decision 071).
 // `designSize`: at the icon font's nearest design size, a multiple of 4 that fits (Productivity's sidebar, decision 211).
 void paintGlyph(ID2D1DeviceContext* dc, IDWriteFactory* dw, Glyph glyph, float fontSize, Vec2 size, const Color& color,
-                bool precise = false, bool designSize = false);
+                bool precise = false, bool designSize = false, std::optional<IconWeight> weight = std::nullopt);
+void paintWindowIcon(ID2D1DeviceContext* dc, IDWriteFactory* dw, wchar_t code, float fontSize, Vec2 size, Color ink);
+void paintWindowLabel(ID2D1DeviceContext* dc, IDWriteFactory* dw, const std::string& label, float fontSize, Vec2 size, Color ink);
 // A text button's label, centred.
 void paintLabel(ID2D1DeviceContext* dc, IDWriteFactory* dw, const std::string& label, Vec2 size, const Color& color,
                 TextStyle style = TextStyle::Body);

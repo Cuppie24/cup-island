@@ -126,8 +126,8 @@ std::string SettingsProvider::pageAction(const std::string& message)
         press(P::kCentreIsland);
         return "Island centred";
     }
-    if (message == "logs") return hooks_.copyLogs && hooks_.copyLogs() ? "Logs copied" : "Couldn’t copy logs";
-    if (message == "check") press(P::kCheckUpdates);
+    if (message == "logs") press(P::kCopyLogs);
+    else if (message == "check") press(P::kCheckUpdates);
     else if (message == "install") press(P::kInstallUpdate);
     else if (message == "download") press(P::kDownloadUpdate);
     else if (message == "notes") press(P::kWhatsNew);
@@ -135,7 +135,6 @@ std::string SettingsProvider::pageAction(const std::string& message)
     else if (message == "releases" && hooks_.openPage) hooks_.openPage("https://github.com/Cuppie24/cup-island/releases");
     else if (message == "cancel") keysPressed(std::nullopt);
     else if (message == "resetkeys") {
-        if (shortcuts_ != defaultBindings()) beforeReset_ = shortcuts_;
         press(P::kResetShortcuts);
     } else if (message == "undokeys" && beforeReset_) {
         stopRecording();

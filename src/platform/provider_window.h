@@ -55,6 +55,8 @@ public:
     // it's shown. Given back to Windows as it's destroyed.
     void setIdentity(const WindowIdentity& identity);
     void draw(const WindowScene& scene, Ms now); // its backgrounds and items, at once
+    void raiseToastsAboveChildren();
+    void setClientPaper(std::optional<Color> fill);
     // The first time: `draw` builds its content, and the window shows, with
     // the keys, once the compositor has committed what it drew. Shown before
     // that, a window with no GDI surface showed what was behind it for a frame.
@@ -63,6 +65,8 @@ public:
     void reveal(); // uncloaked, once its first frame is in (or windowRevealLatest later): drawThenShow's end
 
     static constexpr UINT kRevealMessage = WM_APP + 21; // posted after drawing its first frame: handled once that's committed
+    static constexpr UINT kOverlayPointerMoved = WM_APP + 26;
+    static constexpr UINT kOverlayPointerLeft = WM_APP + 27;
     static constexpr UINT_PTR kRevealTimer = 1;
     static constexpr UINT_PTR kTickTimer = 2;
     // Its own one-shot timer (decision 121): onTick after `delay`, replacing the one armed; none: disarmed.
@@ -121,6 +125,7 @@ private:
     wuc::Compositor compositor_{ nullptr };
     GraphicsDevice* device_ = nullptr;
     wuc::Desktop::DesktopWindowTarget target_{ nullptr };
+    wuc::Desktop::DesktopWindowTarget toastTarget_{ nullptr };
     wuc::ContainerVisual root_{ nullptr };
     wuc::SpriteVisual background_{ nullptr }, paneBackground_{ nullptr };
     wuc::ContainerVisual sidebarDecor_{ nullptr }, sidebarLayer_{ nullptr };
@@ -128,6 +133,7 @@ private:
     wuc::SpriteVisual headerRule_{ nullptr }; // the line under a page's header: one sprite, resized, never redrawn
     wuc::ContainerVisual footerLayer_{ nullptr }, chromeLayer_{ nullptr }, focusLayer_{ nullptr };
     bool glass_ = false;
+    std::optional<Color> clientPaper_;
     bool cloaked_ = false;
     std::function<void()> shown_;
     ElementVisuals sidebar_, page_, footer_, chrome_;

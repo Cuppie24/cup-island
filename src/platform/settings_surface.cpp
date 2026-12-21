@@ -29,6 +29,8 @@ struct DirectPage {
     SettingsMedia media;
     settings::Scene ui;
     Action act;
+    SettingsSurface::Notice notice;
+    std::vector<Rect> toastFrames;
     Vec2 pixels{}, size{};
     int top = 0;
     float scale = 1, dragY = 0, dragStart = 0;
@@ -37,8 +39,9 @@ struct DirectPage {
     bool dirty = false;
     std::optional<Vec2> pendingDrag;
 
-    DirectPage(HWND parent, GraphicsDevice& graphics, wuc::Compositor const& c, wuc::ContainerVisual const& root, Action action)
-        : window(parent), layers(graphics, c, root), act(std::move(action))
+    DirectPage(HWND parent, GraphicsDevice& graphics, wuc::Compositor const& c, wuc::ContainerVisual const& root, Action action,
+               SettingsSurface::Notice post)
+        : window(parent), layers(graphics, c, root), act(std::move(action)), notice(std::move(post))
     {
         winrt::check_bool(SetWindowSubclass(window, handle, settingsId, reinterpret_cast<DWORD_PTR>(this)));
     }
@@ -86,11 +89,9 @@ struct DirectPage {
         }
         render();
     }
-    void notify(std::string text)
+    void notify(std::string text, ToastKind kind = ToastKind::Neutral)
     {
-        if (text.empty()) return;
-        ui.toast = std::move(text);
-        ui.toastUntil = currentTime() + Ms{1800};
+        if (notice && !text.empty()) notice({.text = std::move(text), .kind = kind});
     }
     void audio(bool seek = false)
     {
@@ -100,7 +101,7 @@ struct DirectPage {
         catch (const winrt::hresult_error&) {
             media.stop();
             ui.playing = false;
-            notify("Playback unavailable");
+            notify("Playback unavailable", ToastKind::Error);
         }
     }
     void render()
@@ -113,9 +114,7 @@ struct DirectPage {
             schedule(false, 100); // retry device recovery
             return;
         }
-        // The only timed wakeups at rest are for a toast or slow time readout.
-        auto remaining = (ui.toastUntil - ui.now).count();
-        schedule(ui.needsFrames(), remaining > 0 ? UINT(std::min<int64_t>(remaining + 1, 250)) : ui.playing ? 250 : 0);
+        schedule(ui.needsFrames(), ui.playing ? 250 : 0);
     }
     void navigate(int page)
     {
@@ -234,7 +233,7 @@ struct DirectPage {
             float by = (key == VK_DOWN || key == VK_UP) ? 50.f : size.y * .8f;
             ui.wheel(key == VK_UP || key == VK_PRIOR ? -by : by, currentTime());
         }
-        else return ui.state.confirm || ui.searching;
+        else return ui.state.confirm.has_value() || ui.searching;
         render();
         return true;
     }
@@ -257,11 +256,10 @@ struct DirectPage {
                 catch (const winrt::hresult_error&) {
                     media.stop();
                     ui.playing = false;
-                    notify("Playback unavailable");
+                    notify("Playback unavailable", ToastKind::Error);
                 }
             }
-            const bool dismiss = ui.now < ui.toastUntil && now >= ui.toastUntil;
-            if (!dirty && !ui.moving && !dismiss && ui.playing && ui.track == previousTrack && ui.playback.width > 0 && layers.current()) {
+            if (!dirty && !ui.moving && ui.playing && ui.track == previousTrack && ui.playback.width > 0 && layers.current()) {
                 ui.updatePlayback(now);
                 if (layers.draw(ui, true)) return true;
             }
@@ -289,6 +287,8 @@ struct DirectPage {
             return false;
         }
         else if (msg == WM_LBUTTONDOWN && point.y >= 0) {
+            Vec2 px{float(GET_X_LPARAM(lp)), float(GET_Y_LPARAM(lp))};
+            if (std::any_of(toastFrames.begin(), toastFrames.end(), [&](Rect frame) { return frame.contains(px); })) return false;
             captured = true;
             SetCapture(window);
             ui.focus.clear();
@@ -352,22 +352,23 @@ struct SettingsSurface::Page {
 #endif
 };
 
-SettingsSurface::SettingsSurface(HWND window, GraphicsDevice& device, wuc::Compositor const& c, wuc::ContainerVisual const& root, Action act)
+SettingsSurface::SettingsSurface(HWND window, GraphicsDevice& device, wuc::Compositor const& c, wuc::ContainerVisual const& root, Action act,
+                                 Notice notice)
     : page_(std::make_unique<Page>())
 {
 #ifdef CUP_WINUI_SETTINGS
     guardedTask("starting WinUI Settings, falling back to Direct2D on failure", [&] {
         graphite::ensureRuntime();
-        page_->native = std::make_unique<graphite::Window>(window, device, root, act);
+        page_->native = std::make_unique<graphite::Window>(window, device, root, act, notice);
     });
     if (page_->native) {
-        page_->fallback = [window, &device, c, root, act = std::move(act)] {
-            return std::make_unique<DirectPage>(window, device, c, root, act);
+        page_->fallback = [window, &device, c, root, act = std::move(act), notice = std::move(notice)] {
+            return std::make_unique<DirectPage>(window, device, c, root, act, notice);
         };
         return;
     }
 #endif
-    page_->direct = std::make_unique<DirectPage>(window, device, c, root, std::move(act));
+    page_->direct = std::make_unique<DirectPage>(window, device, c, root, std::move(act), std::move(notice));
 }
 SettingsSurface::~SettingsSurface() = default;
 void SettingsSurface::shutdown()
@@ -407,5 +408,27 @@ void SettingsSurface::visible(bool shown)
         page.ui.playing = false;
         page.media.stop();
     }
+}
+
+void SettingsSurface::syncToasts(Rect pane, const std::vector<ToastScene>& toasts)
+{
+#ifdef CUP_WINUI_SETTINGS
+    if (page_->native) return page_->native->syncToasts(pane, toasts);
+#endif
+    auto& frames = page_->direct->toastFrames;
+    frames.clear();
+    for (const auto& toast : toasts)
+        frames.push_back({pane.x + toast.frame.x, pane.y + toast.frame.y, toast.frame.width, toast.frame.height});
+}
+
+std::optional<Color> SettingsSurface::paperColor() const
+{
+#ifdef CUP_WINUI_SETTINGS
+    if (page_->native) {
+        const auto rgb = page_->native->colors.paper;
+        return Color{uint8_t(rgb >> 16), uint8_t(rgb >> 8), uint8_t(rgb)};
+    }
+#endif
+    return std::nullopt;
 }
 } // namespace cup::platform

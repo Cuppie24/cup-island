@@ -326,7 +326,7 @@ void SettingsProvider::onAction(const Action& action)
     } else if (auto at = choiceIndex(id, settings_action::kPickTheme)) {
         // The page stays: the island, recoloured at once, is the preview, so
         // trying one theme after another is a click each (decision 030).
-        if (*at < themes.size()) {
+        if (*at < themes.size() && isIslandTheme(themes[*at])) {
             pick(themes[*at].name);
             host_->save(kThemeKey, theme_);
         }
@@ -345,6 +345,14 @@ void SettingsProvider::onAction(const Action& action)
             publish();
         }
     } else if (id == settings_action::kResetShortcuts) {
+        if (shortcuts_ == defaultBindings()) return;
+        stopRecording();
+        publish();
+        host_->ask({.title = "Reset all shortcuts?", .message = "This will restore the default shortcuts and replace your custom bindings.",
+                    .confirmLabel = "Reset shortcuts", .confirmAction = settings_action::kConfirmResetShortcuts,
+                    .destructive = true, .windowId = kSettingsWindowId});
+    } else if (id == settings_action::kConfirmResetShortcuts) {
+        if (shortcuts_ != defaultBindings()) beforeReset_ = shortcuts_;
         resetAll();
         publish();
     } else if (id == settings_action::kToggleAutostart && hooks_.startsWithWindows && hooks_.setStartsWithWindows) {

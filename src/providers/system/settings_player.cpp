@@ -70,7 +70,7 @@ void Scene::prepareMusic()
     layoutKey = key;
 }
 
-void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color accent, bool glass, float reveal)
+void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color accent, int glass, float reveal)
 {
     const auto& player = visiblePlayer();
     const auto& t = tokens();
@@ -130,6 +130,39 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
             }
     }
     const bool lightTheme = pale(fill);
+    const bool volumeOpened = panelOnly && open && session && volumeHover.open;
+    const float volumeWidth = animate("volumeWidth", volumeOpened, int(t.openButtonDuration.count()), t.morphEase);
+    const float volumeAlpha = animate("volumePill", volumeOpened, int((volumeOpened ? t.contentFadeDuration : t.openButtonDuration).count()), t.morphEase);
+    const int quickFade = int((t.contentFadeDuration / 2).count());
+    const float trackAlpha = animate("volumeTrack", volumeOpened, volumeOpened ? int(t.contentFadeDuration.count()) : quickFade, t.morphEase);
+    const float shuffleAlpha = animate("volumeShuffle", !volumeOpened, volumeOpened ? quickFade : int(t.contentFadeDuration.count()), t.morphEase);
+    for (const auto& e : player.elements) {
+        if (const auto* group = std::get_if<GroupFill>(&e.item); group && group->unrolls)
+            volumePill = frames(e).first;
+        if (const auto* bar = std::get_if<Progress>(&e.item); bar && bar->level)
+            volumeTrack = frames(e).first;
+        if (const auto* button = std::get_if<Button>(&e.item); button && button->actionId == media_action::kShuffle)
+            shuffleIcon = frames(e).first;
+    }
+    if (open && session && volumePill.width > 0 && volumeAlpha > 0) {
+        Rect r = volumePill;
+        r.width = openButtonWidth({r.width, r.height}, volumeWidth);
+        marks.push_back({Kind::OpenButton, r, alpha(t.tileColor, reveal * volumeAlpha), r.height / 2, {}, 0, r.width / volumePill.width});
+        if (glass == 2) marks.push_back({Kind::Shine, r, alpha(fg, volumeAlpha * t.glassLiquidShineOpacity), r.height / 2});
+    }
+    if (open && session && volumeTrack.width > 0 && trackAlpha > 0) {
+        auto r = volumeTrack;
+        const float h = t.progressHeight * k, mid = r.y + r.height / 2;
+        const float filled = r.width * (muted ? 0.f : volume);
+        box({r.x, mid - h / 2, r.width, h}, alpha(t.trackColor, reveal * trackAlpha), h / 2);
+        box({r.x, mid - h / 2, filled, h}, alpha(accent, reveal * trackAlpha), h / 2);
+        if (pressed == media_action::kVolume || (pointerHit && pointerHit->action.actionId == media_action::kVolume)) {
+            const float knob = t.progressKnobSize * k;
+            box({r.x + filled - knob / 2, mid - knob / 2, knob, knob}, alpha(t.knobColor, reveal * trackAlpha), knob / 2);
+        }
+    }
+    if (volumeOpened && shuffleIcon.width > 0 && shuffleAlpha > 0)
+        marks.push_back({Kind::CardGlyph, shuffleIcon, alpha(fg, .76f * shuffleAlpha), t.buttonGlyphSize * k, {}, int(Glyph::Shuffle)});
     Rect elapsed{}, remaining{};
     for (const auto& e : player.elements) {
         auto [r, hitBox] = frames(e);
@@ -143,6 +176,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
                 marks.push_back({Kind::Shine, r, alpha(fg, t.glassLiquidShineOpacity), radius});
             float font = b->primary ? primaryGlyphOf(*b) : b->large ? t.largeButtonGlyphSize : t.buttonGlyphSize;
             Color ink = b->primary ? alpha(fill, reveal) : alpha(fg, !b->enabled ? .32f : lit ? .96f : .76f);
+            if (id == media_action::kShuffle) ink = alpha(ink, shuffleAlpha);
             marks.push_back({Kind::CardGlyph, r, ink, font * k, {}, int(b->glyph), b->primary ? 1.f : 0.f});
             if (reveal > .5f) target(hitBox, id);
         }
@@ -172,14 +206,6 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
         }
         else if (auto* bar = std::get_if<Progress>(&e.item)) {
             if (bar->level) {
-                const float h = t.progressHeight * k, mid = r.y + r.height / 2;
-                const float filled = r.width * (muted ? 0.f : volume);
-                box({r.x, mid - h / 2, r.width, h}, alpha(t.trackColor, reveal), h / 2);
-                box({r.x, mid - h / 2, filled, h}, alpha(accent, reveal), h / 2);
-                if (pressed == media_action::kVolume || (pointerHit && pointerHit->key == e.key)) {
-                    const float knob = t.progressKnobSize * k;
-                    box({r.x + filled - knob / 2, mid - knob / 2, knob, knob}, alpha(t.knobColor, reveal), knob / 2);
-                }
                 if (reveal > .5f) target(hitBox, media_action::kVolume);
             }
             else if (e.key.starts_with("expandedBottom/bar/")) {
