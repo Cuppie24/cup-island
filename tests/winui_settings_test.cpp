@@ -242,6 +242,17 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (page == 4 && window.s.record != -1) throw std::runtime_error("Shortcut capture continued on General");
         if (page == 5 && window.s.status != "Up to date") throw std::runtime_error("Missing update result");
     }
+    // An animation or a custom size can produce a zero-height island.
+    // Closing that clip must leave the surrounding wallpaper layer intact.
+    using settings::Kind;
+    settings::Scene empty;
+    Rect viewport{0, 0, 80, 40};
+    empty.marks = {{Kind::Clip, viewport}, {Kind::Clip, {0, 0, 50, 0}}, {Kind::Clip, viewport}, {Kind::Box, viewport},
+                   {Kind::EndClip}, {Kind::EndClip}, {Kind::EndClip}};
+    empty.slice(settings::Part::Preview) = {viewport, 0, empty.marks.size()};
+    graphite::Surface surface;
+    surface.draw(device, window.paint, graphite::Image(), empty, settings::Part::Preview, 1);
+
     window.run("hidekeys");
     window.stage.UpdateLayout();
     if (window.scene.page != 3 || !window.hideKeys) throw std::runtime_error("Shortcut link did not navigate");

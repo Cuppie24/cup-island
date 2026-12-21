@@ -46,7 +46,11 @@ void Scene::hero(Rect r)
         next.size = player.size;
         was.offset = {from.x, from.y};
         next.offset = {goal.x, goal.y};
-        was.floating = was.floatingDesktop = to.y > 0;
+        was.floating = to.y > 0;
+        // The style animation winds up in the opposite direction. If an
+        // expansion is interrupted, that movement can erase the whole clock.
+        // Use the normal resize spring until the two sizes actually match.
+        was.floatingDesktop = was.size == next.size ? was.floating : floating;
         next.floating = next.floatingDesktop = floating;
         auto transition = sceneMotion(was, next, {}, t);
         motion = transition.morph;
