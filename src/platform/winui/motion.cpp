@@ -6,43 +6,15 @@
 
 namespace cup::platform::graphite
 {
-void Window::themeMenu()
+ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings::Mark)> render,
+                            std::function<void(int)> choose)
 {
+    const auto colors = light ? day : night;
     // System is a preference in its own right even when its resolved colours
     // already match the current window. Keep the island palette independent.
     constexpr const char* titles[]{"System", "Light", "Dark"};
-    auto swatch = [this](int preference, double size) {
-        Grid circle;
-        circle.Width(size);
-        circle.Height(size);
-        circle.VerticalAlignment(V::Center);
-        const double r = size / 2;
-        auto disc = [&](bool light) {
-            ui::Border fill;
-            fill.Background(brush(light ? day.paper : 0x232326));
-            fill.CornerRadius({r, r, r, r});
-            if (light == s.light) {
-                fill.BorderBrush(brush(0x9a9a9f));
-                fill.BorderThickness({1, 1, 1, 1});
-            }
-            return fill;
-        };
-        circle.Children().Append(disc(preference != 2));
-        if (preference == 0) {
-            // Clip a full disc so both halves share the same curve at fractional scales.
-            auto dark = disc(false);
-            media::RectangleGeometry left;
-            left.Rect({0, 0, float(r), float(size)});
-            dark.Clip(left);
-            circle.Children().Append(dark);
-        }
-        return circle;
-    };
-    const int selected = s.systemTheme ? 0 : s.light ? 1 : 2;
-    const std::string hint = std::string("Window theme · ") + titles[selected];
-    name(mode, hint);
-    mode.Content(swatch(selected, 16));
-    ui::ToolTipService::SetToolTip(mode, winrt::box_value(str(hint)));
+    constexpr int icons[]{0xe7f4, 0xe706, 0xe708};
+    const int selected = system ? 0 : light ? 1 : 2;
     ui::Flyout menu;
     menu.Placement(ui::Primitives::FlyoutPlacementMode::Bottom);
     menu.ShouldConstrainToRootBounds(true);
@@ -58,22 +30,22 @@ void Window::themeMenu()
     set(ui::Control::BorderThicknessProperty(), winrt::box_value(x::Thickness{1, 1, 1, 1}));
     menu.FlyoutPresenterStyle(presenter);
     Stack choices;
-    choices.RequestedTheme(root.RequestedTheme());
+    name(choices, std::string("Window theme · ") + titles[selected]);
+    choices.RequestedTheme(light ? x::ElementTheme::Light : x::ElementTheme::Dark);
     choices.Spacing(2);
     menu.Content(choices);
-    // Build the popup's swatches and labels only when it is opened.
-    menu.Opening([this, life = alive, selected, titles, swatch](auto&& sender, auto&&) {
-        if (!*life) return;
+    // Rasterize the popup's icons and labels only when it is opened.
+    menu.Opening([=](auto&& sender, auto&&) {
         auto menu = sender.template as<ui::Flyout>();
         auto choices = menu.Content().template as<Stack>();
         if (choices.Children().Size()) return;
         const auto textScale = float(winrt::Windows::UI::ViewManagement::UISettings().TextScaleFactor());
         const Color ink{uint8_t(colors.ink >> 16), uint8_t(colors.ink >> 8), uint8_t(colors.ink)};
         for (int i : {1, 2, 0}) {
-            auto item = button(titles[i], {}, true);
+            auto item = styledButton(titles[i], colors, light, true);
             auto caption = horizontal(8);
-            caption.Children().Append(swatch(i, 15));
-            caption.Children().Append(windowInk({settings::Kind::WindowLabel, {0, 0, 58 * textScale, 20 * textScale},
+            caption.Children().Append(render({settings::Kind::WindowIcon, {0, 0, 16, 16}, ink, 15, {}, icons[i]}));
+            caption.Children().Append(render({settings::Kind::WindowLabel, {0, 0, 58 * textScale, 20 * textScale},
                                                  ink, 13 * textScale, titles[i]}));
             item.Content(caption);
             item.Width(42 + std::ceil(58 * textScale));
@@ -83,15 +55,27 @@ void Window::themeMenu()
             item.HorizontalContentAlignment(H::Left);
             if (i == selected) fixedBackground(item, brush(colors.fill));
             x::Automation::AutomationProperties::SetItemStatus(item, i == selected ? L"Selected" : L"");
-            item.Click([this, life = alive, popup = winrt::make_weak(menu), i, selected](auto&&, auto&&) {
-                if (!*life) return;
+            item.Click([choose, popup = winrt::make_weak(menu), i, selected](auto&&, auto&&) {
                 if (auto flyout = popup.get()) flyout.Hide();
-                if (i != selected) guardedTask("Window theme", [&] { run("window:" + std::to_string(i)); });
+                if (i != selected) guardedTask("Window theme", [&] { choose(i); });
             });
             choices.Children().Append(item);
         }
     });
-    mode.Flyout(menu);
+    return menu;
+}
+
+void Window::themeMenu()
+{
+    themeFlyout = makeThemeFlyout(s.light, s.systemTheme,
+        [this, life = alive](settings::Mark mark) { return *life ? windowInk(std::move(mark)) : Image{nullptr}; },
+        [this, life = alive](int i) { if (*life) run("window:" + std::to_string(i)); });
+}
+
+void Window::showThemeMenu()
+{
+    if (s.confirm || !themeFlyout || !themeAnchor) return;
+    themeFlyout.ShowAt(themeAnchor);
 }
 
 void Window::stylePreview(int style, float progress)

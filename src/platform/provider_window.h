@@ -76,6 +76,7 @@ public:
     void minimize();
     void toggleMaximized();      // the title bar's middle button: as big as the screen, or back (decision 117)
     bool maximized() const;
+    void beginThemeReveal(Rect button, Ms now);
     void refresh(bool coloursOnly); // tokens changed: recoloured, or rebuilt on the next draw()
     // The keyboard's focus ring (decision 033) around `frame` (window coordinates), or none.
     void setFocusRing(std::optional<Rect> frame, float radius);
@@ -107,6 +108,7 @@ public:
 private:
     static LRESULT CALLBACK proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
     LRESULT handle(UINT message, WPARAM wParam, LPARAM lParam);
+    void buildLayers();
     void drawDecor(Ms slide = Ms{ 0 }); // `slide`: the sidebar collapsing or opening, over that long (decision 206)
     ElementVisuals& visualsFor(const std::string& key);
     void rememberNormal(); // its frame now, unless maximized or minimized

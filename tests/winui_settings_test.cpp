@@ -50,18 +50,16 @@ void settle(graphite::Window& window, const std::function<bool()>& ready)
 void checkHeader(graphite::Window& window)
 {
     using namespace graphite;
-    auto logo = window.mode.Parent().as<Grid>().Children().GetAt(0).as<Stack>();
+    auto header = window.root.Children().GetAt(0).as<Grid>();
+    auto logo = header.Children().GetAt(0).as<Stack>();
     auto title = logo.Children().GetAt(1).as<Label>();
     auto origin = title.TransformToVisual(window.root).TransformPoint({0, 0});
-    auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
     auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
-    auto swatch = window.mode.Content().try_as<graphite::Grid>();
+    auto anchor = window.themeAnchor.TransformToVisual(window.root).TransformPoint({0, 0});
     if (title.Text() != L"Cup Island" || logo.Visibility() != x::Visibility::Visible || title.ActualWidth() <= 0 ||
-        origin.X < 0 || origin.X + title.ActualWidth() > pos.X || pos.X + window.mode.ActualWidth() > firstTab.X ||
-        window.mode.ActualWidth() < 32 || window.mode.ActualWidth() > 36 || window.mode.ActualHeight() > 36 ||
-        window.mode.Background().as<Brush>().Color().A || !window.mode.IsHitTestVisible() ||
-        !swatch || swatch.Children().Size() != (window.s.systemTheme ? 2u : 1u))
-        throw std::runtime_error("Missing app name or misplaced Settings theme switch");
+        origin.X < 0 || origin.X + title.ActualWidth() > firstTab.X || header.Children().Size() != 2 ||
+        std::abs(anchor.X - window.themeCentre().X) > 1 || anchor.Y != 0 || window.themeCentre().Y >= 0)
+        throw std::runtime_error("Misplaced Settings header or title-bar theme menu");
 }
 
 void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
@@ -89,9 +87,15 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     ProviderWindow host;
     const auto& spec = storage.windowSpec.value();
     graphite::Window* client = nullptr;
+    auto themeFrame = [&] {
+        OpenWindow chrome;
+        chrome.spec = spec;
+        auto scene = windowLayout(chrome, host.clientSize(), 0, Ms{0});
+        return addWindowThemeButton(scene, Glyph::SystemTheme);
+    };
     if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, spec.minSize.value(), false,
                      spec.resizable, spec.maximizable, {.onResized = [&](Vec2) {
-                         if (client) client->sync(36, provider.pageState(light));
+                         if (client) client->sync(themeFrame(), provider.pageState(light));
                      }}))
         throw std::runtime_error("could not create the Settings host");
     std::string answer;
@@ -107,7 +111,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         }
         return provider.pageAction(command);
     });
-    auto sync = [&] { window.sync(36, provider.pageState(light)); };
+    auto sync = [&] { window.sync(themeFrame(), provider.pageState(light)); };
     client = &window;
     host.raiseToastsAboveChildren();
     auto waitForLayout = [&] {
@@ -240,8 +244,8 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         auto root = window.root;
         window.run(system ? "window:0" : light ? "window:1" : "window:2");
         sync();
-        auto menu = window.mode.Flyout().as<graphite::ui::Flyout>();
-        menu.ShowAt(window.mode);
+        window.showThemeMenu();
+        auto menu = window.themeFlyout;
         auto choices = menu.Content().as<graphite::Stack>();
         settle(window, [&] { return choices.Children().Size() > 0 && choices.ActualHeight() > 0; });
         auto items = choices.Children();
@@ -251,10 +255,8 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         for (unsigned i = 0; i < items.Size(); ++i) {
             auto item = items.GetAt(i).as<graphite::Button>();
             auto caption = item.Content().as<graphite::Stack>();
-            auto swatch = caption.Children().GetAt(0).as<graphite::Grid>();
-            if (swatch.Children().Size() != (i == 2 ? 2u : 1u) ||
-                (i == 2 && !swatch.Children().GetAt(1).Clip()))
-                throw std::runtime_error("Missing theme circle or split System swatch");
+            auto icon = caption.Children().GetAt(0).as<graphite::Image>();
+            if (!icon.Source()) throw std::runtime_error("Missing theme option icon");
             const bool active = i == (system ? 2u : light ? 0u : 1u);
             if (bool(item.Background().as<graphite::Brush>().Color().A) != active)
                 throw std::runtime_error("The theme dropdown highlights the wrong row");
@@ -283,7 +285,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         auto state = provider.pageState(light);
         state.confirm = Dialog{.title = "Turn on liquid glass?", .message = "This effect uses more GPU and battery.", .confirmLabel = "Turn on"};
         answer.clear();
-        window.sync(36, state);
+        window.sync(themeFrame(), state);
         auto card = window.question.Content().as<graphite::Stack>();
         settle(window, [&] { return card.ActualHeight() > 0; });
         checkLabels(card);
@@ -306,7 +308,7 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             throw std::runtime_error("Shortcut reset must ask before changing the saved keys");
         state.confirm = storage.questions.back();
         answer.clear();
-        window.sync(36, state);
+        window.sync(themeFrame(), state);
         auto card = window.question.Content().as<graphite::Stack>();
         settle(window, [&] { return card.ActualHeight() > 0; });
         auto actions = card.Children().GetAt(2).as<graphite::Stack>();

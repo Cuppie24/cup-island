@@ -234,6 +234,13 @@ void layoutTests()
     expect(windowHitTest(s, { 10, 10 }).part == WindowPart::Caption && windowHitTest(s, middle(s.chrome[2])).part == WindowPart::Close &&
            windowHitTest(s, middle(s.chrome[1])).part == WindowPart::Maximize && windowHitTest(s, middle(s.chrome[0])).part == WindowPart::Minimize,
            "hit: the bar drags; its buttons minimize, maximize and close");
+    const Rect theme = addWindowThemeButton(s, Glyph::SystemTheme);
+    expect(theme.x + theme.width == s.chrome.front().frame.x && theme.height == s.titleBar.height &&
+           std::get<Button>(s.chrome.back().item).glyph == Glyph::SystemTheme &&
+           windowHitTest(s, middle(s.chrome.back())).part == WindowPart::Theme &&
+           windowHitTest(s, middle(s.chrome.front())).part == WindowPart::Minimize &&
+           windowHitTest(s, {theme.x - 1, theme.height / 2}).part == WindowPart::Caption,
+           "hit: the theme menu sits beside minimize and leaves the caption draggable");
     WindowHit nav = windowHitTest(s, { s.nav[1].frame.x + 5, s.nav[1].frame.y + 5 });
     expect(nav.part == WindowPart::Page && nav.page == "two", "hit: a sidebar entry picks its page");
     expect(windowHitTest(s, { s.pane.x + 2, s.pane.y + s.pane.height - 2 }).part == WindowPart::None, "hit: the page's empty space does nothing");

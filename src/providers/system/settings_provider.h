@@ -101,7 +101,8 @@ public:
     // Local settings page. Only named settings and bounded choices cross the boundary.
     SettingsState pageState(bool light) const;
     std::string pageAction(const std::string& message);
-    void setLightWindows(bool light);
+    // Title-bar menus can change the shared preference while Settings is closed.
+    void setWindowAppearance(std::optional<bool> light); // nullopt follows Windows
     // A key pressed while captureKeys is on: the new keys for the shortcut
     // being changed, or nothing (Esc) to leave it. A chord that can't be bound
     // (no Ctrl/Alt/Win, another command's, taken by another app) changes nothing.

@@ -1,4 +1,5 @@
 #include "platform/winui/graphite.h"
+#include "platform/theme_reveal.h"
 #include <cmath>
 
 namespace cup::platform::graphite
@@ -63,7 +64,6 @@ void Window::selectTab(bool animate)
 
 void Window::build(bool reveal)
 {
-    const bool restoreFocus = mode && mode.FocusState() == x::FocusState::Keyboard;
     auto y = scroll ? scroll.VerticalOffset() : 0;
     while (stage.Children().Size() > 1) stage.Children().RemoveAt(0);
     if (!reveal)
@@ -79,19 +79,11 @@ void Window::build(bool reveal)
     root.Background(brush(colors.paper));
     rowHeight(root, 56);
     rowHeight(root, -1);
-    // Keep the name and switch together even when the tabs need to shrink.
     constexpr double contentWidth = 1200;
-    auto header = columns({0, 0, -1}, 8);
+    auto header = columns({0, -1}, 8);
     header.MaxWidth(contentWidth);
     header.Margin({14, 0, 14, 0});
     add(header, brand(colors));
-    mode = button("Window theme", {}, true);
-    mode.Width(34);
-    mode.Height(34);
-    mode.Padding({});
-    mode.BorderThickness({});
-    themeMenu();
-    add(header, mode, 1);
     Grid nav;
     nav.VerticalAlignment(V::Center);
     selection = ui::Border();
@@ -132,8 +124,18 @@ void Window::build(bool reveal)
     bar.HorizontalAlignment(H::Right);
     bar.MaxHeight(34);
     bar.Child(nav);
-    add(header, bar, 2);
+    add(header, bar, 1);
     add(root, header);
+    // Anchor the flyout directly below the native caption button, outside the centred header.
+    themeAnchor = ui::Border();
+    themeAnchor.HorizontalAlignment(H::Left);
+    themeAnchor.VerticalAlignment(V::Top);
+    themeAnchor.Width(1);
+    themeAnchor.Height(1);
+    themeAnchor.Margin({themeCentre().X, 0, 0, 0});
+    themeAnchor.IsHitTestVisible(false);
+    add(root, themeAnchor);
+    themeMenu();
     auto body = columns({220, -1}, 24);
     previewColumn = body.ColumnDefinitions().GetAt(0);
     previewColumn.MinWidth(previewWidth);
@@ -169,7 +171,6 @@ void Window::build(bool reveal)
     selectTab(false);
     add(stage, root);
     root.UpdateLayout();
-    if (restoreFocus) mode.Focus(x::FocusState::Keyboard);
     if (y > 0) scroll.ChangeView(nullptr, winrt::box_value(y).as<wf::IReference<double>>(), nullptr, true);
     if (!reveal) {
         act("page:" + std::to_string(scene.page));
@@ -177,28 +178,9 @@ void Window::build(bool reveal)
     }
     // Both roots share the preview image. Only the incoming palette is clipped.
     auto visual = host::ElementCompositionPreview::GetElementVisual(root);
-    auto c = visual.Compositor();
-    auto circle = c.CreateEllipseGeometry();
-    const auto centre = wf::Point{float(mode.ActualWidth()) / 2, float(mode.ActualHeight()) / 2};
-    auto p = mode.TransformToVisual(root).TransformPoint(centre);
-    float r = std::hypot(std::max(p.X, float(root.ActualWidth()) - p.X), std::max(p.Y, float(root.ActualHeight()) - p.Y)) + 1;
-    circle.Center({p.X, p.Y});
-    circle.Radius({r, r});
-    visual.Clip(c.CreateGeometricClip(circle));
-    auto grow = c.CreateVector2KeyFrameAnimation();
-    constexpr auto duration = 420ms;
-    auto ease = c.CreateCubicBezierEasingFunction({.22f, .65f}, {.28f, 1});
-    grow.Duration(duration);
-    grow.InsertKeyFrame(0, {0, 0});
-    grow.InsertKeyFrame(1, {r, r}, ease);
-    circle.StartAnimation(L"Radius", grow);
-    // Keep the hover surface stationary as the new symbol fades in.
-    auto fade = c.CreateScalarKeyFrameAnimation();
-    fade.InsertKeyFrame(0, .25f);
-    fade.InsertKeyFrame(1, 1, ease);
-    fade.Duration(160ms);
-    host::ElementCompositionPreview::GetElementVisual(mode.Content().as<Element>()).StartAnimation(L"Opacity", fade);
-    revealEnd = now() + duration + 20ms;
+    const auto p = themeCentre();
+    revealTheme(visual, {p.X, p.Y}, {float(root.ActualWidth()), float(root.ActualHeight())});
+    revealEnd = now() + themeRevealDuration + 20ms;
     schedule();
 }
 
