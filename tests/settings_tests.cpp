@@ -478,7 +478,10 @@ void interruptedPreviewExpansion()
     auto draw = [&](int ms) {
         page.layoutPanel({367, 630}, Ms{ms}, {Ms{12 * 3600000 + ms}, true});
         for (const auto& m : page.marks)
-            if (m.kind == settings::Kind::Lens) return m.rect.height;
+            if (m.kind == settings::Kind::Lens) {
+                // Exclude the extra pixel painted above an attached notch.
+                return m.rect.height + std::min(0.f, m.rect.y);
+            }
         return 0.f;
     };
     float clock = draw(0);

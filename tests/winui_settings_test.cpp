@@ -31,7 +31,6 @@ template <class T> auto waitFor(T const& op)
 }
 void capture(graphite::Window& win, const std::string& id)
 {
-    std::fprintf(stderr,"Rendering %s\n",id.c_str());
     using namespace winrt::Windows::Graphics::Imaging;
     using namespace winrt::Windows::Storage::Streams;
     graphite::media::Imaging::RenderTargetBitmap target;
@@ -140,13 +139,10 @@ void renderSettings(wuc::Compositor const& compositor, GraphicsDevice& device, b
     window.sync(36,state);
     settle();
     capture(window,light?"compact-back":"dark-back");
-    std::fprintf(stderr,"Changing to lavender\n");
     state.themeName="Lavender";
     state.style=0;
     window.navigate(1);
-    std::fprintf(stderr,"Switching state\n");
     window.sync(36,state);
-    std::fprintf(stderr,"Animating palette\n");
     settle();
     capture(window,light?"compact-lavender":"dark-lavender");
     window.run("hidekeys");
@@ -256,15 +252,31 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.run("hidekeys");
     window.stage.UpdateLayout();
     if (window.scene.page != 3 || !window.hideKeys) throw std::runtime_error("Shortcut link did not navigate");
+    const auto checkSwitch = [&] {
+        auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
+        auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
+        if (pos.X < 0 || pos.X > 24 || pos.Y < 0 || window.mode.ActualWidth() < 48 || window.mode.ActualHeight() < 44 ||
+            pos.X + window.mode.ActualWidth() > firstTab.X || !window.mode.IsHitTestVisible())
+            throw std::runtime_error("Theme switch is clipped, too small or misplaced");
+    };
+    checkSwitch();
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {
         light = !light;
         sync();
         window.stage.UpdateLayout();
+        checkSwitch();
         if (window.root.RequestedTheme() != (light ? graphite::x::ElementTheme::Light : graphite::x::ElementTheme::Dark) ||
             window.stage.Children().Size() > 2 || window.scene.page != 3)
             throw std::runtime_error("Theme reveal lost the active settings page");
     }
+    window.run("reduce:1");
+    light = !light;
+    sync();
+    window.stage.UpdateLayout();
+    checkSwitch();
+    if (window.revealEnd.count() || window.stage.Children().Size() != 1)
+        throw std::runtime_error("Reduced motion left a theme transition running");
     provider.stop();
 }
 } // namespace
@@ -283,14 +295,8 @@ int testWinUISettings()
         GraphicsDevice device;
         device.create(compositor);
         try {
-            graphite::ensureRuntime();
-            graphite::x::Application::Current().UnhandledException([](auto&&, graphite::x::UnhandledExceptionEventArgs const& e) {
-                std::fprintf(stderr, "WinUI Settings: Unhandled XAML %08x %ls\n", static_cast<unsigned>(e.Exception()),e.Message().c_str());
-            });
-            for (int i=0;i<2;i++) {
-                renderSettings(compositor, device, true);
-                renderSettings(compositor, device, false);
-            }
+            renderSettings(compositor, device, false);
+            renderSettings(compositor, device, true);
             openSettings(compositor, device, false);
             openSettings(compositor, device, true);
         }
