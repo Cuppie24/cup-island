@@ -349,6 +349,9 @@ struct ThemePopup::Host {
     graphite::Grid root;
     graphite::ui::Border anchor;
     graphite::ui::Flyout menu{nullptr};
+    bool light = false, system = false;
+    float scale = 0;
+    std::uint64_t generation = 0;
 
     ~Host() { guardedTask("Closing theme popup", [&] { source.Close(); }); }
 #endif
@@ -357,14 +360,21 @@ struct ThemePopup::Host {
 ThemePopup::ThemePopup() = default;
 ThemePopup::~ThemePopup() = default;
 
-void ThemePopup::show(HWND parent, GraphicsDevice& device, Rect button, bool light, bool system,
-                      std::function<void(int)> choose)
+bool ThemePopup::dismiss()
 {
-    const int centre = int(button.x + button.width / 2);
-    const int top = int(button.height);
 #ifdef CUP_WINUI_SETTINGS
-    bool opened = false;
-    guardedTask("Opening timer theme menu", [&] {
+    if (host_ && host_->menu && host_->menu.IsOpen()) {
+        host_->menu.Hide();
+        return true;
+    }
+#endif
+    return false;
+}
+
+void ThemePopup::prepare(HWND parent, GraphicsDevice& device, bool light, bool system, std::function<void(int)> choose)
+{
+#ifdef CUP_WINUI_SETTINGS
+    guardedTask("Preparing timer theme menu", [&] {
         if (!host_) {
             graphite::ensureRuntime();
             auto host = std::make_unique<Host>();
@@ -375,22 +385,16 @@ void ThemePopup::show(HWND parent, GraphicsDevice& device, Rect button, bool lig
             host->anchor.VerticalAlignment(graphite::V::Top);
             host->root.Children().Append(host->anchor);
             host->source.Content(host->root);
+            host->source.SiteBridge().Hide();
             host_ = std::move(host);
         }
         auto& h = *host_;
-        if (h.menu && h.menu.IsOpen()) {
-            h.menu.Hide();
-            opened = true;
-            return;
-        }
-        RECT client{};
-        GetClientRect(parent, &client);
         const float scale = GetDpiForWindow(parent) / 96.f;
-        auto bridge = h.source.SiteBridge();
-        bridge.MoveAndResize({0, top, client.right, client.bottom - top});
-        h.anchor.Margin({centre / scale, 0, 0, 0});
+        if (h.menu && h.menu.IsOpen()) return;
+        if (h.menu && h.light == light && h.system == system && h.scale == scale && h.generation == device.generation()) return;
+        h.menu = nullptr;
         h.root.RequestedTheme(light ? graphite::x::ElementTheme::Light : graphite::x::ElementTheme::Dark);
-        h.menu = graphite::makeThemeFlyout(light, system, [&device, scale](settings::Mark mark) {
+        auto menu = graphite::makeThemeFlyout(light, system, [&device, scale](settings::Mark mark) {
             graphite::Image image;
             image.Stretch(graphite::media::Stretch::Fill);
             image.IsHitTestVisible(false);
@@ -399,9 +403,38 @@ void ThemePopup::show(HWND parent, GraphicsDevice& device, Rect button, bool lig
             graphite::paintControlInk(device, paint, scale, ink, image);
             return image;
         }, choose);
-        h.menu.Closed([weak = winrt::make_weak(h.source)](auto&&, auto&&) {
+        menu.Closed([weak = winrt::make_weak(h.source)](auto&&, auto&&) {
             if (auto source = weak.get()) source.SiteBridge().Hide();
         });
+        h.menu = menu;
+        h.light = light;
+        h.system = system;
+        h.scale = scale;
+        h.generation = device.generation();
+    });
+#endif
+}
+
+void ThemePopup::show(HWND parent, GraphicsDevice& device, Rect button, bool light, bool system,
+                      std::function<void(int)> choose)
+{
+    const int centre = int(button.x + button.width / 2);
+    const int top = int(button.height);
+#ifdef CUP_WINUI_SETTINGS
+    bool opened = false;
+    guardedTask("Opening timer theme menu", [&] {
+        if (dismiss()) {
+            opened = true;
+            return;
+        }
+        prepare(parent, device, light, system, choose);
+        if (!host_ || !host_->menu) return;
+        auto& h = *host_;
+        RECT client{};
+        GetClientRect(parent, &client);
+        auto bridge = h.source.SiteBridge();
+        bridge.MoveAndResize({0, top, client.right, client.bottom - top});
+        h.anchor.Margin({centre / h.scale, 0, 0, 0});
         bridge.Show();
         h.root.UpdateLayout();
         h.menu.ShowAt(h.anchor);
@@ -458,6 +491,13 @@ void SettingsSurface::shutdown()
     guardedTask("stopping WinUI Settings", graphite::shutdownRuntime);
 #endif
 }
+void SettingsSurface::dismissThemeMenu()
+{
+#ifdef CUP_WINUI_SETTINGS
+    if (page_->native) page_->native->dismissThemeMenu();
+#endif
+}
+
 void SettingsSurface::showThemeMenu()
 {
 #ifdef CUP_WINUI_SETTINGS

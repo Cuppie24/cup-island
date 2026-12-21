@@ -34,10 +34,9 @@ ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings
     choices.RequestedTheme(light ? x::ElementTheme::Light : x::ElementTheme::Dark);
     choices.Spacing(2);
     menu.Content(choices);
-    // Rasterize the popup's icons and labels only when it is opened.
-    menu.Opening([=](auto&& sender, auto&&) {
-        auto menu = sender.template as<ui::Flyout>();
-        auto choices = menu.Content().template as<Stack>();
+    // Prepare between frames. Opening also handles an immediate click before the queue runs.
+    auto populate = [=](const ui::Flyout& menu) {
+        auto choices = menu.Content().as<Stack>();
         if (choices.Children().Size()) return;
         const auto textScale = float(winrt::Windows::UI::ViewManagement::UISettings().TextScaleFactor());
         const Color ink{uint8_t(colors.ink >> 16), uint8_t(colors.ink >> 8), uint8_t(colors.ink)};
@@ -61,6 +60,12 @@ ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings
             });
             choices.Children().Append(item);
         }
+    };
+    menu.Opening([populate](auto&& sender, auto&&) { populate(sender.template as<ui::Flyout>()); });
+    namespace dispatch = winrt::Microsoft::UI::Dispatching;
+    auto queue = dispatch::DispatcherQueue::GetForCurrentThread();
+    if (queue) queue.TryEnqueue(dispatch::DispatcherQueuePriority::Low, [weak = winrt::make_weak(menu), populate] {
+        if (auto flyout = weak.get()) guardedTask("Preparing theme choices", [&] { populate(flyout); });
     });
     return menu;
 }
@@ -72,9 +77,16 @@ void Window::themeMenu()
         [this, life = alive](int i) { if (*life) run("window:" + std::to_string(i)); });
 }
 
+bool Window::dismissThemeMenu()
+{
+    if (!themeFlyout || !themeFlyout.IsOpen()) return false;
+    themeFlyout.Hide();
+    return true;
+}
+
 void Window::showThemeMenu()
 {
-    if (s.confirm || !themeFlyout || !themeAnchor) return;
+    if (s.confirm || !themeFlyout || !themeAnchor || dismissThemeMenu()) return;
     themeFlyout.ShowAt(themeAnchor);
 }
 

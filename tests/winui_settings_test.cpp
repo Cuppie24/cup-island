@@ -96,6 +96,11 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, spec.minSize.value(), false,
                      spec.resizable, spec.maximizable, {.onResized = [&](Vec2) {
                          if (client) client->sync(themeFrame(), provider.pageState(light));
+                     }, .onTitlePress = [&](bool theme) {
+                         if (!client) return false;
+                         if (theme) client->showThemeMenu();
+                         else client->dismissThemeMenu();
+                         return theme;
                      }}))
         throw std::runtime_error("could not create the Settings host");
     std::string answer;
@@ -239,15 +244,24 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (host.maximized() != maximize || host.frame() != normal)
             throw std::runtime_error("Maximizing Settings lost the restored window size");
     }
+    OpenWindow chrome;
+    chrome.spec = spec;
+    auto scene = windowLayout(chrome, host.clientSize(), 0, Ms{0});
+    const auto button = addWindowThemeButton(scene, Glyph::SystemTheme);
+    host.draw(scene, graphite::now());
+    const auto point = MAKELPARAM(int(button.x + button.width / 2), int(button.height / 2));
     // Follow Windows without a palette change, then explicitly pick the same colour.
     for (bool system : {true, false}) {
         auto root = window.root;
         window.run(system ? "window:0" : light ? "window:1" : "window:2");
         sync();
-        window.showThemeMenu();
         auto menu = window.themeFlyout;
         auto choices = menu.Content().as<graphite::Stack>();
-        settle(window, [&] { return choices.Children().Size() > 0 && choices.ActualHeight() > 0; });
+        if (system) settle(window, [&] { return choices.Children().Size() == 3; });
+        SendMessageW(host.hwnd(), WM_LBUTTONDOWN, MK_LBUTTON, point);
+        // Opening must start without waiting for release.
+        settle(window, [&] { return menu.IsOpen() && choices.ActualHeight() > 0; });
+        SendMessageW(host.hwnd(), WM_LBUTTONUP, 0, point);
         auto items = choices.Children();
         if (items.Size() != 3 || window.s.systemTheme != system || window.root != root ||
             menu.Placement() != graphite::ui::Primitives::FlyoutPlacementMode::Bottom)
@@ -261,7 +275,15 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             if (bool(item.Background().as<graphite::Brush>().Color().A) != active)
                 throw std::runtime_error("The theme dropdown highlights the wrong row");
         }
-        menu.Hide();
+        if (system) {
+            SendMessageW(host.hwnd(), WM_LBUTTONDOWN, MK_LBUTTON, point);
+            SendMessageW(host.hwnd(), WM_LBUTTONUP, 0, point);
+        } else {
+            // Exercise non-client dismissal without entering the OS move loop.
+            SendMessageW(host.hwnd(), WM_NCLBUTTONDOWN, HTNOWHERE, 0);
+        }
+        settle(window, [&] { return !menu.IsOpen(); });
+        if (window.s.systemTheme != system) throw std::runtime_error("Dismissing the menu changed the theme");
     }
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {

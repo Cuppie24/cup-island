@@ -122,7 +122,18 @@ LRESULT ProviderWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
         trackingLeave_ = false;
         call(callbacks_.onPointerLeft);
         return 0;
+    case WM_NCLBUTTONDOWN:
+    case WM_NCRBUTTONDOWN:
+        call(callbacks_.onTitlePress, false);
+        break; // Windows still handles caption dragging and the system menu.
+    case WM_RBUTTONDOWN:
+        if (scene_.titleBar.contains(pointOf(lParam))) call(callbacks_.onTitlePress, false);
+        break;
     case WM_LBUTTONDOWN:
+        if (callbacks_.onTitlePress && scene_.titleBar.contains(pointOf(lParam))) {
+            const bool theme = windowHitTest(scene_, pointOf(lParam)).part == WindowPart::Theme;
+            if (callbacks_.onTitlePress(theme)) return 0;
+        }
         SetCapture(hwnd_);
         pressed_ = true;
         call(callbacks_.onPressDown, pointOf(lParam));
@@ -166,6 +177,7 @@ LRESULT ProviderWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
         call(callbacks_.onKeyDown, wParam);
         break;
     case WM_NCLBUTTONDBLCLK:
+        call(callbacks_.onTitlePress, false);
         // Not maximizable (WindowSpec): a double click on the title bar doesn't
         // maximize it, nor one on its top or bottom edge stretch it to the screen's height.
         if (!maximizable_ && (wParam == HTCAPTION || wParam == HTTOP || wParam == HTBOTTOM)) return 0;

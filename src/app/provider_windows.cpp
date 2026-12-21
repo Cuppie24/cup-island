@@ -48,6 +48,7 @@ struct Shown {
     std::unique_ptr<platform::SettingsSurface> settings;
     std::unique_ptr<platform::ThemePopup> timerTheme;
     Rect themeFrame{};
+    std::optional<std::pair<bool, bool>> preparedTheme;
     std::uint64_t raised = 0; // OpenWindow::raised last acted on
     std::uint64_t focusRequest = 0; // WindowContent::focusRequest last acted on (decision 134)
     std::string page;         // the page laid out: a new one starts at its top
@@ -176,6 +177,18 @@ void showFocus(Shown& s)
     s.window->setFocusedRow(windowFocusRow(s.scene, s.focus)); // a task's delete shows while the keys are in its row (decision 225)
 }
 
+Shown* find(const WindowKey& key)
+{
+    auto it = g_shown.find(key);
+    return it == g_shown.end() ? nullptr : it->second.get();
+}
+
+void selectTimerTheme(int mode)
+{
+    g_hooks.setWindowAppearance(mode == 0 ? std::nullopt : std::optional<bool>{mode == 1});
+    syncWindows(); // System and an explicit choice can resolve to the same palette.
+}
+
 // Lays it out at its size now and draws it: after any change, and in the
 // size message itself while it's resized, so the drawing keeps up.
 void showHover(Shown& s);
@@ -240,8 +253,21 @@ void relayout(Shown& s)
     if (!s.scene.wheel) s.wheel.reset(), s.wheelRest = 0;
     if (g_hooks.setWindowAppearance) {
         const bool light = pale(windowColours().islandColor);
-        const auto glyph = s.timerTheme ? (g_hooks.systemTheme() ? Glyph::SystemTheme : light ? Glyph::Sun : Glyph::Moon)
-                                        : (light ? Glyph::Moon : Glyph::Sun);
+        auto glyph = light ? Glyph::Moon : Glyph::Sun;
+        if (s.timerTheme) {
+            const bool system = g_hooks.systemTheme();
+            glyph = system ? Glyph::SystemTheme : light ? Glyph::Sun : Glyph::Moon;
+            // Build the timer's XAML host and choices off the press path, including after a theme change.
+            if (s.preparedTheme != std::pair{light, system}) {
+                s.preparedTheme = std::pair{light, system};
+                auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+                if (queue) queue.TryEnqueue(winrt::Windows::System::DispatcherQueuePriority::Low, [key = s.key] {
+                    if (auto* current = find(key); current && current->timerTheme)
+                        current->timerTheme->prepare(current->window->hwnd(), *g_hooks.device, pale(windowColours().islandColor),
+                                                     g_hooks.systemTheme(), selectTimerTheme);
+                });
+            }
+        }
         s.themeFrame = addWindowThemeButton(s.scene, glyph);
     }
     s.scroll = s.scene.scroll;
@@ -305,12 +331,6 @@ void showHover(Shown& s)
         return what && what->card;
     }();
     s.window->setGrabCursor(s.drag && s.drag->what.card ? Grab::Closed : over ? Grab::Open : Grab::None);
-}
-
-Shown* find(const WindowKey& key)
-{
-    auto it = g_shown.find(key);
-    return it == g_shown.end() ? nullptr : it->second.get();
 }
 
 // A window's question answered (decision 122): `button` is kDialogConfirm, kDialogSecond (decision 197)
@@ -406,10 +426,7 @@ void changeTheme(Shown& s)
     if (!g_hooks.setWindowAppearance || s.scene.dialog) return;
     const bool light = pale(windowColours().islandColor);
     if (!s.timerTheme) return g_hooks.setWindowAppearance(!light);
-    s.timerTheme->show(s.window->hwnd(), *g_hooks.device, s.themeFrame, light, g_hooks.systemTheme(), [](int mode) {
-        g_hooks.setWindowAppearance(mode == 0 ? std::nullopt : std::optional<bool>{mode == 1});
-        syncWindows(); // System and an explicit choice can resolve to the same palette.
-    });
+    s.timerTheme->show(s.window->hwnd(), *g_hooks.device, s.themeFrame, light, g_hooks.systemTheme(), selectTimerTheme);
 }
 
 void act(Shown& s, const WindowHit& hit)
@@ -647,6 +664,17 @@ platform::ProviderWindowCallbacks callbacksFor(const WindowKey& id)
     c.isCaption = [id](Vec2 p) {
         Shown* s = find(id);
         return s && windowHitTest(s->scene, p).part == WindowPart::Caption;
+    };
+    c.onTitlePress = [id](bool theme) {
+        auto* s = find(id);
+        if (!s || (!s->settings && !s->timerTheme)) return false;
+        if (theme && !s->menu && !s->wheel) {
+            changeTheme(*s);
+            return true; // Don't reopen a dismissed flyout on button-up.
+        }
+        if (s->settings) s->settings->dismissThemeMenu();
+        if (s->timerTheme) s->timerTheme->dismiss();
+        return false;
     };
     c.onPointerMoved = [id](Vec2 p) {
         if (Shown* s = find(id)) {
