@@ -24,6 +24,7 @@
 #include "app/keyboard_input.h"
 #include "app/menu_input.h"
 #include "app/provider_windows.h"
+#include "platform/settings_surface.h"
 #include "core/menu.h"
 #include "app/live_tokens.h"
 #include "app/surface.h"
@@ -1530,8 +1531,16 @@ void openOwnApp(const OwnApp& app, const char* why)
     g_providers->route(openingOf(app));
 }
 
-int main()
+#ifdef CUP_TEST_WINUI
+int testWinUISettings();
+#endif
+
+int main(int argc, char** argv)
 {
+#ifdef CUP_TEST_WINUI
+    // No store, single-instance lock, hotkeys or updater in the UI smoke test.
+    if (argc == 2 && std::string_view(argv[1]) == "--test-settings") return testWinUISettings();
+#endif
     const OwnApp* launched = launchedAs();
     // First, before the log: a turned-away second copy must not touch the
     // running island's log (startLog() rotates it).
@@ -1888,6 +1897,7 @@ int main()
     watchSnapBar(nullptr, 0, nullptr);
     removeTrayIcon();
     app::closeAllWindows(); // providers' windows, places saved, before the Compositor goes
+    SettingsSurface::shutdown();
     // Stops Double Ctrl's keyboard-hook thread (tap_hook): left running, its
     // std::thread was still joinable when statics were destroyed, and every
     // exit ended in std::terminate (a crash dump on each update).

@@ -3,6 +3,9 @@
 #include "platform/watchdog.h"
 #include <commctrl.h>
 #include <winrt/Microsoft.UI.Interop.h>
+#include <winrt/Microsoft.UI.Xaml.Markup.h>
+#include <winrt/Microsoft.UI.Xaml.XamlTypeInfo.h>
+#include <winrt/Windows.UI.Xaml.Interop.h>
 #include <cmath>
 
 namespace cup::platform::graphite
@@ -17,11 +20,27 @@ LRESULT CALLBACK messages(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, D
     return 0;
 }
 
+// A code-only Win32 host has no App.xaml compiler to generate this adapter.
+// WinUI queries the application for types while loading its theme dictionaries,
+// before a Grid or a DesktopWindowXamlSource can supply local resources.
+struct IslandApp : x::ApplicationT<IslandApp, x::Markup::IXamlMetadataProvider>
+{
+    x::XamlTypeInfo::XamlControlsXamlMetaDataProvider controls;
+
+    x::Markup::IXamlType GetXamlType(winrt::Windows::UI::Xaml::Interop::TypeName const& type)
+    {
+        return controls.GetXamlType(type);
+    }
+    x::Markup::IXamlType GetXamlType(winrt::hstring const& name) { return controls.GetXamlType(name); }
+    winrt::com_array<x::Markup::XmlnsDefinition> GetXmlnsDefinitions() { return controls.GetXmlnsDefinitions(); }
+};
+
 // One XAML lifetime per UI thread. Closing Settings closes only its source,
 // so reopening it can use the same dispatcher and XAML manager.
 struct Runtime
 {
     winrt::Microsoft::UI::Dispatching::DispatcherQueueController controller{nullptr};
+    winrt::com_ptr<IslandApp> application;
     host::WindowsXamlManager manager{nullptr};
     Runtime()
     {
@@ -29,22 +48,34 @@ struct Runtime
         winrt::check_bool(
             LoadLibraryExW(L"Microsoft.WindowsAppRuntime.dll", nullptr, LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32));
         if (!DispatcherQueue::GetForCurrentThread()) controller = DispatcherQueueController::CreateOnCurrentThread();
+        application = winrt::make_self<IslandApp>();
+        application->DispatcherShutdownMode(x::DispatcherShutdownMode::OnExplicitShutdown);
         manager = host::WindowsXamlManager::InitializeForCurrentThread();
+        application->Resources().MergedDictionaries().Append(ui::XamlControlsResources());
     }
 };
+thread_local std::unique_ptr<Runtime> runtime;
 } // namespace
 
 void ensureRuntime()
 {
-    static thread_local Runtime runtime;
+    if (!runtime) runtime = std::make_unique<Runtime>();
+}
+
+// Close XAML while the thread can still dispatch work. Waiting for thread
+// teardown to release these objects can fail fast inside the framework.
+void shutdownRuntime()
+{
+    if (!runtime) return;
+    auto closing = std::move(runtime);
+    closing->manager.Close();
+    if (closing->controller) closing->controller.ShutdownQueue();
 }
 
 Window::Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action action)
     : parent(hwnd), device(graphics), act(std::move(action)), paint(graphics)
 {
     using namespace winrt::Microsoft::UI;
-    source.Initialize(GetWindowIdFromWindow(parent));
-    stage.Resources().MergedDictionaries().Append(ui::XamlControlsResources());
     stage.PreviewKeyDown([this, life = alive](auto&&, x::Input::KeyRoutedEventArgs const& e) {
         if (!*life || s.confirm) return;
         auto key = static_cast<WPARAM>(e.OriginalKey());
@@ -72,9 +103,17 @@ Window::Window(HWND hwnd, GraphicsDevice& graphics, SettingsSurface::Action acti
             e.Handled(true);
         }
     });
-    source.Content(stage);
     scene.changeSession(false);
-    winrt::check_bool(SetWindowSubclass(parent, messages, timerId, reinterpret_cast<DWORD_PTR>(this)));
+    try {
+        source.Initialize(GetWindowIdFromWindow(parent));
+        source.Content(stage);
+        winrt::check_bool(SetWindowSubclass(parent, messages, timerId, reinterpret_cast<DWORD_PTR>(this)));
+    }
+    catch (...) {
+        *alive = false;
+        guardedTask("Closing incomplete WinUI Settings", [&] { source.Close(); });
+        throw;
+    }
 }
 
 Window::~Window()
@@ -232,25 +271,3 @@ void Window::run(std::string message)
     notify(act(message));
 }
 } // namespace cup::platform::graphite
-
-namespace cup::platform
-{
-struct SettingsSurface::Page : graphite::Window
-{
-    using Window::Window;
-};
-SettingsSurface::SettingsSurface(HWND window, GraphicsDevice& device, wuc::Compositor const&, wuc::ContainerVisual const&, Action act)
-{
-    graphite::ensureRuntime();
-    page_ = std::make_unique<Page>(window, device, std::move(act));
-}
-SettingsSurface::~SettingsSurface() = default;
-void SettingsSurface::sync(int top, SettingsState state)
-{
-    page_->sync(top, std::move(state));
-}
-void SettingsSurface::visible(bool shown)
-{
-    page_->visible(shown);
-}
-} // namespace cup::platform

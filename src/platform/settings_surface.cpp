@@ -1,4 +1,7 @@
 #include "platform/settings_surface.h"
+#ifdef CUP_WINUI_SETTINGS
+#include "platform/winui/graphite.h"
+#endif
 #include "platform/settings_media.h"
 #include "platform/settings_layers.h"
 #include "platform/interaction_layer.h"
@@ -18,9 +21,9 @@ Ms currentTime()
     return std::chrono::duration_cast<Ms>(std::chrono::steady_clock::now().time_since_epoch());
 }
 constexpr UINT_PTR settingsId = 0x435550;
-} // namespace
 
-struct SettingsSurface::Page {
+struct DirectPage {
+    using Action = SettingsSurface::Action;
     HWND window;
     SettingsLayers layers;
     SettingsMedia media;
@@ -34,12 +37,12 @@ struct SettingsSurface::Page {
     bool dirty = false;
     std::optional<Vec2> pendingDrag;
 
-    Page(HWND parent, GraphicsDevice& graphics, wuc::Compositor const& c, wuc::ContainerVisual const& root, Action action)
+    DirectPage(HWND parent, GraphicsDevice& graphics, wuc::Compositor const& c, wuc::ContainerVisual const& root, Action action)
         : window(parent), layers(graphics, c, root), act(std::move(action))
     {
         winrt::check_bool(SetWindowSubclass(window, handle, settingsId, reinterpret_cast<DWORD_PTR>(this)));
     }
-    ~Page()
+    ~DirectPage()
     {
         requestSettingsFrames(window, false);
         KillTimer(window, settingsId);
@@ -332,29 +335,77 @@ struct SettingsSurface::Page {
     static LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data)
     {
         bool handled = false;
-        guardedTask("Settings input", [&] { handled = reinterpret_cast<Page*>(data)->message(msg, wp, lp); });
+        guardedTask("Settings input", [&] { handled = reinterpret_cast<DirectPage*>(data)->message(msg, wp, lp); });
         return handled ? 0 : DefSubclassProc(hwnd, msg, wp, lp);
     }
 };
 
+} // namespace
+
+// The host registers the HWND before constructing the client. A failed XAML
+// startup must still leave it with a usable client on the very first click.
+struct SettingsSurface::Page {
+    std::unique_ptr<DirectPage> direct;
+#ifdef CUP_WINUI_SETTINGS
+    std::unique_ptr<graphite::Window> native;
+    std::function<std::unique_ptr<DirectPage>()> fallback;
+#endif
+};
+
 SettingsSurface::SettingsSurface(HWND window, GraphicsDevice& device, wuc::Compositor const& c, wuc::ContainerVisual const& root, Action act)
-    : page_(std::make_unique<Page>(window, device, c, root, std::move(act)))
+    : page_(std::make_unique<Page>())
 {
+#ifdef CUP_WINUI_SETTINGS
+    guardedTask("starting WinUI Settings, falling back to Direct2D on failure", [&] {
+        graphite::ensureRuntime();
+        page_->native = std::make_unique<graphite::Window>(window, device, act);
+    });
+    if (page_->native) {
+        page_->fallback = [window, &device, c, root, act = std::move(act)] {
+            return std::make_unique<DirectPage>(window, device, c, root, act);
+        };
+        return;
+    }
+#endif
+    page_->direct = std::make_unique<DirectPage>(window, device, c, root, std::move(act));
 }
 SettingsSurface::~SettingsSurface() = default;
+void SettingsSurface::shutdown()
+{
+#ifdef CUP_WINUI_SETTINGS
+    guardedTask("stopping WinUI Settings", graphite::shutdownRuntime);
+#endif
+}
 void SettingsSurface::sync(int top, SettingsState state)
 {
-    page_->resize(top, std::move(state));
+#ifdef CUP_WINUI_SETTINGS
+    if (page_->native) {
+        bool drawn = false;
+        guardedTask("drawing WinUI Settings, falling back to Direct2D on failure", [&] {
+            page_->native->sync(top, state);
+            drawn = true;
+        });
+        if (drawn) return;
+        // Both clients use the same HWND subclass and frame clock.
+        page_->native.reset();
+        page_->direct = page_->fallback();
+    }
+#endif
+    page_->direct->resize(top, std::move(state));
 }
 void SettingsSurface::visible(bool shown)
 {
-    page_->shown = shown;
-    if (shown) page_->render();
+#ifdef CUP_WINUI_SETTINGS
+    if (page_->native) return page_->native->visible(shown);
+#endif
+    auto& page = *page_->direct;
+    page.shown = shown;
+    if (shown) page.render();
     else {
-        page_->schedule(false);
-        page_->pendingDrag.reset();
-        page_->ui.playing = false;
-        page_->media.stop();
+        page.schedule(false);
+        page.pendingDrag.reset();
+        page.ui.playing = false;
+        page.media.stop();
     }
 }
 } // namespace cup::platform
