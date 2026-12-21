@@ -139,6 +139,8 @@ void runTokensTests()
     Tokens d{};
     float k = 1.5f * d.islandScale;
     Tokens x = scaleTokens(d, 1.5f);
+    expect(x.settingsWindowMinSize == Vec2{ d.settingsWindowMinSize.x * 1.5f, d.settingsWindowMinSize.y * 1.5f },
+           "the Settings minimum follows display DPI independently of island size");
     expect(x.liftStartDistance == d.liftStartDistance * 1.5f && x.liftDetach == d.liftDetach * 1.5f &&
            x.liftAttach == d.liftAttach * 1.5f && x.liftCatchDuration == d.liftCatchDuration,
            "pill gesture distances follow display DPI independently of the island size");

@@ -426,7 +426,7 @@ void SettingsProvider::open(SettingsPage page)
 void SettingsProvider::openWindow()
 {
     bool wasOpen = windowOpen_;
-    WindowOpen result = host_->openWindow({ .id = kSettingsWindowId, .size = WindowSize::ExtraLarge, .resizable = false, .maximizable = false }, // a page of rows: one size
+    WindowOpen result = host_->openWindow({ .id = kSettingsWindowId, .size = WindowSize::ExtraLarge, .minSize = tokens().settingsWindowMinSize },
                                           hooks_.nativePage ? WindowContent{ .title = "Settings" } : settingsWindow(view()));
     windowOpen_ = result == WindowOpen::Opened || result == WindowOpen::Raised;
     if (windowOpen_ && !wasOpen) sidebar_ = kAppearancePage;

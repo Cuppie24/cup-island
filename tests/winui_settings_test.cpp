@@ -7,6 +7,10 @@
 #include "core/tokens_json.h"
 #include "panel_host.h"
 
+#include <winrt/Microsoft.UI.Interop.h>
+#include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
+#include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <stdexcept>
@@ -25,12 +29,41 @@ void checkLabels(graphite::x::DependencyObject const& node)
         checkLabels(media::VisualTreeHelper::GetChild(node, i));
 }
 
+// XAML posts bridge resizes and dialog events to the UI thread.
+void settle(graphite::Window& window, const std::function<bool()>& ready)
+{
+    auto deadline = GetTickCount64() + 5000;
+    for (;;) {
+        MSG msg{};
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        window.stage.UpdateLayout();
+        window.frame(true);
+        if (ready()) return;
+        if (GetTickCount64() >= deadline) throw std::runtime_error("Timed out waiting for Settings layout or dialog");
+        MsgWaitForMultipleObjectsEx(0, nullptr, 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    }
+}
+
+void checkHeader(graphite::Window& window)
+{
+    using namespace graphite;
+    auto logo = window.mode.Parent().as<Grid>().Children().GetAt(0).as<Stack>();
+    auto title = logo.Children().GetAt(1).as<Label>();
+    auto origin = title.TransformToVisual(window.root).TransformPoint({0, 0});
+    auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
+    auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
+    if (title.Text() != L"Cup Island" || logo.Visibility() != x::Visibility::Visible || title.ActualWidth() <= 0 ||
+        origin.X < 0 || origin.X + title.ActualWidth() > pos.X || pos.X + window.mode.ActualWidth() > firstTab.X ||
+        window.mode.ActualWidth() < 32 || window.mode.ActualWidth() > 36 || window.mode.ActualHeight() > 36 ||
+        window.mode.Background().as<Brush>().Color().A || !window.mode.IsHitTestVisible())
+        throw std::runtime_error("Missing app name or misplaced Settings theme switch");
+}
+
 void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
 {
-    ProviderWindow host;
-    if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, {}, false, false, false, {}))
-        throw std::runtime_error("could not create the Settings host");
-
     // Exercise WinUI directly. A working Direct2D fallback must not mask a
     // broken resource dictionary or an empty XAML root in the native client.
     std::fprintf(stderr, "Starting WinUI (%s)\n", light ? "light" : "dark");
@@ -49,8 +82,28 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
                                .nativePage = true});
     provider.start(storage);
     provider.onAction({provider.id(), SettingsProvider::kPanelId, settings_action::kOpenWindow, 0});
-    graphite::Window window(host.hwnd(), device, [&](const std::string& command) { return provider.pageAction(command); });
+    ProviderWindow host;
+    const auto& spec = storage.windowSpec.value();
+    if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, spec.minSize.value(), false,
+                     spec.resizable, spec.maximizable, {}))
+        throw std::runtime_error("could not create the Settings host");
+    std::string answer;
+    graphite::Window window(host.hwnd(), device, [&](const std::string& command) {
+        if (command == "cancel" || command == "confirm") answer = command;
+        return provider.pageAction(command);
+    });
     auto sync = [&] { window.sync(36, provider.pageState(light)); };
+    auto waitForLayout = [&] {
+        RECT client{};
+        GetClientRect(host.hwnd(), &client);
+        settle(window, [&] {
+            return window.stage.XamlRoot() && window.art.source && window.panel.ActualHeight() > 0 && IsWindowVisible(host.hwnd()) &&
+                   std::abs(window.stage.ActualWidth() * window.dpi - client.right) < 2 &&
+                   std::abs(window.stage.ActualHeight() * window.dpi - (client.bottom - 36)) < 2;
+        });
+        checkHeader(window);
+        checkLabels(window.root);
+    };
     if (light) SetWindowPos(host.hwnd(), nullptr, 0, 0, 720, 600, SWP_NOZORDER);
     std::fprintf(stderr, "Showing Settings\n");
     host.drawThenShow(sync);
@@ -63,30 +116,9 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (page == 3) window.run("edit:3");
         if (page == 5) window.run("check");
         sync();
-        // The XAML bridge posts its first resize. An initially empty Win32
-        // message queue doesn't mean the new tree has been measured yet.
-        const auto deadline = GetTickCount64() + 5000;
-        for (;;) {
-            MSG msg{};
-            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
-            window.stage.UpdateLayout();
-            window.frame(true);
-            if (window.stage.XamlRoot() && window.art.source && window.panel.ActualHeight() > 0 && IsWindowVisible(host.hwnd())) break;
-            if (GetTickCount64() >= deadline) {
-                std::fprintf(stderr, "theme=%d page=%d visible=%d root=%d stage=%.0fx%.0f panel=%.0f preview=%.0fx%.0f image=%d\n",
-                             light, page, IsWindowVisible(host.hwnd()), bool(window.stage.XamlRoot()), window.stage.ActualWidth(),
-                             window.stage.ActualHeight(), window.panel.ActualHeight(), window.left.ActualWidth(),
-                             window.left.ActualHeight(), bool(window.art.source));
-                throw std::runtime_error("Settings did not show its controls and island preview");
-            }
-            MsgWaitForMultipleObjectsEx(0, nullptr, 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-        }
+        waitForLayout();
         if (window.scene.page != page || window.selection.ActualWidth() != window.tabs[page].ActualWidth())
             throw std::runtime_error("Wrong active Settings tab");
-        checkLabels(window.root);
         if (page == 0) {
             bool found = false;
             for (auto const& child : window.panel.Children()) {
@@ -118,20 +150,35 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.run("hidekeys");
     window.stage.UpdateLayout();
     if (window.scene.page != 3 || !window.hideKeys) throw std::runtime_error("Shortcut link did not navigate");
-    const auto checkSwitch = [&] {
-        auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
-        auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
-        if (pos.X < 0 || pos.X > 24 || pos.Y < 0 || window.mode.ActualWidth() < 48 || window.mode.ActualHeight() < 44 ||
-            pos.X + window.mode.ActualWidth() > firstTab.X || !window.mode.IsHitTestVisible())
-            throw std::runtime_error("Theme switch is clipped, too small or misplaced");
-    };
-    checkSwitch();
+    auto child = winrt::Microsoft::UI::GetWindowFromWindowId(window.source.SiteBridge().WindowId());
+    for (auto [width, height] : {std::pair{910, 680}, std::pair{1280, 760}, std::pair{720, 480}}) {
+        SetWindowPos(host.hwnd(), nullptr, 0, 0, width, height, SWP_NOZORDER);
+        sync();
+        waitForLayout();
+        // Windows may clamp the requested width to the monitor's tracking limit.
+        RECT bounds{};
+        GetClientRect(host.hwnd(), &bounds);
+        POINT corner{bounds.right - 2, bounds.bottom - 2};
+        ClientToScreen(host.hwnd(), &corner);
+        auto point = MAKELPARAM(corner.x, corner.y);
+        if (SendMessageW(child, WM_NCHITTEST, 0, point) != HTTRANSPARENT ||
+            SendMessageW(host.hwnd(), WM_NCHITTEST, 0, point) != HTBOTTOMRIGHT || window.scene.page != 3)
+            throw std::runtime_error("Resizing Settings lost its page or blocked its resize corner");
+    }
+    const auto normal = host.frame();
+    for (bool maximize : {true, false}) {
+        host.toggleMaximized();
+        sync();
+        waitForLayout();
+        if (host.maximized() != maximize || host.frame() != normal)
+            throw std::runtime_error("Maximizing Settings lost the restored window size");
+    }
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {
         light = !light;
         sync();
         window.stage.UpdateLayout();
-        checkSwitch();
+        checkHeader(window);
         if (window.root.RequestedTheme() != (light ? graphite::x::ElementTheme::Light : graphite::x::ElementTheme::Dark) ||
             window.stage.Children().Size() > 2 || window.scene.page != 3)
             throw std::runtime_error("Theme reveal lost the active settings page");
@@ -140,9 +187,27 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     light = !light;
     sync();
     window.stage.UpdateLayout();
-    checkSwitch();
+    checkHeader(window);
     if (window.revealEnd.count() || window.stage.Children().Size() != 1)
         throw std::runtime_error("Reduced motion left a theme transition running");
+    window.run("page:1");
+    for (bool accept : {false, true}) {
+        auto state = provider.pageState(light);
+        state.confirm = true;
+        answer.clear();
+        window.sync(36, state);
+        auto card = window.question.Content().as<graphite::Stack>();
+        settle(window, [&] { return card.ActualHeight() > 0; });
+        checkLabels(card);
+        auto actions = card.Children().GetAt(2).as<graphite::Stack>();
+        auto action = actions.Children().GetAt(accept ? 1 : 0).as<graphite::Button>();
+        if (card.ActualWidth() > 360 || action.ActualWidth() > 120)
+            throw std::runtime_error("Liquid glass confirmation lost its compact layout");
+        graphite::x::Automation::Peers::ButtonAutomationPeer(action).Invoke();
+        settle(window, [&] { return !answer.empty(); });
+        if (answer != (accept ? "confirm" : "cancel")) throw std::runtime_error("Wrong liquid glass action");
+        sync();
+    }
     provider.stop();
 }
 } // namespace

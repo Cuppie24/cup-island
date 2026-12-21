@@ -1,6 +1,7 @@
 # 201: Settings in a bigger window, its pages in the middle
 
-Status: Accepted (amends 104). The look on Windows needs a run.
+Status: Accepted (amends 104). The [WinUI settings window](../winui-settings.md)
+now uses this size class for its initial placement and remembers user resizes.
 
 **Context.** At `windowLargeSize` (880 × 620) Settings felt small and
 withdrawn on today's screens: a dark sidebar column on the left and the rows,
