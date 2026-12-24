@@ -22,6 +22,9 @@ Windows Composition exposes the live palette inside the circle and cuts the
 same area out of the outgoing layer. The cutout keeps old text from showing
 through translucent glass. The Settings preview includes an opaque wallpaper,
 so it only needs one clip over the previous image and playback strip.
+That clip covers the full preview, including the wallpaper, before the old
+image is removed. The parent grid rounds the combined layers once. Resizing
+retires the old image and clip together.
 
 **Consequences**
 

@@ -339,49 +339,31 @@ void settingsFrames()
     expect(!page.needsFrames(), "reduced motion stops continuous playback frames");
 }
 
-void liveMediaPreview()
+void previewRevealCoverage()
 {
-    settings::Scene page;
-    page.changeSession(false);
-    page.state.reducePreview = true;
-    auto draw = [&](int ms) { page.layoutPanel({390,624}, Ms{ms}, {Ms{12*3600000+34*60000+ms},true}); };
-    auto text = [&](std::string_view value) {
-        return std::count_if(page.marks.begin(), page.marks.end(), [&](const auto& m){ return m.text == value; });
-    };
-    auto action = [&](std::string_view id) {
-        return std::any_of(page.targets.begin(),page.targets.end(),[&](const auto& t){ return t.action==id; });
-    };
-    NowPlaying live{.title = "Live track", .artist = "Artist", .source = "Player",
-                    .art = std::make_shared<ImageData>(ImageData{1, 1, {32, 64, 96, 255}}),
-                    .timeline = {.position = Ms{5000}, .duration = Ms{60000}, .anchoredAt = Ms{100}, .rate = 2, .playing = true}};
-    page.syncMedia(settings::previewMedia(&live, Ms{1000}));
-    draw(2100);
-    expect(text("Live track") && text("Artist") && text("Player") && !action("play") && !action("seek"),
-           "Settings mirrors the active session without routing preview controls to it");
-    expect(page.position == 7 && std::any_of(page.marks.begin(), page.marks.end(), [&](const auto& m) { return m.art == live.art; }),
-           "Settings shows live artwork and progress on the preview clock");
-    page.updatePlayback(Ms{3100});
-    expect(page.position == 9, "live playback advances between session updates");
-    live.title = "Live stream";
-    live.art.reset();
-    live.timeline.duration = Ms{};
-    page.syncMedia(settings::previewMedia(&live, Ms{1000}));
-    draw(3200);
-    expect(text("Live stream") && !text("Live track") && !page.seek.width &&
-           std::none_of(page.marks.begin(), page.marks.end(), [](const auto& m) { return m.art || m.style == 307; }),
-           "a stream replaces the cached track without a stale cover or timeline");
-    live.timeline.playing = false;
-    page.syncMedia(settings::previewMedia(&live, Ms{1000}));
-    draw(3300);
-    expect(!page.playing && text("House of the Rising Sun") && action("play") && action("seek"),
-           "pausing restores the interactive sample without starting its audio");
-    live.timeline.playing = true;
-    page.syncMedia(settings::previewMedia(&live, Ms{}));
-    draw(3400);
-    expect(text("Live stream"), "resuming playback restores the live stream");
-    page.syncMedia(settings::previewMedia(nullptr, Ms{}));
-    draw(3500);
-    expect(text("House of the Rising Sun"), "ending the session restores the sample");
+    for (float dpi : {1.f, 1.25f, 1.5f})
+        for (int tabs : {0, 1}) {
+            settings::Scene page;
+            page.changeSession(true);
+            page.state.tabs = tabs;
+            page.state.style = 1;
+            const Vec2 size{533.5f, 703.25f};
+            page.layoutPanel(size, Ms{0}, {}, dpi);
+            auto next = page.state;
+            next.themeName = "Paper";
+            page.settingChanged(next);
+            page.layoutPanel(size, Ms{16}, {}, dpi);
+            const auto [centre, radius] = page.themeReveal;
+            expect(page.hit(centre) == "islandTheme", "the reveal still starts at the theme switch");
+            for (float x : {0.f, size.x})
+                for (float y : {0.f, size.y})
+                    expect(std::hypot(x - centre.x, y - centre.y) + 1.f / dpi <= radius,
+                           "the reveal covers every corner of the clipped preview before cleanup");
+            const auto& wallpaper = page.marks.front();
+            expect(wallpaper.kind == settings::Kind::Picture && wallpaper.rect.x == 0 && wallpaper.rect.y == 0 &&
+                       wallpaper.rect.width * dpi >= std::ceil(size.x * dpi) && wallpaper.rect.height * dpi >= std::ceil(size.y * dpi),
+                   "the wallpaper covers the last physical pixel of the surface");
+        }
 }
 
 void playingPreviewExpansion()
@@ -837,7 +819,7 @@ void runSettingsTests()
     interactiveSettings();
     previewControls();
     settingsFrames();
-    liveMediaPreview();
+    previewRevealCoverage();
     playingPreviewExpansion();
     graphitePreview();
     previewProgress();

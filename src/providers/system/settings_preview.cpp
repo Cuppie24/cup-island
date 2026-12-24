@@ -9,33 +9,6 @@
 namespace cup::settings
 {
 
-// Keep the preview on the standard player even when the desktop card
-// is showing lyrics or the volume slider.
-std::optional<NowPlaying> previewMedia(const NowPlaying* media, Ms clockOrigin)
-{
-    if (!media || !media->timeline.playing) return {};
-    auto copy = *media;
-    copy.timeline.anchoredAt += clockOrigin;
-    copy.lyrics.reset();
-    copy.lyricsPending = copy.lyricsPage = copy.volumeOpen = false;
-    copy.lyricsLine = -1;
-    copy.showSourceSwitch = copy.canOpenSource = false;
-    return copy;
-}
-
-void Scene::syncMedia(const std::optional<NowPlaying>& live)
-{
-    if (live == state.live) return;
-    layoutKey = -1;
-    palette.clear();
-    session = true;
-    playing = bool(live);
-    position = 0;
-    duration = live ? live->timeline.duration.count() / 1000.f : track ? 156.888f : 306.504f;
-    volumeHover.close();
-    state.live = live;
-}
-
 // Only changes which affect card contents or its placement open it. A style
 // change keeps the current view so all three pill shapes can be compared.
 void Scene::settingChanged(const SettingsState& next)
@@ -44,7 +17,6 @@ void Scene::settingChanged(const SettingsState& next)
     if (next.themeName != state.themeName || next.gap != state.gap || next.tabs != state.tabs || next.glass != state.glass ||
         next.opacity != state.opacity || next.wave != state.wave || next.cover != state.cover || next.fade != state.fade)
         expand(true);
-    syncMedia(next.live);
     state = next;
 }
 
@@ -67,7 +39,7 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
     auto pointerHit = pointer ? hitTest(playerInput, *pointer) : std::nullopt;
     const bool overVolume = pointerHit && (pointerHit->action.actionId == media_action::kMute ||
                                            pointerHit->action.actionId == media_action::kVolume);
-    volumeHover.observe(!state.live && session && open && (overVolume || pressed == media_action::kVolume), time, tokens().volumeOpenDelay);
+    volumeHover.observe(session && open && (overVolume || pressed == media_action::kVolume), time, tokens().volumeOpenDelay);
     volumeHover.advance(time);
     playerInput.elements.clear();
     playerInput.collapseZone.reset();

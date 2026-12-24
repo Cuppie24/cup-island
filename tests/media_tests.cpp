@@ -50,14 +50,8 @@ void runMediaTests()
 {
     FakeHost host;
     MediaPresenter presenter(host);
-    std::optional<NowPlaying> preview;
-    presenter.onMediaChanged = [&](const NowPlaying* media) {
-        if (media) preview = *media;
-        else preview.reset();
-    };
 
     presenter.show(track("Spotify.exe", "One"));
-    expect(preview && preview->title == "One", "preview receives the selected track");
     expect(host.started.size() == 1 && host.alerts.empty(), "first snapshot shows without an alert");
     const Slot& bubble = host.started[0].content.minimal;
     expect(bubble.size() == 1 && bubble[0].items.size() == 1 && bubble[0].items[0] == Item{ Waveform{ true } },
@@ -140,7 +134,6 @@ void runMediaTests()
     // apps (Yandex Music) drop their session for a moment on a track change.
     std::size_t shownBefore = host.started.size();
     presenter.show(std::nullopt);
-    expect(preview.has_value(), "preview stays through a brief session gap");
     Ms graceEnds = host.clock + tokens().mediaSessionGoneGrace;
     expect(host.ended.empty() && host.wake == graceEnds, "no session: nothing ends yet, a wake-up at the grace's end");
     host.clock += Ms{ 500 };
@@ -160,7 +153,6 @@ void runMediaTests()
     expect(host.ended.empty(), "an early wake-up ends nothing");
     host.clock += Ms{ 1 };
     presenter.onWake();
-    expect(!preview, "preview clears after the session grace period");
     expect(host.ended.size() == 1 && host.ended[0] == MediaPresenter::kActivityId && !host.wake,
            "no session for the whole grace ends the activity");
     presenter.show(std::nullopt);

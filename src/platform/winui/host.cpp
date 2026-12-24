@@ -211,7 +211,7 @@ void Window::visible(bool value)
     }
     else {
         source.SiteBridge().Hide();
-        if (!s.live) scene.playing = false;
+        scene.playing = false;
         audio.stop();
         schedule();
     }
@@ -305,12 +305,6 @@ void Window::sync(Rect themeButton, SettingsState next)
     if (ready && s == next && art.generation == device.generation()) {
         if (resized) requestPreview();
         return;
-    }
-    if (next.live && !s.live) {
-        audio.stop();
-        seeking = volumeDirty = false;
-        down.clear();
-        scene.pressed.clear();
     }
     scene.settingChanged(next);
     if (!ready || theme) {
@@ -420,11 +414,9 @@ void Window::run(std::string message)
         message == "shuffle")
         return playback(message);
     if (message == "resetPreview") {
-        if (!s.live) {
-            scene.changeSession(false);
-            scene.duration = 306.504f;
-        }
+        scene.changeSession(false);
         scene.track = 0;
+        scene.duration = 306.504f;
         scene.muted = scene.repeat = scene.shuffle = false;
         scene.previewHidden = false;
         scene.volume = 0;

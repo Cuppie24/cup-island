@@ -14,7 +14,6 @@ void SmtcMediaProvider::start(Host& host)
     presenter_ = std::make_unique<MediaPresenter>(host, [version = appVersion_](const LyricsQuery& query, LyricsLookup::Done done) {
         fetchLrclib(version, query, std::move(done));
     });
-    presenter_->onMediaChanged = onMediaChanged;
     presenter_->start();
     alive_ = std::make_shared<bool>(true);
     volume_ = AppVolume::start([this, post = post_, alive = alive_](std::string app, std::optional<AppVolume::Level> level) {

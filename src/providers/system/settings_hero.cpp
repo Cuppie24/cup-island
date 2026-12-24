@@ -87,8 +87,7 @@ void Scene::hero(Rect r)
             title = pick(theme.colors, "titleTextColor", light ? Color{25, 32, 45} : Color{});
             break;
         }
-    const auto& tintSource = state.live ? liveTint : tints[track];
-    const bool cover = playing && session && s.cover && (open || s.compact) && tintSource;
+    const bool cover = playing && session && s.cover && (open || s.compact) && tints[track];
     if (cover) {
         std::string key = s.themeName + std::to_string(track) + (open ? "card" : "pill");
         if (key != palette) {
@@ -96,7 +95,7 @@ void Scene::hero(Rect r)
             Tokens themed = withTheme(t, s.themeName);
             themed.islandColor = fill;
             themed.islandGlowColor = themed.islandCardGlowColor = themed.islandGlowEdgeColor = {0, 0, 0, 0};
-            auto colors = islandCoverColors(*tintSource, themed, Tokens{});
+            auto colors = islandCoverColors(*tints[track], themed, Tokens{});
             albumGlow = glowLook(withColors(themed, colors), open);
             base = pick(colors, "islandColor", fill);
             progress = pick(colors, "liveColor", accent);
@@ -138,8 +137,10 @@ void Scene::hero(Rect r)
         glow = alpha(glow, 1.f - white);
         if (white == 1.f) glass = 0;
     }
-    marks.push_back({Kind::Clip, r, {}, 10.f});
-    marks.push_back({Kind::Picture, r, {}, 0, {}, 306});
+    // The WinUI parent rounds the combined preview once. Both theme layers
+    // need opaque corners while one is still visible behind the other.
+    const Rect wallpaper{r.x, r.y, std::ceil(r.width / k) * k, std::ceil(r.height / k) * k};
+    marks.push_back({Kind::Picture, wallpaper, {}, 0, {}, 306});
     // Overdraw into the wallpaper clip to cover fractional top-edge pixels.
     Rect skin = body;
     if (ear > 0 && bounds.y <= 0) { skin.y -= 1; skin.height += 1; }
@@ -161,14 +162,12 @@ void Scene::hero(Rect r)
     if (reveal < 1) moving = true;
     if (reveal > 0) drawPlayer({cx, top}, k, title, fill, accent, glass, reveal);
     themeReveal = islandThemeReveal(body, reveal > .5f && playerInput.tabs ? &*playerInput.tabs : nullptr, {}, ear + 1);
-    // The theme may switch while a compact pill is expanding. Cover the
-    // destination as well as the first frame of the morph.
-    const Rect end{cx + goal.x * k, r.y + goal.y * k, goal.width * k, goal.height * k};
+    // The circle clips the whole player layer, including the wallpaper.
+    // Leave room for pixel rounding before removing the outgoing layer.
     const auto centre = themeReveal.centre;
-    const float dx = std::max(centre.x - end.x, end.x + end.width - centre.x);
-    const float dy = std::max(centre.y - end.y, end.y + end.height - centre.y);
-    themeReveal.radius = std::max(themeReveal.radius, std::hypot(dx, dy) + ear + 1);
-    marks.push_back({Kind::EndClip});
+    const float dx = std::max(centre.x - r.x, r.x + r.width - centre.x);
+    const float dy = std::max(centre.y - r.y, r.y + r.height - centre.y);
+    themeReveal.radius = std::max(themeReveal.radius, std::hypot(dx, dy) + 2 * k);
     marks.push_back({Kind::EndClip});
 }
 } // namespace cup::settings
