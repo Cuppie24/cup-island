@@ -429,6 +429,13 @@ void runTodoTests()
         Tokens saved = tokens();
         setTokens(scaleTokens(saved, 0.85f));
         Scene small = layout(state, now);
+        for (const auto& item : small.elements) {
+            const auto* button = std::get_if<Button>(&item.item);
+            if (!button || !button->compact || !item.wholeRow) continue;
+            const Rect row = snapToPixels(*item.wholeRow), box = snapToPixels(item.frame);
+            expect(box.y - row.y == row.y + row.height - box.y - box.height,
+                   "island task buttons stay vertically centred at fractional scale");
+        }
         const ToastScene& st = small.toasts.front();
         const Placed* button = nullptr;
         for (const Placed& p : st.elements)
