@@ -31,6 +31,7 @@ struct InteractionCallbacks {
     std::function<void(Vec2 point)> onRightClick; // the right button let go over it: a row's menu (decision 086)
     std::function<void(Vec2 point, bool inside)> onPointerMoved;
     std::function<void()> onPointerLeft;
+    std::function<void()> onMorphFinished;
     std::function<void(WPARAM key)> onKeyDown; // WM_KEYDOWN, and WM_SYSKEYDOWN (keys pressed with Alt)
     std::function<void(WPARAM id)> onHotkey;   // a system-wide shortcut (WM_HOTKEY, platform/hotkeys.h)
     std::function<void(wchar_t character)> onChar; // typed text (WM_CHAR), for a focused text field
@@ -59,6 +60,9 @@ HWND createInteractionLayer(HINSTANCE instance, int renderLeft, int renderTop, V
 // island carried onto that monitor, decision 178: under the pointer, so it's
 // never left on a third monitor, at that one's scaling).
 void setRenderOrigin(HWND window, int renderLeft, int renderTop, std::optional<Vec2> offset = std::nullopt);
+
+// Re-arm one-shot leave tracking even if the window moved under a still pointer.
+void trackPointerLeave(HWND window);
 
 // Follow the morph the renderer just started toward these bounds (the pill,
 // plus the bubble in Split), frame by frame (decision 001), along the same
