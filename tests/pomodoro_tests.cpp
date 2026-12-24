@@ -9,6 +9,7 @@
 #include "core/layout.h"
 #include "core/tabs.h"
 #include "core/tokens.h"
+#include "core/tokens_json.h"
 #include "core/window_fields.h"
 #include "core/window_layout.h"
 #include "core/window_keys.h"
@@ -409,6 +410,20 @@ void windowTests()
     // ...and for the keys (decision 225): a stop of its own right after its task's box, its row
     // the one the pointer would name, so it shows while the keys are on the box or on it.
     const Placed* tick = buttonIn(page, inGroup(1, std::string(todo_action::kToggle) + "1"));
+    {
+        const auto saved = tokens();
+        for (float scale : {0.8f, 0.85f, 0.9f, 1.f, 1.0625f, 1.275f}) {
+            setTokens(scaleTokens(saved, scale));
+            const auto scaled = island.windowScene();
+            for (const auto* control : {tick, remove}) {
+                const auto* item = buttonIn(scaled, std::get<Button>(control->item).actionId);
+                const Rect row = snapToPixels(*item->listRow), button = snapToPixels(item->frame);
+                expect(button.y - row.y == row.y + row.height - button.y - button.height,
+                       "Productivity: checkbox and delete hover backgrounds have equal top and bottom margins");
+            }
+        }
+        setTokens(saved);
+    }
     auto onBox = tick ? findWindowFocus(page, "el:" + tick->key) : std::nullopt;
     auto afterBox = onBox ? stepWindowFocus(page, onBox->id, false) : std::nullopt;
     std::string taskRow = remove->key.substr(0, remove->key.rfind('/'));

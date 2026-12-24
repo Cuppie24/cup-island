@@ -263,6 +263,13 @@ float layRows(const SlotFrame& slot, const Source& source, float nestedRadius, M
                 }
                 float above = sectionGap(row); // the gap is empty: content centres in the rest
                 placed.frame = { x, y + above + (rowHeight - above - h) / 2, w, h };
+                // Round the inset once so both edges of a compact button stay
+                // the same number of pixels from the row after snapping.
+                if (auto* button = std::get_if<Button>(&item); row.listItem && button && button->compact) {
+                    const float inset = snapEdge((rowHeight - above - h) / 2);
+                    placed.frame.y = y + above + inset;
+                    placed.frame.height = rowHeight - above - 2 * inset;
+                }
                 // Editable text owns its whole stretch, but is drawn editInset in from each side.
                 // Edited in place, the field fills that stretch (so its background keeps the row's
                 // gaps to the checkbox and delete button) and is as tall as the row's content, with

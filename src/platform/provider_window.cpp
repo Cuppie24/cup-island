@@ -307,7 +307,7 @@ void ProviderWindow::drawDecor(Ms slide)
     for (Vec2 c : scene_.badges) pageDots_.Children().InsertAtTop(dot(compositor_, c, t.badgeSize / 2, t.badgeColor));
     // The row under the pointer, lit over its group's background (a grouped row's listRow).
     rowHover_.Children().RemoveAll();
-    if (hoveredRow_) rowHover_.Children().InsertAtTop(roundedRect(compositor_, *hoveredRow_, hoveredRowRadius_, t.hoverColor));
+    if (hoveredRow_) rowHover_.Children().InsertAtTop(roundedRect(compositor_, snapToPixels(*hoveredRow_), hoveredRowRadius_, t.hoverColor));
 }
 
 // Shown cloaked (DWMWA_CLOAK, Windows 8+): Windows composes it but nobody
