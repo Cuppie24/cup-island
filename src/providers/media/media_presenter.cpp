@@ -131,6 +131,7 @@ void MediaPresenter::stop()
 void MediaPresenter::end()
 {
     if (last_) host_.endActivity(kActivityId);
+    if (last_ && onMediaChanged) onMediaChanged(nullptr);
     last_.reset();
     speakerHovered_ = barHovered_ = false;
     volumeHover_.close();
@@ -184,6 +185,7 @@ void MediaPresenter::show(const std::optional<MediaSnapshot>& snapshot)
         host_.postAlert({ .activityId = kActivityId, .content = content, .coalesceKey = "track", .refreshOnly = true });
 
     last_ = next;
+    if (onMediaChanged) onMediaChanged(&last_->media);
     armWake();
 }
 

@@ -22,6 +22,7 @@ class SettingsPaint {
     winrt::com_ptr<ID2D1PathGeometry> outline(Rect r, float radius, float ear);
     GraphicsDevice& device_;
     std::uint64_t generation_ = 0;
+    std::shared_ptr<const ImageData> liveArt_;
     std::map<int, winrt::com_ptr<ID2D1Bitmap1>> bitmaps_;
     std::map<std::tuple<std::string, int, float, float, float>, winrt::com_ptr<IDWriteTextLayout>> labels_;
     settings::PreviewLens lens_;

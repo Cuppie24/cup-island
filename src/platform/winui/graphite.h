@@ -141,6 +141,7 @@ struct Window
     Surface art, strip, musicSymbol;
     std::array<std::vector<settings::Mark>, 2> painted;
     float paintedDpi = 0;
+    bool paintedOpen = true;
     std::array<StyleSample, 3> samples;
     std::vector<ControlInk> controlInk;
     std::uint64_t inkGeneration = 0;

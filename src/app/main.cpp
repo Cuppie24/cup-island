@@ -1686,7 +1686,12 @@ int main(int argc, char** argv)
     });
     g_providers->onWindowsChanged(app::syncWindows);
     g_providers->onWakesChanged([] { armDeadline(now()); }); // a wake asked outside a dispatch (decision 163)
-    g_providers->add(std::make_unique<SmtcMediaProvider>(postToUi, CUP_VERSION_STRING));
+    auto mediaProvider = std::make_unique<SmtcMediaProvider>(postToUi, CUP_VERSION_STRING);
+    mediaProvider->onMediaChanged = [](const NowPlaying* media) {
+        // Settings uses steady-clock time directly. Provider timelines start at app launch.
+        app::setSettingsMedia(media, std::chrono::duration_cast<Ms>(g_startTime.time_since_epoch()));
+    };
+    g_providers->add(std::move(mediaProvider));
     g_providers->add(std::make_unique<DemoMediaProvider>()); // M key
     auto themeProvider = std::make_unique<ThemeProvider>(postToUi);
     auto* themeButton = themeProvider.get();

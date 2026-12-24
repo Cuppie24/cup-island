@@ -199,6 +199,7 @@ void Window::preview()
 
 void Window::updateMusicButton()
 {
+    show(music, !s.live);
     const auto text = scene.session ? "Stop music" : "Start music";
     const auto title = str(text);
     const bool changed = musicCaption.Text() != title;
@@ -221,6 +222,7 @@ void Window::updateMusicButton()
 
 void Window::playback(const std::string& id)
 {
+    if (s.live) return;
     if (id == "session") scene.changeSession(!scene.session);
     if (id == "play") scene.playing = !scene.playing;
     if (id == "mute") {
@@ -315,10 +317,23 @@ void Window::frame(bool full)
         schedule();
         return;
     }
+    if (paintedOpen != scene.open) {
+        // A theme reveal retains the previous layout, including its separate
+        // scrolling title. Retire both layers before changing player shape.
+        host::ElementCompositionPreview::GetElementVisual(playerLayer).Clip(nullptr);
+        previousPlayer.Children().Clear();
+        host::ElementCompositionPreview::SetElementChildVisual(previousPlayer, nullptr);
+        if (titleVisual) titleVisual.IsVisible(false);
+        host::ElementCompositionPreview::SetElementChildVisual(playerLayer, nullptr);
+        titleVisual = nullptr;
+        lastTitle.reset();
+        paintedOpen = scene.open;
+        full = true;
+    }
     auto previous = scene.track;
     try {
         if (std::exchange(volumeDirty, false)) audio.updateLevel(scene);
-        if (scene.playing && !seeking) audio.tick(scene, time);
+        if (!s.live && scene.playing && !seeking) audio.tick(scene, time);
     }
     catch (const winrt::hresult_error&) {
         audio.stop();
@@ -334,7 +349,7 @@ void Window::frame(bool full)
     if (bandOnly)
         scene.updatePlayback(time);
     else {
-        if (s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
+        if (!s.live && s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
         const bool switching = scene.changingTheme;
         scene.layoutPanel(size, time, readWallClock(), dpi);
         if (switching) revealPlayer();

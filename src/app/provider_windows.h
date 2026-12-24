@@ -48,6 +48,7 @@ void syncWindows();
 // Tokens changed: recoloured (a theme, a cover) or rebuilt (tokens.json, display scale).
 // Windows in a theme of their own (decision 150) are drawn with app::windowTokens().
 void refreshWindows();
+void setSettingsMedia(const NowPlaying* media, Ms clockOrigin);
 
 // Glass (decision 104): Windows' Mica behind every window (decision 155), now and as
 // they open. The app decides: Settings' app Glass (decision 226), while Windows' transparency is on.

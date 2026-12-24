@@ -53,6 +53,7 @@ std::string Scene::hit(Vec2 p) const
         }
     }
     if (auto hit = hitTest(playerInput, p)) {
+        if (state.live) return "previewNoAction";
         const auto& id = hit->action.actionId;
         if (id == media_action::kPlayPause) return "play";
         if (id == media_action::kPrevious) return "prev";

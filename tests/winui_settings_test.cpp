@@ -230,6 +230,27 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             if (menus != 3 || !icons) throw std::runtime_error("Missing island theme controls");
         }
         if (page == 2 && !window.s.cover) throw std::runtime_error("Music colour controls did not open");
+        if (page == 2) {
+            auto state = provider.pageState(light);
+            state.reducePreview = true;
+            state.live = NowPlaying{.title = "Preview track",
+                                    .art = std::make_shared<ImageData>(ImageData{1, 1, {20, 60, 90, 255}}),
+                                    .timeline = {.duration = Ms{60000}, .anchoredAt = graphite::now(), .playing = true}};
+            window.sync(themeFrame(), state);
+            window.frame(true);
+            if (!window.scene.playing || window.music.Visibility() != graphite::x::Visibility::Collapsed ||
+                !std::any_of(window.scene.marks.begin(), window.scene.marks.end(), [&](const auto& m) { return m.art == state.live->art; }))
+                throw std::runtime_error("Live media did not replace the sample");
+            window.run("collapse");
+            auto pillTitle = window.titleVisual;
+            window.run("expand");
+            if (!window.scene.open || (pillTitle && pillTitle.IsVisible()) || window.previousPlayer.Children().Size())
+                throw std::runtime_error("Expanded preview retained the compact title");
+            sync();
+            window.frame(true);
+            if (window.scene.playing || !window.scene.session || window.music.Visibility() != graphite::x::Visibility::Visible)
+                throw std::runtime_error("Sample player did not return after live media");
+        }
         if (page == 3 && (!window.hideKeys || window.s.record != 3)) throw std::runtime_error("Missing shortcut recorder");
         if (page == 4 && window.s.record != -1) throw std::runtime_error("Shortcut capture continued on General");
         if (page == 5 && window.s.status != "Up to date") throw std::runtime_error("Missing update result");

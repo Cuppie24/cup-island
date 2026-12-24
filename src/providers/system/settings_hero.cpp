@@ -19,7 +19,13 @@ Color pick(const std::vector<ThemeColor>& colors, const char* name, Color fallba
 
 void Scene::expand(bool expanded)
 {
+    if (open == expanded) return;
     open = expanded;
+    // A timer can fire before layout. The pill's waveform and the card's
+    // timeline have different marks, so neither can reuse the other's strip.
+    playback = {};
+    slice(Part::Playback) = {};
+    moving = true;
 }
 
 void Scene::hero(Rect r)
@@ -81,7 +87,8 @@ void Scene::hero(Rect r)
             title = pick(theme.colors, "titleTextColor", light ? Color{25, 32, 45} : Color{});
             break;
         }
-    const bool cover = playing && session && s.cover && (open || s.compact) && tints[track];
+    const auto& tintSource = state.live ? liveTint : tints[track];
+    const bool cover = playing && session && s.cover && (open || s.compact) && tintSource;
     if (cover) {
         std::string key = s.themeName + std::to_string(track) + (open ? "card" : "pill");
         if (key != palette) {
@@ -89,7 +96,7 @@ void Scene::hero(Rect r)
             Tokens themed = withTheme(t, s.themeName);
             themed.islandColor = fill;
             themed.islandGlowColor = themed.islandCardGlowColor = themed.islandGlowEdgeColor = {0, 0, 0, 0};
-            auto colors = islandCoverColors(*tints[track], themed, Tokens{});
+            auto colors = islandCoverColors(*tintSource, themed, Tokens{});
             albumGlow = glowLook(withColors(themed, colors), open);
             base = pick(colors, "islandColor", fill);
             progress = pick(colors, "liveColor", accent);
@@ -154,6 +161,13 @@ void Scene::hero(Rect r)
     if (reveal < 1) moving = true;
     if (reveal > 0) drawPlayer({cx, top}, k, title, fill, accent, glass, reveal);
     themeReveal = islandThemeReveal(body, reveal > .5f && playerInput.tabs ? &*playerInput.tabs : nullptr, {}, ear + 1);
+    // The theme may switch while a compact pill is expanding. Cover the
+    // destination as well as the first frame of the morph.
+    const Rect end{cx + goal.x * k, r.y + goal.y * k, goal.width * k, goal.height * k};
+    const auto centre = themeReveal.centre;
+    const float dx = std::max(centre.x - end.x, end.x + end.width - centre.x);
+    const float dy = std::max(centre.y - end.y, end.y + end.height - centre.y);
+    themeReveal.radius = std::max(themeReveal.radius, std::hypot(dx, dy) + ear + 1);
     marks.push_back({Kind::EndClip});
     marks.push_back({Kind::EndClip});
 }

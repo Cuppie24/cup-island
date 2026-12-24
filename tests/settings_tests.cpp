@@ -14,6 +14,7 @@
 #include "providers/system/settings_lens.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 namespace cup::test {
@@ -336,6 +337,92 @@ void settingsFrames()
     page.state.reducePreview = true;
     page.layoutPanel({390, 624}, Ms{32}, {});
     expect(!page.needsFrames(), "reduced motion stops continuous playback frames");
+}
+
+void liveMediaPreview()
+{
+    settings::Scene page;
+    page.changeSession(false);
+    page.state.reducePreview = true;
+    auto draw = [&](int ms) { page.layoutPanel({390,624}, Ms{ms}, {Ms{12*3600000+34*60000+ms},true}); };
+    auto text = [&](std::string_view value) {
+        return std::count_if(page.marks.begin(), page.marks.end(), [&](const auto& m){ return m.text == value; });
+    };
+    auto action = [&](std::string_view id) {
+        return std::any_of(page.targets.begin(),page.targets.end(),[&](const auto& t){ return t.action==id; });
+    };
+    NowPlaying live{.title = "Live track", .artist = "Artist", .source = "Player",
+                    .art = std::make_shared<ImageData>(ImageData{1, 1, {32, 64, 96, 255}}),
+                    .timeline = {.position = Ms{5000}, .duration = Ms{60000}, .anchoredAt = Ms{100}, .rate = 2, .playing = true}};
+    page.syncMedia(settings::previewMedia(&live, Ms{1000}));
+    draw(2100);
+    expect(text("Live track") && text("Artist") && text("Player") && !action("play") && !action("seek"),
+           "Settings mirrors the active session without routing preview controls to it");
+    expect(page.position == 7 && std::any_of(page.marks.begin(), page.marks.end(), [&](const auto& m) { return m.art == live.art; }),
+           "Settings shows live artwork and progress on the preview clock");
+    page.updatePlayback(Ms{3100});
+    expect(page.position == 9, "live playback advances between session updates");
+    live.title = "Live stream";
+    live.art.reset();
+    live.timeline.duration = Ms{};
+    page.syncMedia(settings::previewMedia(&live, Ms{1000}));
+    draw(3200);
+    expect(text("Live stream") && !text("Live track") && !page.seek.width &&
+           std::none_of(page.marks.begin(), page.marks.end(), [](const auto& m) { return m.art || m.style == 307; }),
+           "a stream replaces the cached track without a stale cover or timeline");
+    live.timeline.playing = false;
+    page.syncMedia(settings::previewMedia(&live, Ms{1000}));
+    draw(3300);
+    expect(!page.playing && text("House of the Rising Sun") && action("play") && action("seek"),
+           "pausing restores the interactive sample without starting its audio");
+    live.timeline.playing = true;
+    page.syncMedia(settings::previewMedia(&live, Ms{}));
+    draw(3400);
+    expect(text("Live stream"), "resuming playback restores the live stream");
+    page.syncMedia(settings::previewMedia(nullptr, Ms{}));
+    draw(3500);
+    expect(text("House of the Rising Sun"), "ending the session restores the sample");
+}
+
+void playingPreviewExpansion()
+{
+    using settings::Part;
+    settings::Scene page;
+    page.state.style = 2;
+    page.changeSession(true);
+    page.expand(false);
+    auto draw = [&](int ms) { page.layoutPanel({440, 640}, Ms{ms}, {}); };
+    auto hasPillTitle = [&] {
+        return std::any_of(page.marks.begin(), page.marks.end(), [](const auto& m) {
+            return m.kind == settings::Kind::CardText && m.text.starts_with("House of the Rising Sun - ");
+        });
+    };
+    draw(0);
+    draw(1500);
+    expect(hasPillTitle() && page.slice(Part::Playback).frame.width > 0, "playing pill has a title and independent waveform");
+    page.expand(true);
+    expect(!page.slice(Part::Playback).frame.width && !page.playback.width,
+           "expansion invalidates the compact playback strip before the next timer tick");
+    draw(1510);
+    page.expand(false);
+    draw(1590);
+    auto next = page.state;
+    next.themeName = "Paper";
+    page.settingChanged(next);
+    draw(1600);
+    const auto reveal = page.themeReveal;
+    for (int ms = 1600; ms <= 3200; ms += 16) {
+        draw(ms);
+        expect(!hasPillTitle(), "an interrupted expansion never paints the compact title over the card");
+    }
+    for (const auto& m : page.marks)
+        if (m.kind == settings::Kind::Lens)
+            expect(std::hypot(m.rect.x + m.rect.width - reveal.centre.x, m.rect.y + m.rect.height - reveal.centre.y) <= reveal.radius,
+                   "a theme reveal during expansion covers the final bottom-right corner");
+    page.updatePlayback(Ms{3250});
+    expect(!hasPillTitle() && std::count_if(page.marks.begin(), page.marks.end(), [](const auto& m) {
+        return m.kind == settings::Kind::CardText && m.text == "House of the Rising Sun";
+    }) == 1, "expanded playback paints the card title once");
 }
 
 void graphitePreview()
@@ -750,6 +837,8 @@ void runSettingsTests()
     interactiveSettings();
     previewControls();
     settingsFrames();
+    liveMediaPreview();
+    playingPreviewExpansion();
     graphitePreview();
     previewProgress();
     interruptedPreviewExpansion();
