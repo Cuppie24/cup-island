@@ -37,12 +37,10 @@ struct SettingsState {
     std::string themeName, note, version, status, offer, problem;
     std::vector<std::string> keys, defaults;
     std::vector<SettingNotice> notices;
-    std::optional<NowPlaying> live;
     bool operator==(const SettingsState&) const = default;
 };
 
 namespace settings {
-std::optional<NowPlaying> previewMedia(const NowPlaying* media, Ms clockOrigin);
 enum class Kind
 {
     Box,
@@ -72,7 +70,6 @@ struct Mark {
     int style = 0;
     float value = 0;
     bool marquee = false;
-    std::shared_ptr<const ImageData> art;
     bool operator==(const Mark&) const = default;
 };
 
@@ -106,7 +103,6 @@ struct Scene {
     IslandState idleIsland;
     void layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDip = 1);
     void changeSession(bool start);
-    void syncMedia(const std::optional<NowPlaying>& live);
     void settingChanged(const SettingsState& next);
     bool reduced() const { return state.reducePreview || tokens().reducedMotion; }
     float position = 0, duration = 306.5f;
@@ -144,14 +140,12 @@ struct Scene {
     cup::Scene playerInput;
     int layoutKey = -1, previousGlass = 0;
     float mediaScale = 1;
-    NowPlaying sampleMedia() const;
     void prepareMusic();
     void drawPlayer(Vec2 centre, float scale, Color title, Color fill, Color accent, int glass, float reveal);
     Rect volumePill{}, volumeTrack{}, shuffleIcon{};
     Motion motion{};
     Rect from{}, to{};
     Ms started{}, revealDelay{};
-    std::optional<CoverTint> liveTint;
     std::string palette;
     GlowLook albumGlow{{0, 0, 0, 0}};
     bool albumApplied = false;

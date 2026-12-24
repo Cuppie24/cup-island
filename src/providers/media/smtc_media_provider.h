@@ -28,7 +28,6 @@ public:
     // `appVersion`: named to the lyrics service, as to GitHub (decision 180).
     SmtcMediaProvider(PostToUi postToUi, std::string appVersion) : post_(std::move(postToUi)), appVersion_(std::move(appVersion)) {}
 
-    std::function<void(const NowPlaying*)> onMediaChanged;
     const char* id() const override { return "media"; }
     void start(Host& host) override;
     void stop() override;

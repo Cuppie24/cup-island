@@ -45,10 +45,6 @@ const ImageData& SettingsPaint::image(int id)
 void SettingsPaint::picture(ID2D1DeviceContext* dc, const Mark& mark)
 {
     auto& bmp = bitmaps_[mark.style];
-    if (mark.art && (!bmp || mark.art != liveArt_)) {
-        bmp = upload(dc, *mark.art);
-        liveArt_ = mark.art;
-    }
     if (!bmp && mark.style == styleWallpaper) {
         static const auto mountains = [] {
             auto gray = image(306);

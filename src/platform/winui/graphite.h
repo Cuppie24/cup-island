@@ -120,6 +120,7 @@ struct Window
     ui::ScrollViewer scroll{nullptr};
     Stack panel{nullptr};
     Grid playerLayer{nullptr}, previousPlayer{nullptr};
+    void clearPlayerReveal();
     void revealPlayer();
     void syncMarquee();
     mc::SpriteVisual titleVisual{nullptr};

@@ -199,7 +199,6 @@ void Window::preview()
 
 void Window::updateMusicButton()
 {
-    show(music, !s.live);
     const auto text = scene.session ? "Stop music" : "Start music";
     const auto title = str(text);
     const bool changed = musicCaption.Text() != title;
@@ -222,7 +221,6 @@ void Window::updateMusicButton()
 
 void Window::playback(const std::string& id)
 {
-    if (s.live) return;
     if (id == "session") scene.changeSession(!scene.session);
     if (id == "play") scene.playing = !scene.playing;
     if (id == "mute") {
@@ -255,14 +253,19 @@ void Window::playback(const std::string& id)
     frame(true);
 }
 
+void Window::clearPlayerReveal()
+{
+    host::ElementCompositionPreview::GetElementVisual(playerLayer).Clip(nullptr);
+    previousPlayer.Children().Clear();
+    host::ElementCompositionPreview::SetElementChildVisual(previousPlayer, nullptr);
+}
+
 // Keep the last frame, including the independently updated waveform, behind
 // the live player. The wallpaper is opaque, so one circular clip suffices.
 void Window::revealPlayer()
 {
+    clearPlayerReveal();
     auto visual = host::ElementCompositionPreview::GetElementVisual(playerLayer);
-    visual.Clip(nullptr);
-    previousPlayer.Children().Clear();
-    host::ElementCompositionPreview::SetElementChildVisual(previousPlayer, nullptr);
     if (!motion() || !art.source || tokens().islandThemeDuration.count() <= 0) return;
     Image old;
     old.Stretch(media::Stretch::Fill);
@@ -317,12 +320,10 @@ void Window::frame(bool full)
         schedule();
         return;
     }
-    if (paintedOpen != scene.open) {
-        // A theme reveal retains the previous layout, including its separate
-        // scrolling title. Retire both layers before changing player shape.
-        host::ElementCompositionPreview::GetElementVisual(playerLayer).Clip(nullptr);
-        previousPlayer.Children().Clear();
-        host::ElementCompositionPreview::SetElementChildVisual(previousPlayer, nullptr);
+    // The outgoing frame and its clip are valid only at the original size.
+    const bool resized = scene.preview.width != size.x || scene.preview.height != size.y || paintedDpi != dpi;
+    if (resized || paintedOpen != scene.open) {
+        clearPlayerReveal();
         if (titleVisual) titleVisual.IsVisible(false);
         host::ElementCompositionPreview::SetElementChildVisual(playerLayer, nullptr);
         titleVisual = nullptr;
@@ -333,7 +334,7 @@ void Window::frame(bool full)
     auto previous = scene.track;
     try {
         if (std::exchange(volumeDirty, false)) audio.updateLevel(scene);
-        if (!s.live && scene.playing && !seeking) audio.tick(scene, time);
+        if (scene.playing && !seeking) audio.tick(scene, time);
     }
     catch (const winrt::hresult_error&) {
         audio.stop();
@@ -349,8 +350,8 @@ void Window::frame(bool full)
     if (bandOnly)
         scene.updatePlayback(time);
     else {
-        if (!s.live && s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
-        const bool switching = scene.changingTheme;
+        if (s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
+        const bool switching = scene.changingTheme && !resized;
         scene.layoutPanel(size, time, readWallClock(), dpi);
         if (switching) revealPlayer();
         syncMarquee();
