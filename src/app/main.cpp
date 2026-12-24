@@ -1251,14 +1251,18 @@ void displaysSettled()
     logWindows("screen back, drawn again");
 }
 
-// The gap above the revealed pill belongs to the desktop. We get no pointer
-// messages there, so recheck only while the cursor remains in that gap.
+// Only the desktop gap above a floating pill needs a timer: the island
+// gets no mouse messages while the pointer crosses that strip.
 void checkHandleLeave()
 {
     if (!g_state.handleHovered) return;
     POINT cursor{};
     if (g_state.peek && GetCursorPos(&cursor)) {
-        if (WindowFromPoint(cursor) == g_island.input) return; // back on the pill, normal leave tracking resumes
+        if (WindowFromPoint(cursor) == g_island.input) {
+            setTimer(TimerId::HandleGrace, std::nullopt);
+            trackPointerLeave(g_island.input);
+            return;
+        }
         Vec2 point{ static_cast<float>(cursor.x - g_render.left), static_cast<float>(cursor.y - g_render.top) };
         if (inHandleGrace(g_state, g_island.scene, point)) {
             setTimer(TimerId::HandleGrace, tokens().handleHideDelay);
@@ -1281,7 +1285,7 @@ void onTimer(TimerId id)
         // clock or time-zone change shows within a minute (decision 009).
         dispatch(readWallClock(), "timer");
     } else if (id == TimerId::HandleGrace) {
-        checkHandleLeave();
+        if (g_state.peek) checkHandleLeave(); // ignore a queued timer from a previous reveal
     } else if (id == TimerId::TokensReload) {
         Vec2 oldCanvas = tokens().canvas;
         if (!app::loadTokens(g_tokensFile, /* startup */ false)) return;
@@ -1411,6 +1415,12 @@ InteractionCallbacks pointerAndKeys(Seat seat)
         if (note()) return;
         At at(seat);
         app::menuRightClick(toLocal(g_island, point));
+    };
+    // A fast exit can miss WM_MOUSELEAVE as the line grows into the pill.
+    // Reconcile once after the input window reaches its final bounds.
+    if (seat == Seat::Island) callbacks.onMorphFinished = [] {
+        At at(Seat::Island);
+        if (g_state.peek) checkHandleLeave();
     };
     callbacks.onPointerLeft = [seat] {
         At at(seat);

@@ -110,6 +110,7 @@ void tickMorph(Layer& layer)
     if (t >= 1.0f) {
         morph.active = false;
         snap(layer, morph.toSize, morph.toOffset);
+        if (layer.callbacks.onMorphFinished) layer.callbacks.onMorphFinished();
         return;
     }
     // The renderer's keyframes are samples of this same curve (platform/spring_motion.h).
@@ -269,10 +270,7 @@ try {
         return 0;
 
     case WM_MOUSEMOVE:
-        if (!layer.trackingLeave) {
-            TRACKMOUSEEVENT track{ sizeof(track), TME_LEAVE, hwnd, 0 };
-            layer.trackingLeave = TrackMouseEvent(&track) != FALSE;
-        }
+        if (!layer.trackingLeave) trackPointerLeave(hwnd);
         call(layer.callbacks.onPointerMoved, pointFrom(layer, lParam), inside(hwnd, lParam));
         return 0;
 
@@ -447,6 +445,14 @@ void setRenderOrigin(HWND window, int renderLeft, int renderTop, std::optional<V
     layer->renderTop = renderTop;
     if (offset) layer->morph.active = false; // it's put there, not on its way
     snap(*layer, layer->morph.size, offset.value_or(layer->morph.offset));
+}
+
+void trackPointerLeave(HWND window)
+{
+    if (Layer* layer = layerOf(window)) {
+        TRACKMOUSEEVENT track{ sizeof(track), TME_LEAVE, window, 0 };
+        layer->trackingLeave = TrackMouseEvent(&track) != FALSE;
+    }
 }
 
 void followMorph(HWND window, Vec2 toSize, Vec2 toOffset, const SceneMotion& motion, bool snapTop)
