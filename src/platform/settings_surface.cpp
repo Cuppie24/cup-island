@@ -74,6 +74,12 @@ struct DirectPage {
             ui.focus = state.confirm ? "cancel" : "";
             ui.searching = false;
         }
+        if (state.live && !ui.state.live) {
+            media.stop();
+            ui.pressed.clear();
+            ui.focus.clear();
+        }
+        ui.syncMedia(state.live);
         ui.state = std::move(state);
         scale = dpi;
         top = title;
@@ -106,7 +112,7 @@ struct DirectPage {
     void render()
     {
         if (!initialized || !shown) return;
-        if (ui.page == 2 && ui.state.cover && !ui.tints[ui.track]) ui.tints[ui.track] = coverTint(layers.image(307 + ui.track));
+        if (!ui.state.live && ui.page == 2 && ui.state.cover && !ui.tints[ui.track]) ui.tints[ui.track] = coverTint(layers.image(307 + ui.track));
         ui.layout(size, currentTime());
         dirty = !layers.draw(ui);
         if (dirty) {
@@ -121,7 +127,7 @@ struct DirectPage {
     {
         ui.now = currentTime();
         ui.navigate(page);
-        if (page != 1 && page != 2 && ui.playing) {
+        if (!ui.state.live && page != 1 && page != 2 && ui.playing) {
             ui.playing = false;
             audio();
         }
@@ -132,7 +138,7 @@ struct DirectPage {
         if (id.empty()) return;
         if (id == "search" || id == "clear") {
             if (ui.state.record >= 0) act("cancel");
-            if (ui.playing) {
+            if (!ui.state.live && ui.playing) {
                 ui.playing = false;
                 audio();
             }
@@ -149,6 +155,7 @@ struct DirectPage {
         else if (id == "collapse") ui.expand(false);
         else if (id == "expand") ui.expand(!ui.open);
         else if (id == "play" || id == "mute" || id == "prev" || id == "next" || id == "repeat" || id == "shuffle") {
+            if (ui.state.live) return;
             if (id == "play") ui.playing = !ui.playing;
             if (id == "mute") ui.muted = !ui.muted;
             if (id == "repeat") ui.repeat = !ui.repeat;
@@ -250,7 +257,7 @@ struct DirectPage {
             }
             const auto now = currentTime();
             auto previousTrack = ui.track;
-            if (ui.playing && ui.pressed != "seek") {
+            if (!ui.state.live && ui.playing && ui.pressed != "seek") {
                 try {
                     media.tick(ui, now);
                 }
@@ -404,7 +411,7 @@ void SettingsSurface::visible(bool shown)
     else {
         page.schedule(false);
         page.pendingDrag.reset();
-        page.ui.playing = false;
+        if (!page.ui.state.live) page.ui.playing = false;
         page.media.stop();
     }
 }

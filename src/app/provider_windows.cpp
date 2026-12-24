@@ -75,6 +75,7 @@ struct Shown {
 
 WindowHooks g_hooks;
 std::map<WindowKey, std::unique_ptr<Shown>> g_shown;
+std::optional<NowPlaying> g_settingsMedia;
 Places g_places;
 bool g_placesRead = false;
 bool g_syncQueued = false;
@@ -196,6 +197,7 @@ void relayout(Shown& s)
         chrome.content.title = w->content.title;
         s.scene = windowLayout(chrome, s.window->clientSize(), 0, now, g_hooks.measure, nullptr, maximized);
         auto data = g_hooks.settingsState(pale(windowColours().islandColor));
+        data.live = g_settingsMedia;
         data.confirm = bool(w->dialog);
         s.settings->sync(static_cast<int>(s.scene.titleBar.height), std::move(data));
         WindowColours colours;
@@ -890,6 +892,15 @@ void syncWindows()
     auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
     auto apply = [] { guarded("updating windows", applyWindows); };
     if (!queue || !queue.TryEnqueue(apply)) apply(); // no queue (shutting down): now
+}
+
+void setSettingsMedia(const NowPlaying* media, Ms clockOrigin)
+{
+    auto next = settings::previewMedia(media, clockOrigin);
+    if (next == g_settingsMedia) return;
+    g_settingsMedia = std::move(next);
+    if (auto* window = find({kSettingsPanelId, kSettingsWindowId}); window && window->settings)
+        guarded("updating Settings media", [&] { relayout(*window); });
 }
 
 void refreshWindows()

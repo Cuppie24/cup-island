@@ -131,7 +131,8 @@ void Window::preview()
 
 void Window::playback(const std::string& id)
 {
-    if (id == "session") scene.changeSession(!scene.session);
+    if (s.live) return;
+    if (id == "session") scene.changeSession(!scene.playing);
     if (id == "play") scene.playing = !scene.playing;
     if (id == "mute") scene.muted = !scene.muted;
     if (id == "repeat") scene.repeat = !scene.repeat;
@@ -176,8 +177,17 @@ void Window::frame(bool full)
         schedule();
         return;
     }
+    if (paintedOpen != scene.open) {
+        // Replace both XAML surfaces together. In particular, the compact
+        // title must not survive on the wallpaper above a floating card.
+        full = true;
+        art = {};
+        strip = {};
+        band.Source(nullptr);
+        paintedDpi = 0;
+    }
     auto previous = scene.track;
-    if (scene.playing && !seeking) {
+    if (!s.live && scene.playing && !seeking) {
         try {
             audio.tick(scene, time);
         }
@@ -195,7 +205,7 @@ void Window::frame(bool full)
     if (bandOnly)
         scene.updatePlayback(time);
     else {
-        if (s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
+        if (!s.live && s.cover && scene.session && !scene.tints[scene.track]) scene.tints[scene.track] = coverTint(paint.image(307 + scene.track));
         scene.layoutPanel(size, time, readWallClock(), dpi);
         // A changing hit target or seek position does not necessarily change
         // the artwork. The two spans exclude the independent playback strip.
@@ -207,6 +217,7 @@ void Window::frame(bool full)
             art.draw(device, paint, picture, scene, Part::Preview, dpi);
             for (size_t i = 0; i < ranges.size(); ++i) painted[i].assign(ranges[i].begin(), ranges[i].end());
             paintedDpi = dpi;
+            paintedOpen = scene.open;
         }
     }
     auto r = scene.slice(Part::Playback).frame;

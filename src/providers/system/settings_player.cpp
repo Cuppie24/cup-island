@@ -28,8 +28,25 @@ float barHeight(std::size_t i, Ms now, float width, float height, bool playing)
 }
 } // namespace
 
+NowPlaying Scene::sampleMedia() const
+{
+    return {.title = track ? "The Entertainer" : "House of the Rising Sun",
+            .artist = track ? "Scott Joplin" : "HoliznaCC0",
+            .source = track ? "Frog Legs · Ragtime Era Favorites" : "Free Music Archive",
+            .timeline = {.position = Ms{int(position * 1000)}, .duration = Ms{int(duration * 1000)}, .playing = playing},
+            .canSeek = true,
+            .canShuffle = true,
+            .shuffle = shuffle,
+            .canRepeat = true,
+            .repeat = repeat ? Repeat::One : Repeat::Off,
+            .lyricsOn = false,
+            .lyricsMissing = true,
+            .volume = .45f,
+            .muted = muted};
+}
+
 // The same content, row layout and tab slots as the desktop player. No
-// registered providers, SMTC sessions, desktop state or global token swaps.
+// registered providers or global token swaps are needed for the preview.
 void Scene::prepareMusic()
 {
     const auto& t = tokens();
@@ -38,21 +55,12 @@ void Scene::prepareMusic()
     });
     int key = 128 * session + track + 2 * playing + 4 * muted + 8 * shuffle + 16 * repeat + 32 * pale + 64 * state.wave;
     if (layoutKey == key && music[1].size.x == t.expandedSize.x) return;
-    NowPlaying media{.title = track ? "The Entertainer" : "House of the Rising Sun",
-                     .artist = track ? "Scott Joplin" : "HoliznaCC0",
-                     .source = track ? "Frog Legs · Ragtime Era Favorites" : "Free Music Archive",
-                     .timeline = {.position = Ms{int(position * 1000)}, .duration = Ms{int(duration * 1000)}, .playing = playing},
-                     .canSeek = true,
-                     .canShuffle = true,
-                     .shuffle = shuffle,
-                     .canRepeat = true,
-                     .repeat = repeat ? Repeat::One : Repeat::Off,
-                     .lyricsOn = false,
-                     .lyricsMissing = true,
-                     .volume = .45f,
-                     .muted = muted};
     IslandState island;
-    if (session) island = reduce({}, ActivityStarted{{.id = "music", .content = nowPlayingContent(media)}}, Ms{});
+    if (session) {
+        auto content = state.live ? nowPlayingContent(*state.live) : nowPlayingContent(sampleMedia());
+        liveTint = content.tint;
+        island = reduce({}, ActivityStarted{{.id = "music", .content = std::move(content)}}, Ms{});
+    }
     island.musicWave = state.wave;
     island.panels = {{.id = "music", .content = nothingPlayingContent(), .icon = Glyph::Music},
                      {.id = "timer", .content = {.expandedCenter = {row({Icon{Glyph::Timer}})}}, .icon = Glyph::Timer},
@@ -69,7 +77,7 @@ void Scene::prepareMusic()
     layoutKey = key;
 }
 
-void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color accent, bool glass, float reveal)
+void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color accent, float shine, float reveal)
 {
     auto& player = music[open ? 1 : 0];
     const auto& t = tokens();
@@ -90,16 +98,16 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
         }
         if (const auto* b = std::get_if<Button>(&e.item)) {
             auto id = previewAction(*b);
-            bool lit = b->on.value_or(false) || (id == "mute" && muted);
+            bool lit = b->on.value_or(false) || (id == "mute" && (state.live ? state.live->muted : muted));
             bool hot = !id.empty() && hover == id;
             float radius = e.cornerRadius * k;
             if (b->primary || lit || hot) box(r, b->primary ? fg : alpha(accent, (lit ? .25f : .14f) * reveal), radius);
-            if (glass && !b->primary && buttonShines(*b, lit || hot))
-                marks.push_back({Kind::Shine, r, alpha(fg, t.glassLiquidShineOpacity), radius});
+            if (shine > 0 && !b->primary && buttonShines(*b, lit || hot))
+                marks.push_back({Kind::Shine, r, alpha(fg, t.glassLiquidShineOpacity * shine), radius});
             float font = b->primary ? primaryGlyphOf(*b) : b->large ? t.largeButtonGlyphSize : t.buttonGlyphSize;
             Color ink = b->primary ? alpha(fill, reveal) : alpha(fg, !b->enabled ? .32f : lit ? .96f : .76f);
             marks.push_back({Kind::CardGlyph, r, ink, font * k, {}, int(b->glyph), b->primary ? 1.f : 0.f});
-            if (reveal > .5f) target(hitBox, id);
+            if (!state.live && reveal > .5f) target(hitBox, id);
         }
         else if (const auto* g = std::get_if<Icon>(&e.item)) {
             bool selected = g->glyph == Glyph::Music && e.key.starts_with("tab/");
@@ -110,7 +118,11 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
             if (g->glyph == Glyph::Moon || g->glyph == Glyph::Sun) target(slot, panelOnly ? "islandTheme" : "window");
         }
         else if (std::holds_alternative<Image>(e.item)) {
-            marks.push_back({Kind::Picture, r, alpha({}, reveal), e.cornerRadius * k, {}, 307 + track});
+            if (state.live && !state.live->art)
+                marks.push_back({Kind::CardGlyph, r, fg, t.iconSize * k, {}, int(Glyph::Music)});
+            else
+                marks.push_back({Kind::Picture, r, alpha({}, reveal), e.cornerRadius * k, {}, state.live ? 0 : 307 + track,
+                                 0, state.live ? state.live->art : nullptr});
         }
         else if (const auto* label = std::get_if<Text>(&e.item)) {
             if (session && (e.ticking || e.key.starts_with("expandedBottom/bar/"))) {
@@ -123,7 +135,7 @@ void Scene::drawPlayer(Vec2 centre, float k, Color title, Color fill, Color acce
         }
         else if (auto* bar = std::get_if<Progress>(&e.item); bar && e.key.starts_with("expandedBottom/bar/")) {
             seek = r;
-            if (reveal > .5f) target(hitBox, "seek");
+            if (!state.live && reveal > .5f) target(hitBox, "seek");
         }
         else if (std::holds_alternative<Waveform>(e.item)) {
             playback = r;
@@ -159,9 +171,11 @@ void Scene::updatePlayback(Ms time)
     if (playback.width <= 0) return;
     now = time;
     if (open) {
-        auto elapsed = Ms{int(position * 1000)};
+        const auto elapsed = state.live ? state.live->timeline.positionAt(time) : Ms{int(position * 1000)};
+        const auto total = state.live ? state.live->timeline.duration : Ms{int(duration * 1000)};
+        if (state.live) position = elapsed.count() / 1000.f;
         marks[firstPlayback].text = formatDuration(elapsed);
-        marks[firstPlayback + 1].text = "-" + formatDuration(Ms{int(duration * 1000)} - elapsed);
+        marks[firstPlayback + 1].text = "-" + formatDuration(total - elapsed);
         auto& wave = marks[firstPlayback + 3];
         wave.rect.width = seek.width * std::clamp(position / duration, 0.f, 1.f);
         wave.style = wave.value > 0 ? int((time % std::max(Ms{1}, tokens().progressWavePeriod)).count()) : 0;

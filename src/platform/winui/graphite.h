@@ -114,6 +114,7 @@ struct Window
     Surface art, strip;
     std::array<std::vector<settings::Mark>, 2> painted;
     float paintedDpi = 0;
+    bool paintedOpen = true;
     std::array<StyleSample, 3> samples;
     winrt::event_token rendering{};
     bool previewDirty = false;

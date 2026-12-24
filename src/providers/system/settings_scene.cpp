@@ -127,7 +127,7 @@ void Scene::navigate(int index)
     constexpr Ms duration{185};
     tweens["arrival"] = {10, 0, now, duration};
     if (!keepPlayer) {
-        open = true;
+        expand(true);
         from = to = {};
         tweens["playerArrival"] = tweens["arrival"];
     }
@@ -279,7 +279,7 @@ void Scene::layout(Vec2 size, Ms time)
             box(r, row, 13);
             marks.push_back({Kind::Picture, {left + 5, y + 5, cw - 10, 96}, white, 10, {}, 306});
             float width = std::lerp(65.f, cw - 46, a), f = i == 0 ? 0.f : i == 1 ? 1.f : a;
-            marks.push_back({Kind::Lens,
+            marks.push_back({Kind::Silhouette,
                              {left + (cw - width) / 2, y + 5 + float(s.gap) * .68f * f, width, 16 + 47 * a},
                              {8, 12, 21},
                              6 + 5 * a,

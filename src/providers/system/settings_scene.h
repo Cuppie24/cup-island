@@ -1,5 +1,6 @@
 #pragma once
 #include "core/motion.h"
+#include "providers/media/now_playing.h"
 
 #include <array>
 #include <map>
@@ -30,10 +31,12 @@ struct SettingsState {
     std::string themeName, note, version, status, offer, problem;
     std::vector<std::string> keys, defaults;
     std::vector<SettingNotice> notices;
+    std::optional<NowPlaying> live;
     bool operator==(const SettingsState&) const = default;
 };
 
 namespace settings {
+std::optional<NowPlaying> previewMedia(const NowPlaying* media, Ms clockOrigin);
 enum class Kind
 {
     Box,
@@ -45,6 +48,7 @@ enum class Kind
     Picture,
     Clip,
     EndClip,
+    Silhouette,
     Lens,
     Glow,
     CardGlyph,
@@ -60,6 +64,7 @@ struct Mark {
     std::string text;
     int style = 0;
     float value = 0;
+    std::shared_ptr<const ImageData> art;
     bool operator==(const Mark&) const = default;
 };
 
@@ -92,14 +97,14 @@ struct Scene {
     SettingsState state;
     int page = 1, track = 0;
     bool open = true, playing = false, muted = false, repeat = false, shuffle = false;
-    // A stopped session is distinct from pausing a track. The WinUI client
-    // starts with no session. The old standalone player starts paused.
+    // The sample starts paused. Explicitly stopping it previews the idle island.
     bool session = true, panelOnly = false;
     bool moving = false, searching = false;
     std::optional<Vec2> pointer;
     IslandState idleIsland;
     void layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDip = 1);
     void changeSession(bool start);
+    void syncMedia(const std::optional<NowPlaying>& live);
     void settingChanged(const SettingsState& next);
     bool reduced() const { return state.reducePreview || tokens().reducedMotion; }
     float scroll = 0, limit = 0, position = 90, duration = 306.5f;
@@ -139,11 +144,13 @@ struct Scene {
     std::array<cup::Scene, 3> music;
     int layoutKey = -1, previousGlass = 0;
     float mediaScale = 1;
+    NowPlaying sampleMedia() const;
     void prepareMusic();
-    void drawPlayer(Vec2 centre, float scale, Color title, Color fill, Color accent, bool glass, float reveal);
+    void drawPlayer(Vec2 centre, float scale, Color title, Color fill, Color accent, float shine, float reveal);
     Motion motion{};
     Rect from{}, to{};
     Ms started{}, revealDelay{};
+    std::optional<CoverTint> liveTint;
     std::string palette;
     Color album{}, progress{}, base{};
 };

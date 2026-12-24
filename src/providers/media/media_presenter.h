@@ -7,6 +7,7 @@
 #include "providers/lyrics/lyrics_lookup.h"
 #include "providers/media/now_playing.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -23,6 +24,8 @@ public:
     // `lyrics`: how to ask for a song's lyrics (decision 180); none: no lyrics line.
     explicit MediaPresenter(Host& host, LyricsLookup::Fetch lyrics = {});
 
+    // Mirrors the selected session after timeline filtering and session-gap handling.
+    std::function<void(const NowPlaying*)> onMediaChanged;
     void start(); // publishes media's panel: its page-row icon and card, there even when nothing plays (decision 165)
     void stop();  // ends what's shown, removes the panel
 

@@ -41,6 +41,10 @@ const ImageData& SettingsPaint::image(int id)
 void SettingsPaint::picture(ID2D1DeviceContext* dc, const Mark& mark)
 {
     auto& bmp = bitmaps_[mark.style];
+    if (mark.art && (!bmp || mark.art != liveArt_)) {
+        bmp = upload(dc, *mark.art);
+        liveArt_ = mark.art;
+    }
     if (!bmp && mark.style == styleWallpaper) {
         auto mountains = image(306);
         auto& pixels = mountains.bgra;
@@ -218,9 +222,12 @@ void SettingsPaint::draw(ID2D1DeviceContext* dc, const settings::Scene& page, fl
                 }
                 dc->SetTransform(previous);
             }
+            if (m.kind == Kind::Silhouette) dc->FillGeometry(outline(r, m.size, m.value).get(), brush.get());
             if (m.kind == Kind::Lens) {
                 if (m.style) lens(dc, m, page.preview, page.previewScale);
-                dc->FillGeometry(outline(r, m.size, m.value).get(), brush.get());
+                // The island clip already supplies the antialiased outline.
+                // A second rounded fill leaves glass visible at opaque edges.
+                dc->FillRectangle(bounds(page.preview), brush.get());
             }
             if (m.kind == Kind::Glow || m.kind == Kind::Shine) {
                 bool glow = m.kind == Kind::Glow;

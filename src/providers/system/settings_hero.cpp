@@ -18,7 +18,13 @@ Color pick(const std::vector<ThemeColor>& colors, const char* name, Color fallba
 
 void Scene::expand(bool expanded)
 {
+    if (open == expanded) return;
     open = expanded;
+    // A timer can fire before layout. The pill's waveform and the card's
+    // timeline have different marks, so neither can reuse the other's strip.
+    playback = {};
+    slice(Part::Playback) = {};
+    moving = true;
 }
 
 void Scene::hero(Rect r)
@@ -82,14 +88,15 @@ void Scene::hero(Rect r)
             title = pick(theme.colors, "titleTextColor", light ? Color{25, 32, 45} : Color{});
             break;
         }
-    const bool cover = (panelOnly ? playing && page != 1 : page == 2) && s.cover && (open || s.compact) && tints[track];
+    const auto& tintSource = state.live ? liveTint : tints[track];
+    const bool cover = (panelOnly ? playing && page != 1 : page == 2) && s.cover && (open || s.compact) && tintSource;
     if (cover) {
         std::string key = s.themeName + std::to_string(track) + (open ? "card" : "pill");
         if (key != palette) {
             palette = key;
             Tokens themed = t;
             themed.islandColor = fill;
-            auto colors = islandCoverColors(*tints[track], themed, Tokens{});
+            auto colors = islandCoverColors(*tintSource, themed, Tokens{});
             album = pick(colors, open ? "islandCardGlowColor" : "islandGlowColor", glow);
             base = pick(colors, "islandColor", fill);
             progress = pick(colors, "liveColor", accent);
@@ -109,7 +116,11 @@ void Scene::hero(Rect r)
     glow = fade("glow", glow);
     int glass = light ? 0 : s.glass == 2 && !open ? 1 : s.glass;
     float tint = s.opacity == 0 ? t.glassDenseOpacity : s.opacity == 1 ? t.glassOpacity : t.glassClearOpacity;
-    float opacity = animate("opacityValue", glass ? tint : 1.f, 205);
+    constexpr int glassFadeMs = 205;
+    float opacity = animate("opacityValue", glass ? tint : 1.f, glassFadeMs);
+    // The backdrop stays until the fill is opaque. Its diagonal reflections
+    // must fade independently or the bottom-right highlight snaps off.
+    float shine = animate("glassShine", glass ? 1.f : 0.f, glassFadeMs);
     // Keep the existing backdrop until the opaque theme fill covers it.
     // Dropping the blur first exposes bare wallpaper on the first frame.
     if (!glass && opacity < 1.f && !player.handle) glass = previousGlass;
@@ -136,7 +147,7 @@ void Scene::hero(Rect r)
         float gh = std::min(body.height, (open ? t.glassCardGlowHeight : t.glassGlowHeight) * k);
         marks.push_back({Kind::Glow, {body.x, body.y + body.height - gh, body.width, gh}, glow});
     }
-    if (glass == 1) marks.push_back({Kind::Shine, skin, alpha(title, .28f), radius, {}, 0, ear});
+    if (glass == 1) marks.push_back({Kind::Shine, skin, alpha(title, .28f * shine), radius, {}, 0, ear});
     Rect hit = body;
     if (player.handle) { hit.height += 2 * (hit.y - r.y); hit.y = r.y; }
     target(hit, "expand");
@@ -144,7 +155,7 @@ void Scene::hero(Rect r)
                        ? std::clamp(float((now - started - revealDelay).count()) / std::max(1.f, float(t.contentFadeDuration.count())), 0.f, 1.f)
                        : 1;
     if (reveal < 1) moving = true;
-    if (reveal > 0) drawPlayer({cx, top}, k, title, fill, accent, glass != 0, reveal);
+    if (reveal > 0) drawPlayer({cx, top}, k, title, fill, accent, glass ? shine : 0.f, reveal);
     marks.push_back({Kind::EndClip});
     marks.push_back({Kind::EndClip});
 }

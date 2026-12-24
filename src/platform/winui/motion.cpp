@@ -71,7 +71,7 @@ void Window::stylePreview(int style, float progress)
     using enum settings::Kind;
     Rect frame{0, 0, 168, 96};
     tile.marks = {{Picture, frame, {}, 9, {}, SettingsPaint::styleWallpaper},
-                  {Lens, body, {22, 22, 23}, 7 + 3 * progress, {}, 0, 5 * (1 - floating)}};
+                  {Silhouette, body, {22, 22, 23}, 7 + 3 * progress, {}, 0, 5 * (1 - floating)}};
     tile.slice(settings::Part::Preview) = {frame, 0, 2};
     sample.art.draw(device, paint, sample.image, tile, settings::Part::Preview, dpi);
 

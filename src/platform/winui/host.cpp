@@ -126,7 +126,6 @@ Window::Window(HWND hwnd, GraphicsDevice& graphics, wuc::ContainerVisual const& 
             e.Handled(true);
         }
     });
-    scene.changeSession(false);
     try {
         source.Initialize(GetWindowIdFromWindow(parent));
         source.Content(stage);
@@ -202,7 +201,10 @@ void Window::visible(bool value)
     }
     else {
         source.SiteBridge().Hide();
-        scene.playing = false;
+        if (!s.live && scene.playing) {
+            scene.playing = false;
+            update();
+        }
         audio.stop();
         schedule();
     }
@@ -278,6 +280,11 @@ void Window::sync(int top, SettingsState next)
         if (resized) requestPreview();
         return;
     }
+    if (next.live && !s.live) {
+        audio.stop();
+        seeking = false;
+        down.clear();
+    }
     scene.settingChanged(next);
     if (!ready || theme) {
         ready = true;
@@ -338,9 +345,11 @@ void Window::run(std::string message)
         message == "shuffle")
         return playback(message);
     if (message == "resetPreview") {
-        scene.changeSession(false);
+        if (!s.live) {
+            scene.changeSession(false);
+            scene.duration = 306.504f;
+        }
         scene.track = 0;
-        scene.duration = 306.504f;
         scene.muted = scene.repeat = scene.shuffle = false;
         if (s.reducePreview) act("reduce:0");
         audio.stop();

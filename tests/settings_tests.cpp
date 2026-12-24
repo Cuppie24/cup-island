@@ -371,6 +371,51 @@ void settingsFrames()
     setTokens(saved);
 }
 
+void liveMediaPreview()
+{
+    settings::Scene page;
+    page.changeSession(false);
+    page.state.reducePreview = true;
+    auto draw = [&](int ms) { page.layoutPanel({390,624}, Ms{ms}, {Ms{12*3600000+34*60000+ms},true}); };
+    auto text = [&](std::string_view value) {
+        return std::count_if(page.marks.begin(), page.marks.end(), [&](const auto& m){ return m.text == value; });
+    };
+    auto action = [&](std::string_view id) {
+        return std::any_of(page.targets.begin(),page.targets.end(),[&](const auto& t){ return t.action==id; });
+    };
+    NowPlaying live{.title = "Live track", .artist = "Artist", .source = "Player",
+                    .art = std::make_shared<ImageData>(ImageData{1, 1, {32, 64, 96, 255}}),
+                    .timeline = {.position = Ms{5000}, .duration = Ms{60000}, .anchoredAt = Ms{100}, .rate = 2, .playing = true}};
+    page.syncMedia(settings::previewMedia(&live, Ms{1000}));
+    draw(2100);
+    expect(text("Live track") && text("Artist") && text("Player") && !action("play") && !action("seek"),
+           "Settings mirrors the active session without routing preview controls to it");
+    expect(page.position == 7 && std::any_of(page.marks.begin(), page.marks.end(), [&](const auto& m) { return m.art == live.art; }),
+           "Settings shows live artwork and progress on the preview clock");
+    page.updatePlayback(Ms{3100});
+    expect(page.position == 9, "live playback advances between session updates");
+    live.title = "Live stream";
+    live.art.reset();
+    live.timeline.duration = Ms{};
+    page.syncMedia(settings::previewMedia(&live, Ms{1000}));
+    draw(3200);
+    expect(text("Live stream") && !text("Live track") && !page.seek.width &&
+           std::none_of(page.marks.begin(), page.marks.end(), [](const auto& m) { return m.art || m.style == 307; }),
+           "a stream replaces the cached track without a stale cover or timeline");
+    live.timeline.playing = false;
+    page.syncMedia(settings::previewMedia(&live, Ms{1000}));
+    draw(3300);
+    expect(!page.playing && text("House of the Rising Sun") && action("play") && action("seek"),
+           "pausing restores the interactive sample without starting its audio");
+    live.timeline.playing = true;
+    page.syncMedia(settings::previewMedia(&live, Ms{}));
+    page.layout({806, 510}, Ms{3400});
+    expect(text("Live stream"), "standalone Settings shows the same active session");
+    page.syncMedia(settings::previewMedia(nullptr, Ms{}));
+    page.layout({806, 510}, Ms{3500});
+    expect(text("House of the Rising Sun"), "ending the session restores the standalone sample");
+}
+
 void graphitePreview()
 {
     settings::Scene page;
@@ -482,6 +527,73 @@ void graphitePreview()
     page.state.reducePreview = true;
     draw(8100);
     expect(!page.needsFrames(), "WinUI: reduced motion still allows a static player to sleep");
+}
+
+void previewThemeFade()
+{
+    const auto saved = tokens();
+    auto themed = saved;
+    themed.themes = {{.name = "Graphite"}, {.name = "Paper", .island = {246, 246, 248}, .light = true}};
+    setTokens(themed);
+    for (int glass : {1, 2}) {
+        settings::Scene page;
+        page.state.themeName = "Graphite";
+        page.state.glass = glass;
+        page.state.style = 1;
+        auto shine = [&](int time) {
+            page.layoutPanel({440, 640}, Ms{time}, {});
+            int brightest = 0;
+            for (const auto& mark : page.marks)
+                if (mark.kind == settings::Kind::Shine) brightest = std::max(brightest, int(mark.color.a));
+            return brightest;
+        };
+        const int initial = shine(0);
+        auto next = page.state;
+        next.themeName = "Paper";
+        page.settingChanged(next);
+        expect(initial > 0 && shine(10) == initial, "theme change begins at the existing glass highlight");
+        const int middle = shine(110);
+        const int last = shine(214);
+        expect(middle > 0 && middle < initial && last <= 1 && shine(215) == 0,
+               "glass highlights fade out before the last frame of the light theme");
+        next.themeName = "Graphite";
+        page.settingChanged(next);
+        expect(shine(300) == 0 && shine(505) == initial, "restoring glass fades highlights back in");
+    }
+    setTokens(saved);
+}
+
+void playingPreviewExpansion()
+{
+    using settings::Part;
+    settings::Scene page;
+    page.state.style = 2;
+    page.changeSession(true);
+    page.expand(false);
+    auto draw = [&](int ms) { page.layoutPanel({440, 640}, Ms{ms}, {}); };
+    auto hasPillTitle = [&] {
+        return std::any_of(page.marks.begin(), page.marks.end(), [](const auto& m) {
+            return m.kind == settings::Kind::CardText && m.text.starts_with("House of the Rising Sun - ");
+        });
+    };
+    draw(0);
+    draw(1500);
+    expect(hasPillTitle() && page.slice(Part::Playback).frame.width > 0, "playing pill has a title and independent waveform");
+    page.expand(true);
+    expect(!page.slice(Part::Playback).frame.width && !page.playback.width,
+           "expansion invalidates the compact playback strip before the next timer tick");
+    draw(1510);
+    page.expand(false);
+    draw(1590);
+    page.expand(true);
+    for (int ms = 1600; ms <= 3200; ms += 16) {
+        draw(ms);
+        expect(!hasPillTitle(), "an interrupted expansion never paints the compact title over the card");
+    }
+    page.updatePlayback(Ms{3250});
+    expect(!hasPillTitle() && std::count_if(page.marks.begin(), page.marks.end(), [](const auto& m) {
+        return m.kind == settings::Kind::CardText && m.text == "House of the Rising Sun";
+    }) == 1, "expanded playback paints the card title once");
 }
 
 void interruptedPreviewExpansion()
@@ -740,7 +852,10 @@ void runSettingsTests()
     interactiveSettings();
     nativeScene();
     settingsFrames();
+    liveMediaPreview();
     graphitePreview();
+    previewThemeFade();
+    playingPreviewExpansion();
     interruptedPreviewExpansion();
     sharedSettingsPreview();
     previewRefraction();
