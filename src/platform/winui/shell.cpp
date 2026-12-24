@@ -1,4 +1,5 @@
 #include "platform/winui/graphite.h"
+#include "platform/theme_reveal.h"
 #include <cmath>
 
 namespace cup::platform::graphite
@@ -45,7 +46,7 @@ void Window::selectTab(bool animate)
     for (int i = 0; i < 6; ++i) {
         const bool active = i == scene.page;
         auto caption = tabs[i].Content().as<Stack>().Children().GetAt(0).as<Label>();
-        caption.Foreground(brush(active ? colors.ink : colors.sub));
+        caption.Foreground(brush(active || tabs[i].IsPointerOver() ? colors.ink : colors.sub));
         if (active) {
             // Resize the same highlight on the same timeline as its slide.
             x::Vector3Transition transition{nullptr};
@@ -63,7 +64,6 @@ void Window::selectTab(bool animate)
 
 void Window::build(bool reveal)
 {
-    const bool restoreFocus = mode && mode.FocusState() == x::FocusState::Keyboard;
     auto y = scroll ? scroll.VerticalOffset() : 0;
     while (stage.Children().Size() > 1) stage.Children().RemoveAt(0);
     if (!reveal)
@@ -79,19 +79,11 @@ void Window::build(bool reveal)
     root.Background(brush(colors.paper));
     rowHeight(root, 56);
     rowHeight(root, -1);
-    // Keep the name and switch together even when the tabs need to shrink.
     constexpr double contentWidth = 1200;
-    auto header = columns({0, 0, -1}, 8);
+    auto header = columns({0, -1}, 8);
     header.MaxWidth(contentWidth);
     header.Margin({14, 0, 14, 0});
     add(header, brand(colors));
-    mode = button("Window theme", {}, true);
-    mode.Width(34);
-    mode.Height(34);
-    mode.Padding({});
-    mode.BorderThickness({});
-    themeMenu();
-    add(header, mode, 1);
     Grid nav;
     nav.VerticalAlignment(V::Center);
     selection = ui::Border();
@@ -109,7 +101,12 @@ void Window::build(bool reveal)
         tab.Height(34);
         tab.Width(widths[i]);
         auto title = horizontal(6);
-        title.Children().Append(label(pages[i], colors.sub, 13, 600));
+        auto caption = label(pages[i], colors.sub, 13, 600);
+        title.Children().Append(caption);
+        tab.RegisterPropertyChangedCallback(ui::Primitives::ButtonBase::IsPointerOverProperty(),
+                                           [this, life = alive, i, caption, palette = colors](x::DependencyObject const& sender, auto&&) {
+            if (*life) caption.Foreground(brush(i == scene.page || sender.as<Button>().IsPointerOver() ? palette.ink : palette.sub));
+        });
         auto dot = ui::Border();
         dot.Width(7);
         dot.Height(7);
@@ -127,8 +124,18 @@ void Window::build(bool reveal)
     bar.HorizontalAlignment(H::Right);
     bar.MaxHeight(34);
     bar.Child(nav);
-    add(header, bar, 2);
+    add(header, bar, 1);
     add(root, header);
+    // Anchor the flyout directly below the native caption button, outside the centred header.
+    themeAnchor = ui::Border();
+    themeAnchor.HorizontalAlignment(H::Left);
+    themeAnchor.VerticalAlignment(V::Top);
+    themeAnchor.Width(1);
+    themeAnchor.Height(1);
+    themeAnchor.Margin({themeCentre().X, 0, 0, 0});
+    themeAnchor.IsHitTestVisible(false);
+    add(root, themeAnchor);
+    themeMenu();
     auto body = columns({220, -1}, 24);
     previewColumn = body.ColumnDefinitions().GetAt(0);
     previewColumn.MinWidth(previewWidth);
@@ -155,26 +162,18 @@ void Window::build(bool reveal)
         }
     });
     add(root, body, 0, 1);
-    toast = label("", 0xffffff, 13, 500);
-    toast.HorizontalAlignment(H::Center);
-    toast.VerticalAlignment(V::Bottom);
-    auto box = ui::Border();
-    box.Background(brush(0x39393b));
-    box.CornerRadius({9, 9, 9, 9});
-    box.HorizontalAlignment(H::Center);
-    box.VerticalAlignment(V::Bottom);
-    box.IsHitTestVisible(false);
-    toast.Padding({16, 10, 16, 10});
-    box.Child(toast);
-    box.Margin({0, 0, 0, 20});
-    show(toast, false);
-    add(root, box, 0, 1);
+    toastTargets.clear();
+    toastCanvas = ui::Canvas();
+    Grid::SetRowSpan(toastCanvas, 2);
+    add(root, toastCanvas);
+    cached = {};
+    for (auto& sample : samples) sample = {};
+    hideKeys = nullptr;
     refreshPanel();
     update();
     selectTab(false);
     add(stage, root);
     root.UpdateLayout();
-    if (restoreFocus) mode.Focus(x::FocusState::Keyboard);
     if (y > 0) scroll.ChangeView(nullptr, winrt::box_value(y).as<wf::IReference<double>>(), nullptr, true);
     if (!reveal) {
         act("page:" + std::to_string(scene.page));
@@ -182,28 +181,9 @@ void Window::build(bool reveal)
     }
     // Both roots share the preview image. Only the incoming palette is clipped.
     auto visual = host::ElementCompositionPreview::GetElementVisual(root);
-    auto c = visual.Compositor();
-    auto circle = c.CreateEllipseGeometry();
-    const auto centre = wf::Point{float(mode.ActualWidth()) / 2, float(mode.ActualHeight()) / 2};
-    auto p = mode.TransformToVisual(root).TransformPoint(centre);
-    float r = std::hypot(std::max(p.X, float(root.ActualWidth()) - p.X), std::max(p.Y, float(root.ActualHeight()) - p.Y)) + 1;
-    circle.Center({p.X, p.Y});
-    circle.Radius({r, r});
-    visual.Clip(c.CreateGeometricClip(circle));
-    auto grow = c.CreateVector2KeyFrameAnimation();
-    constexpr auto duration = 420ms;
-    auto ease = c.CreateCubicBezierEasingFunction({.22f, .65f}, {.28f, 1});
-    grow.Duration(duration);
-    grow.InsertKeyFrame(0, {0, 0});
-    grow.InsertKeyFrame(1, {r, r}, ease);
-    circle.StartAnimation(L"Radius", grow);
-    // Keep the hover surface stationary as the new symbol fades in.
-    auto fade = c.CreateScalarKeyFrameAnimation();
-    fade.InsertKeyFrame(0, .25f);
-    fade.InsertKeyFrame(1, 1, ease);
-    fade.Duration(160ms);
-    host::ElementCompositionPreview::GetElementVisual(mode.Content().as<ui::FontIcon>()).StartAnimation(L"Opacity", fade);
-    revealEnd = now() + duration + 20ms;
+    const auto p = themeCentre();
+    revealTheme(visual, {p.X, p.Y}, {float(root.ActualWidth()), float(root.ActualHeight())});
+    revealEnd = now() + themeRevealDuration + 20ms;
     schedule();
 }
 
@@ -227,11 +207,10 @@ void Window::confirm()
     Stack card;
     card.MaxWidth(346);
     card.Spacing(8);
-    const auto title = "Turn on liquid glass?";
-    name(question, title);
-    card.Children().Append(label(title, colors.ink, 18, 620));
-    auto message = label("This experimental effect can increase GPU use and drain your battery faster. "
-                         "It also hides the island from screenshots and recordings.", colors.sub);
+    const auto& model = *s.confirm;
+    name(question, model.title);
+    card.Children().Append(label(model.title, colors.ink, 18, 620));
+    auto message = label(model.message, colors.sub);
     message.LineHeight(20);
     card.Children().Append(message);
 
@@ -239,12 +218,17 @@ void Window::confirm()
     actions.HorizontalAlignment(H::Right);
     actions.Margin({0, 12, 0, 0});
     auto cancel = button("Cancel", {}, true);
-    auto enable = button("Turn on", {});
-    enable.Background(brush(colors.accent));
-    enable.BorderThickness({});
-    enable.Foreground(brush(s.light ? 0xffffff : 0x101011));
-    enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(s.light ? 0x2269b7 : 0x80b0fa));
-    enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(colors.accent, 200));
+    auto enable = button(model.confirmLabel, {});
+    if (model.destructive) {
+        enable.Foreground(brush(s.light ? 0xb32720 : 0xff6e65));
+    }
+    else {
+        enable.Background(brush(colors.accent));
+        enable.BorderThickness({});
+        enable.Foreground(brush(s.light ? 0xffffff : 0x101011));
+        enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPointerOver"), brush(s.light ? 0x2269b7 : 0x80b0fa));
+        enable.Resources().Insert(winrt::box_value(L"ButtonBackgroundPressed"), brush(colors.accent, 200));
+    }
     auto accepted = std::make_shared<bool>(false);
     for (auto const& action : {cancel, enable}) {
         action.MinWidth(76);
@@ -267,13 +251,21 @@ void Window::confirm()
 
 void Window::refreshPanel(int direction)
 {
-    bindings.clear();
-    for (auto& sample : samples) sample = {};
-    hideKeys = nullptr;
-    panel = Stack();
-    panel.Margin({5, 0, 20, 10});
-    contents();
-    if (direction) arrive(panel, direction);
+    auto& entry = cached[scene.page];
+    if (entry.content) {
+        panel = std::move(entry.content);
+        bindings = std::move(entry.refresh);
+    } else {
+        bindings.clear();
+        panel = Stack();
+        panel.Margin({5, 0, 20, 10});
+        contents();
+        prepareArrival(panel);
+    }
+    panel.OpacityTransition(nullptr);
+    panel.TranslationTransition(nullptr);
+    panel.Opacity(direction ? 0 : 1);
+    panel.Translation({12.f * direction, 0, 0});
     scroll.Content(panel);
 }
 
@@ -288,13 +280,6 @@ void Window::update()
         show(dots[i], fresh || offered);
         x::Automation::AutomationProperties::SetItemStatus(tabs[i], fresh ? L"New settings" : offered ? L"Update available" : L"");
     }
-    auto caption = horizontal(8);
-    show(music, !s.live);
-    auto text = scene.playing ? "Stop music" : "Start music";
-    name(music, text);
-    caption.Children().Append(glyph(scene.playing ? 0xe71a : 0xe768, 0xffffff, 13));
-    caption.Children().Append(label(text, 0xffffff, 13, 600));
-    music.Content(caption);
     updating = false;
 }
 } // namespace cup::platform::graphite

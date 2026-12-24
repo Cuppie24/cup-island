@@ -105,6 +105,12 @@ LRESULT ProviderWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
             return TRUE;
         }
         break;
+    case kOverlayPointerMoved:
+        call(callbacks_.onPointerMoved, pointOf(lParam));
+        return 0;
+    case kOverlayPointerLeft:
+        call(callbacks_.onPointerLeft);
+        return 0;
     case WM_MOUSEMOVE:
         if (!trackingLeave_) {
             TRACKMOUSEEVENT track{ sizeof track, TME_LEAVE, hwnd_, 0 };
@@ -116,7 +122,17 @@ LRESULT ProviderWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
         trackingLeave_ = false;
         call(callbacks_.onPointerLeft);
         return 0;
+    case WM_NCLBUTTONDOWN:
+    case WM_NCRBUTTONDOWN:
+        call(callbacks_.onOutsideTitlePress);
+        break; // Windows still handles caption dragging and the system menu.
+    case WM_RBUTTONDOWN:
+        if (scene_.titleBar.contains(pointOf(lParam))) call(callbacks_.onOutsideTitlePress);
+        break;
     case WM_LBUTTONDOWN:
+        // The theme button toggles on a completed click, like the other caption buttons.
+        if (scene_.titleBar.contains(pointOf(lParam)) && windowHitTest(scene_, pointOf(lParam)).part != WindowPart::Theme)
+            call(callbacks_.onOutsideTitlePress);
         SetCapture(hwnd_);
         pressed_ = true;
         call(callbacks_.onPressDown, pointOf(lParam));
@@ -160,6 +176,7 @@ LRESULT ProviderWindow::handle(UINT message, WPARAM wParam, LPARAM lParam)
         call(callbacks_.onKeyDown, wParam);
         break;
     case WM_NCLBUTTONDBLCLK:
+        call(callbacks_.onOutsideTitlePress);
         // Not maximizable (WindowSpec): a double click on the title bar doesn't
         // maximize it, nor one on its top or bottom edge stretch it to the screen's height.
         if (!maximizable_ && (wParam == HTCAPTION || wParam == HTTOP || wParam == HTBOTTOM)) return 0;

@@ -35,7 +35,8 @@ struct WindowHooks {
     std::function<bool(const WindowKey& window, WPARAM key)> takeKey;
     std::function<SettingsState(bool)> settingsState;
     std::function<std::string(const std::string&)> settingsAction;
-    std::function<void(bool)> lightWindows;
+    std::function<bool()> systemTheme;
+    std::function<void(std::optional<bool>)> setWindowAppearance;
 };
 
 void setWindowHooks(WindowHooks hooks);

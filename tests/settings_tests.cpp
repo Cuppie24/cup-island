@@ -6,6 +6,7 @@
 
 #include "expect.h"
 #include "panel_host.h"
+#include "core/item_metrics.h"
 #include "core/tokens.h"
 #include "core/window_layout.h"
 #include "providers/provider_registry.h"
@@ -13,6 +14,7 @@
 #include "providers/system/settings_lens.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 namespace cup::test {
@@ -40,7 +42,8 @@ void widgetAndThemes()
     Tokens saved = tokens();
     Tokens themed = saved;
     Theme grape{ .name = "Grape", .colors = { { "islandColor", { 24, 9, 42 } } }, .island = { 24, 9, 42 }, .accent = { 191, 90, 242 } };
-    themed.themes = { { "Midnight", {} }, { .name = "Paper", .island = { 246, 246, 248 }, .light = true }, grape, { "Lime", {} } };
+    themed.themes = { { "Midnight", {} }, { .name = "Paper", .island = { 246, 246, 248 }, .light = true }, grape,
+                      { "Lime", {} }, { .name = "Graphite", .island = { 32, 32, 32 } } };
     setTokens(themed);
     PanelHost sh;
     std::string& stored = sh.store[SettingsProvider::kThemeKey];
@@ -85,6 +88,8 @@ void widgetAndThemes()
     expect(itemOf<Swatch>(&look->sections[0].rows[1]) && *itemOf<Swatch>(&look->sections[0].rows[1]) == Swatch{ .fill = { 24, 9, 42 }, .mark = { 191, 90, 242 } },
            "themes: each starts with a swatch of its island and accent");
     expect(ticked(look) == "Lime", "themes: the picked one ticked");
+    press(std::string(P::kPickTheme) + "4");
+    expect(look->sections[0].rows.size() == 3 && applied == "Lime" && saves == 0, "Graphite isn't an island theme choice");
     press(std::string(P::kPickTheme) + "1");
     expect(applied == "Paper" && stored == "Paper" && saves == 1 && ticked(pageOf(sh, kAppearancePage)) == "Paper",
            "themes: a pick applies and saves, the page stays, the tick moved: the island and the window are the preview");
@@ -110,7 +115,7 @@ void widgetAndThemes()
 
     // Copy logs (General): a note over the window says how it went; the row stays (decision 207).
     expect(windowRow(sh, "Copy logs") && !sh.wake, "logs: idle, nothing scheduled");
-    press(P::kCopyLogs);
+    expect(settings.pageAction("logs").empty(), "Copy logs uses the provider's toast instead of returning duplicate feedback");
     expect(copies == 1 && sh.toasts.size() == 1 && sh.toasts.back().text == "Logs copied" &&
                sh.toasts.back().windowId == kSettingsWindowId && sh.toasts.back().actionLabel.empty(),
            "logs: a click copies and says so in a note over the Settings window, with no button");
@@ -314,9 +319,9 @@ void settingsFrames()
 {
     using settings::Part;
     settings::Scene page;
-    const Vec2 size{806, 510};
+    page.changeSession(true);
     page.state.glass = 2;
-    page.layout(size, Ms{0});
+    page.layoutPanel({390, 624}, Ms{0}, {});
     auto snapshot = [&](Part part) {
         std::vector<settings::Mark> result;
         for (auto range : page.pixelsFor(part))
@@ -324,51 +329,14 @@ void settingsFrames()
         return result;
     };
     auto preview = snapshot(Part::Preview);
-    auto rows = snapshot(Part::Content);
-    auto sidebar = snapshot(Part::Sidebar);
-    expect(!preview.empty() && !rows.empty() && !sidebar.empty() && !page.needsFrames(), "Settings sleeps with a static preview");
-    page.wheel(48, Ms{0});
-    page.layout(size, Ms{8});
-    float first = page.scroll;
-    page.layout(size, Ms{16});
-    expect(page.needsFrames() && first > 0 && first < page.scroll && page.scroll < 48, "Settings scroll responds to sub-16 ms ticks");
-    expect(page.slice(Part::Preview).offset == -page.scroll && page.slice(Part::Content).offset == -page.scroll &&
-           page.hit({495,301-page.scroll}) == "play", "Settings hit testing follows the displayed frame");
-    expect(preview == snapshot(Part::Preview) && rows == snapshot(Part::Content) && sidebar == snapshot(Part::Sidebar),
-           "Settings reuses static pixels throughout a scroll");
-    page.wheel(16, Ms{16});
-    page.layout(size, Ms{500});
-    expect(!page.needsFrames() && page.scroll == std::min(page.limit,64.f), "wheel input accumulates and stops");
-    page.wheel(-48, Ms{501});
-    page.scrollTo(0);
-    page.layout(size, Ms{508});
-    expect(!page.needsFrames() && page.scroll == 0, "direct scroll cancels pending wheel motion");
-    page.playing = true;
-    page.layout(size, Ms{510});
-    page.layout(size, Ms{1510});
-    preview = snapshot(Part::Preview);
     auto band = snapshot(Part::Playback);
     page.position += 1;
-    page.updatePlayback(Ms{1518});
+    page.updatePlayback(Ms{16});
     expect(page.needsFrames() && !band.empty() && band != snapshot(Part::Playback) && preview == snapshot(Part::Preview),
            "playing updates only the progress strip at display cadence");
-    page.navigate(2);
-    page.layout(size, Ms{1518});
-    expect(page.slice(Part::Content).offset > 0 && page.slice(Part::Preview).offset == 0 &&
-           page.slice(Part::Playback).offset == 0 && preview == snapshot(Part::Preview) && page.hit({495,301}) == "play",
-           "Appearance to Music moves only the new content, keeping the playing preview and its controls in place");
-    page.state.wave = false;
-    page.layout(size, Ms{1520});
-    page.layout(size, Ms{2520});
-    expect(!page.needsFrames(), "plain playback can sleep between time updates");
-    Tokens saved = tokens(), reduced = saved;
-    reduced.reducedMotion = true;
-    setTokens(reduced);
-    page.wheel(32, Ms{2600});
-    page.state.wave = true;
-    page.layout(size, Ms{2600});
-    expect(page.scroll == 32 && !page.needsFrames(), "reduced motion cancels wheel and wave animation");
-    setTokens(saved);
+    page.state.reducePreview = true;
+    page.layoutPanel({390, 624}, Ms{32}, {});
+    expect(!page.needsFrames(), "reduced motion stops continuous playback frames");
 }
 
 void liveMediaPreview()
@@ -409,11 +377,52 @@ void liveMediaPreview()
            "pausing restores the interactive sample without starting its audio");
     live.timeline.playing = true;
     page.syncMedia(settings::previewMedia(&live, Ms{}));
-    page.layout({806, 510}, Ms{3400});
-    expect(text("Live stream"), "standalone Settings shows the same active session");
+    draw(3400);
+    expect(text("Live stream"), "resuming playback restores the live stream");
     page.syncMedia(settings::previewMedia(nullptr, Ms{}));
-    page.layout({806, 510}, Ms{3500});
-    expect(text("House of the Rising Sun"), "ending the session restores the standalone sample");
+    draw(3500);
+    expect(text("House of the Rising Sun"), "ending the session restores the sample");
+}
+
+void playingPreviewExpansion()
+{
+    using settings::Part;
+    settings::Scene page;
+    page.state.style = 2;
+    page.changeSession(true);
+    page.expand(false);
+    auto draw = [&](int ms) { page.layoutPanel({440, 640}, Ms{ms}, {}); };
+    auto hasPillTitle = [&] {
+        return std::any_of(page.marks.begin(), page.marks.end(), [](const auto& m) {
+            return m.kind == settings::Kind::CardText && m.text.starts_with("House of the Rising Sun - ");
+        });
+    };
+    draw(0);
+    draw(1500);
+    expect(hasPillTitle() && page.slice(Part::Playback).frame.width > 0, "playing pill has a title and independent waveform");
+    page.expand(true);
+    expect(!page.slice(Part::Playback).frame.width && !page.playback.width,
+           "expansion invalidates the compact playback strip before the next timer tick");
+    draw(1510);
+    page.expand(false);
+    draw(1590);
+    auto next = page.state;
+    next.themeName = "Paper";
+    page.settingChanged(next);
+    draw(1600);
+    const auto reveal = page.themeReveal;
+    for (int ms = 1600; ms <= 3200; ms += 16) {
+        draw(ms);
+        expect(!hasPillTitle(), "an interrupted expansion never paints the compact title over the card");
+    }
+    for (const auto& m : page.marks)
+        if (m.kind == settings::Kind::Lens)
+            expect(std::hypot(m.rect.x + m.rect.width - reveal.centre.x, m.rect.y + m.rect.height - reveal.centre.y) <= reveal.radius,
+                   "a theme reveal during expansion covers the final bottom-right corner");
+    page.updatePlayback(Ms{3250});
+    expect(!hasPillTitle() && std::count_if(page.marks.begin(), page.marks.end(), [](const auto& m) {
+        return m.kind == settings::Kind::CardText && m.text == "House of the Rising Sun";
+    }) == 1, "expanded playback paints the card title once");
 }
 
 void graphitePreview()
@@ -431,15 +440,53 @@ void graphitePreview()
     draw(0);
     expect(text("Nothing playing")==1 && text("Music and videos from any app show here")==1 && !action("play"),
            "WinUI: stopped preview is the app's empty media panel, without transport underneath");
-    expect(action("islandTheme") && !action("window"), "the island sun changes the island only");
+    auto glyphCenter = [&](Glyph glyph) {
+        for (const auto& m : page.marks)
+            if (m.kind == settings::Kind::CardGlyph && m.style == int(glyph))
+                return Vec2{m.rect.x + m.rect.width / 2, m.rect.y + m.rect.height / 2};
+        return Vec2{-1, -1};
+    };
+    expect(page.hit(page.themeReveal.centre) == "islandTheme", "theme reveal originates at the preview switch");
+    expect(page.hit(glyphCenter(Glyph::Sun)) == "islandTheme", "the island theme button uses its real tab target");
+    expect(page.hit(glyphCenter(Glyph::Search)) == "previewNoAction" && page.hit(glyphCenter(Glyph::Eye)) == "previewHide",
+           "WinUI: Search gives hover feedback without closing the card, and the eye is interactive");
     page.changeSession(true);
     draw(10);
     expect(!text("Nothing playing") && text("House of the Rising Sun")==1 && action("play") && action("seek"),
            "WinUI: starting the sample replaces the empty panel with a live player");
+    auto scrolling = [&](std::string_view title) {
+        return std::count_if(page.marks.begin(), page.marks.end(), [](const auto& m) { return m.marquee; }) == 1 &&
+               std::any_of(page.marks.begin(), page.marks.end(), [&](const auto& m) { return m.marquee && m.text == title; });
+    };
+    expect(scrolling("House of the Rising Sun"), "expanded preview scrolls only the song title on overflow");
+    page.expand(false);
+    draw(11);
+    expect(scrolling("House of the Rising Sun - HoliznaCC0"), "compact preview scrolls the song and artist together");
+    page.previewHidden = true;
+    page.expand(false);
+    draw(11);
+    expect(page.idleIsland.visibility.manual && page.hit({195, 0}) == "expand" && page.playing,
+           "WinUI: hiding the preview shows the shared handle while the sample continues");
+    page.previewHidden = false;
+    page.expand(true);
     page.playing=false;
     page.position=123;
     draw(250);
     expect(action("play") && page.position==123 && !text("Nothing playing"), "WinUI: paused media keeps its place");
+    page.pointer = glyphCenter(volumeGlyph(page.volume, page.muted));
+    page.layoutPanel({390,624}, Ms{251}, {});
+    const auto volumeDue = Ms{251} + tokens().volumeOpenDelay;
+    page.layoutPanel({390,624}, volumeDue - Ms{1}, {});
+    expect(!action("volume"), "WinUI: brushing the speaker does not open its volume slider");
+    page.layoutPanel({390,624}, volumeDue, {});
+    expect(action("volume") && page.volumeHover.open, "WinUI: the desktop speaker delay reveals the volume slider");
+    page.pressed = "volume";
+    page.pointer.reset();
+    page.layoutPanel({390,624}, volumeDue + Ms{1}, {});
+    expect(action("volume"), "WinUI: dragging the volume keeps the slider open off the card");
+    page.pressed.clear();
+    page.layoutPanel({390,624}, volumeDue + Ms{2}, {});
+    expect(!action("volume"), "WinUI: ending the drag off the card closes the slider");
     page.changeSession(false);
     page.expand(false);
     auto state=page.state;
@@ -507,13 +554,26 @@ void graphitePreview()
     page.page = 2;
     draw(4500);
     expect(glow(), "WinUI: Music demonstrates album colours");
-    page.page = 1;
-    draw(4600);
-    expect(!glow() && page.playing, "WinUI: Appearance shows the chosen theme without stopping playback");
+    for (int tab : {0, 1, 3, 4, 5}) {
+        page.page = tab;
+        draw(4600);
+        expect(glow() && page.playing, "WinUI: switching Settings tabs retains the album glow");
+    }
+    page.state.reducePreview = false;
+    page.state.fade = 0;
+    page.playing = false;
+    draw(4601);
+    draw(4801);
+    expect(glow(), "WinUI: pausing uses the configured album fade instead of the settings fade");
+    const int pausedUntil = 4601 + int(tokens().recolorSlow.count());
+    draw(pausedUntil);
+    expect(!glow(), "WinUI: the album glow finishes fading to the island theme");
+    page.state.reducePreview = true;
+    page.playing = true;
     for (float dpi : {1.f, 1.25f, 1.5f}) {
         auto extent = settings::panelIslandExtent();
         Vec2 size{extent.x / dpi + 14, extent.y / dpi + 64};
-        page.layoutPanel(size, Ms{4700}, {}, dpi);
+        page.layoutPanel(size, Ms{pausedUntil + 100}, {}, dpi);
         auto card = std::find_if(page.marks.begin(), page.marks.end(), [](const auto& mark) { return mark.kind == settings::Kind::Lens; });
         expect(card != page.marks.end() && std::abs(card->rect.width * dpi - tokens().expandedSize.x) < .01 &&
                    card->rect.y + card->rect.height <= size.y - 63 && action("play"),
@@ -521,79 +581,82 @@ void graphitePreview()
     }
     page.state.wave = false;
     page.state.reducePreview = false;
-    draw(6000);
-    draw(8000);
+    draw(pausedUntil + 1400);
+    draw(pausedUntil + 3400);
     expect(!page.moving && page.needsFrames(), "WinUI: the straight playback line follows the display clock too");
     page.state.reducePreview = true;
-    draw(8100);
+    draw(pausedUntil + 3500);
     expect(!page.needsFrames(), "WinUI: reduced motion still allows a static player to sleep");
 }
 
-void previewThemeFade()
+void previewProgress()
 {
-    const auto saved = tokens();
-    auto themed = saved;
-    themed.themes = {{.name = "Graphite"}, {.name = "Paper", .island = {246, 246, 248}, .light = true}};
-    setTokens(themed);
-    for (int glass : {1, 2}) {
-        settings::Scene page;
-        page.state.themeName = "Graphite";
-        page.state.glass = glass;
-        page.state.style = 1;
-        auto shine = [&](int time) {
-            page.layoutPanel({440, 640}, Ms{time}, {});
-            int brightest = 0;
-            for (const auto& mark : page.marks)
-                if (mark.kind == settings::Kind::Shine) brightest = std::max(brightest, int(mark.color.a));
-            return brightest;
-        };
-        const int initial = shine(0);
-        auto next = page.state;
-        next.themeName = "Paper";
-        page.settingChanged(next);
-        expect(initial > 0 && shine(10) == initial, "theme change begins at the existing glass highlight");
-        const int middle = shine(110);
-        const int last = shine(214);
-        expect(middle > 0 && middle < initial && last <= 1 && shine(215) == 0,
-               "glass highlights fade out before the last frame of the light theme");
-        next.themeName = "Graphite";
-        page.settingChanged(next);
-        expect(shine(300) == 0 && shine(505) == initial, "restoring glass fades highlights back in");
-    }
-    setTokens(saved);
-}
-
-void playingPreviewExpansion()
-{
-    using settings::Part;
     settings::Scene page;
-    page.state.style = 2;
     page.changeSession(true);
-    page.expand(false);
-    auto draw = [&](int ms) { page.layoutPanel({440, 640}, Ms{ms}, {}); };
-    auto hasPillTitle = [&] {
-        return std::any_of(page.marks.begin(), page.marks.end(), [](const auto& m) {
-            return m.kind == settings::Kind::CardText && m.text.starts_with("House of the Rising Sun - ");
-        });
+    page.state.wave = true;
+    page.state.reducePreview = true;
+    page.position = 90;
+    page.layoutPanel({510, 550}, Ms{10}, {});
+    const auto& rail = page.marks[page.firstPlayback + 2].rect;
+    const auto& lap = page.marks[page.firstPlayback + 3].rect;
+    expect(rail.x >= lap.x + lap.width, "WinUI: the remaining track starts past the played wave");
+    const Rect elapsed = page.marks[page.firstPlayback].rect;
+    const Rect remaining = page.marks[page.firstPlayback + 1].rect;
+    auto state = page.state;
+    state.themeName = "Paper";
+    page.settingChanged(state);
+    page.layoutPanel({510, 550}, Ms{20}, {});
+    expect(page.marks[page.firstPlayback].rect == elapsed && page.marks[page.firstPlayback + 1].rect == remaining,
+           "WinUI: changing the theme keeps both time labels anchored");
+    const float length = tokens().progressWaveLength;
+    const float headBefore = 8 * length, headAfter = headBefore + length / 4;
+    const auto before = wavePoints(headBefore, 0, wavePhase(.23f, headBefore));
+    const auto after = wavePoints(headAfter, 0, wavePhase(.23f, headAfter));
+    expect(std::abs(before[64].y - after[68].y) < .001f, "Dragging the head preserves the wave's phase at the same point on the bar");
+
+    const Vec2 size{510, 550};
+    page.state.reducePreview = false;
+    page.layoutPanel(size, Ms{30}, {});
+    auto settled = Ms{30} + tokens().progressWaveSettle;
+    page.layoutPanel(size, settled, {});
+    page.playing = false;
+    page.layoutPanel(size, settled, {});
+    page.layoutPanel(size, settled + tokens().progressWaveSettle / 2, {});
+    const float settling = page.marks[page.firstPlayback + 3].value;
+    expect(settling > 0 && settling < 1, "WinUI: the wave settles gradually when playback pauses");
+    page.layoutPanel(size, settled + tokens().progressWaveSettle, {});
+    expect(page.marks[page.firstPlayback + 3].value == 0, "WinUI: wave settles at the desktop duration");
+    const Rect band = page.slice(settings::Part::Playback).frame;
+    auto meter = page.seek;
+    page.pointer = Vec2{meter.x + meter.width / 2, meter.y + meter.height / 2};
+    auto hover = settled + tokens().progressWaveSettle + Ms{10};
+    page.layoutPanel(size, hover, {});
+    page.layoutPanel(size, hover + Ms{1}, {});
+    expect(page.moving && band.width > 0 && page.slice(settings::Part::Playback).frame == band &&
+               page.marks[page.firstPlayback].rect == elapsed && page.marks[page.firstPlayback + 1].rect == remaining,
+           "WinUI: progress hover leaves both time labels on the same drawing surface");
+
+    Vec2 speaker;
+    for (const auto& m : page.marks)
+        if (m.kind == settings::Kind::CardGlyph && m.style == int(volumeGlyph(page.volume, page.muted)))
+            speaker = {m.rect.x + m.rect.width / 2, m.rect.y + m.rect.height / 2};
+    page.pointer = speaker;
+    hover += Ms{2};
+    page.layoutPanel(size, hover, {});
+    expect(page.hit(speaker) == "mute", "WinUI: clicking the speaker uses the app's mute action");
+    auto opening = hover + tokens().volumeOpenDelay;
+    page.layoutPanel(size, opening, {});
+    auto pill = [&] {
+        for (const auto& m : page.marks)
+            if (m.kind == settings::Kind::OpenButton) return m.rect;
+        return Rect{};
     };
-    draw(0);
-    draw(1500);
-    expect(hasPillTitle() && page.slice(Part::Playback).frame.width > 0, "playing pill has a title and independent waveform");
-    page.expand(true);
-    expect(!page.slice(Part::Playback).frame.width && !page.playback.width,
-           "expansion invalidates the compact playback strip before the next timer tick");
-    draw(1510);
-    page.expand(false);
-    draw(1590);
-    page.expand(true);
-    for (int ms = 1600; ms <= 3200; ms += 16) {
-        draw(ms);
-        expect(!hasPillTitle(), "an interrupted expansion never paints the compact title over the card");
-    }
-    page.updatePlayback(Ms{3250});
-    expect(!hasPillTitle() && std::count_if(page.marks.begin(), page.marks.end(), [](const auto& m) {
-        return m.kind == settings::Kind::CardText && m.text == "House of the Rising Sun";
-    }) == 1, "expanded playback paints the card title once");
+    page.layoutPanel(size, opening + tokens().openButtonDuration / 2, {});
+    Rect mid = pill();
+    page.layoutPanel(size, opening + tokens().openButtonDuration, {});
+    Rect filled = pill();
+    expect(mid.width > mid.height && mid.width < filled.width && mid.x == filled.x,
+           "WinUI: the volume pill unrolls from the left over the shared duration");
 }
 
 void interruptedPreviewExpansion()
@@ -624,62 +687,6 @@ void interruptedPreviewExpansion()
            "WinUI: switching style during expansion never squeezes the clock to an empty clip");
 }
 
-void sharedSettingsPreview()
-{
-    using settings::Part;
-    settings::Scene page;
-    const Vec2 size{806,510};
-    page.state.style = 2;
-    page.state.glass = 2;
-    auto offset = [&] { return page.slice(Part::Preview).offset; };
-    page.layout(size, Ms{0});
-    page.navigate(0);
-    page.layout(size, Ms{500});
-    page.navigate(2);
-    page.layout(size, Ms{555});
-    float entering = offset();
-    expect(page.open && entering > 0 && entering == page.slice(Part::Content).offset, "fresh Music visit brings in the expanded player");
-    page.navigate(1);
-    page.layout(size, Ms{555});
-    expect(offset() == entering && page.slice(Part::Content).offset > entering, "switching mid-entrance keeps the original preview timeline");
-    page.layout(size, Ms{700});
-    expect(offset() == 0 && page.moving, "the shared preview settles while the new page finishes entering");
-    page.layout(size, Ms{900});
-    page.navigate(1);
-    page.layout(size, Ms{901});
-    expect(!page.needsFrames(), "selecting the current page does not replay the entrance");
-
-    page.scrollTo(60);
-    page.layout(size, Ms{1000});
-    float scrolled = offset();
-    page.navigate(2);
-    page.layout(size, Ms{1000});
-    expect(scrolled < 0 && offset() == scrolled, "switching from a scrolled page starts at the visible preview position");
-    page.layout(size, Ms{1080});
-    expect(offset() > scrolled && offset() < 0 && page.hit({495,301+offset()}) == "play",
-           "the player returns to the top with its click targets");
-    page.layout(size, Ms{1300});
-    expect(offset() == 0 && !page.needsFrames(), "return from scroll settles without a second entrance");
-
-    page.expand(false);
-    page.layout(size, Ms{1400});
-    auto uninterrupted = page;
-    page.layout(size, Ms{1440});
-    page.navigate(1);
-    for (int ms : {1440, 1460, 1510, 1700, 2400}) {
-        page.layout(size, Ms{ms});
-        uninterrupted.layout(size, Ms{ms});
-        auto a = page.pixelsFor(Part::Preview)[0], b = uninterrupted.pixelsFor(Part::Preview)[0];
-        expect(!page.open && offset() == 0 && !a.empty() && std::equal(a.begin(), a.end(), b.begin(), b.end()),
-               "changing pages during a collapse preserves every preview frame");
-    }
-    page.query = "music";
-    page.layout(size, Ms{2500});
-    page.navigate(2);
-    page.layout(size, Ms{2500});
-    expect(page.open && offset() > 0 && page.query.empty(), "a search result opens a fresh preview");
-}
-
 void previewRefraction()
 {
     // A bright stripe OUTSIDE the left wall. Its image must be visible
@@ -702,14 +709,15 @@ void previewRefraction()
     expect(wide.bgra.size() == pixels.size(), "overshooting the preview stays within the wallpaper");
 }
 
-void nativeScene()
+void previewControls()
 {
     using settings::Kind;
     settings::Scene page;
-    const Vec2 viewport{806,650};
+    const Vec2 viewport{500,650};
+    page.changeSession(true);
+    page.playing = false;
     page.state.style = 2;
     page.state.glass = 2;
-    page.state.keys = {"Ctrl+Q","Ctrl+Alt+Q","Double Ctrl","Ctrl+Alt+H"};
     auto action = [&](const std::string& name) {
         return std::any_of(page.targets.begin(),page.targets.end(),[&](const auto& target) { return target.action == name; });
     };
@@ -718,14 +726,14 @@ void nativeScene()
             if (m.kind == Kind::Lens) return m;
         return settings::Mark{};
     };
-    page.layout(viewport, Ms{0});
+    page.layoutPanel(viewport, Ms{0}, {});
     expect(!page.moving && page.open && lens().style == 2 && lens().value == 0,
            "native Settings: Hybrid opens with floating Liquid and sleeps at rest");
-    expect(action("play") && action("tabs:1") && action("glass:2") && action("opacity:2") && page.limit>0,
-           "native Settings: preview controls and full appearance page");
-    expect(page.hit({495,301}) == "play", "native Settings: preview Play takes precedence over collapse");
-    expect(page.hit({495,301}) == "play" && action("prev") && action("next") && action("mute") && action("shuffle") && action("repeat"),
-           "native Settings: shared music controls route to local playback");
+    auto play = std::find_if(page.targets.begin(), page.targets.end(), [](const auto& t) { return t.action == "play"; });
+    expect(play != page.targets.end() && page.hit({play->rect.x + play->rect.width / 2, play->rect.y + play->rect.height / 2}) == "play",
+           "preview Play takes precedence over collapse");
+    expect(action("prev") && action("next") && action("mute") && action("shuffle") && action("repeat"),
+           "preview routes theme and local playback controls");
     auto playerTitle = [&] {
         for (const auto& mark : page.marks)
             if (mark.kind == Kind::CardText && mark.text == "House of the Rising Sun") return mark.rect;
@@ -733,60 +741,34 @@ void nativeScene()
     };
     Rect original = playerTitle();
     page.state.tabs=1;
-    page.layout(viewport,Ms{1});
-    page.layout(viewport,Ms{501});
+    page.layoutPanel(viewport, Ms{1}, {});
+    page.layoutPanel(viewport, Ms{501}, {});
     float scale=lens().rect.width/tokens().expandedSize.x;
     float shift=tokens().tabRowInset+tokens().tabHeight+tokens().tabRowGap-tokens().expandedPadding;
     expect(original.width>0 && std::abs(original.y-playerTitle().y-scale*shift)<.1f,
            "native Settings: moving the tab row follows the real card layout");
     page.state.tabs=0;
     page.expand(false);
-    page.layout(viewport, Ms{502});
+    page.layoutPanel(viewport, Ms{502}, {});
     expect(page.moving && lens().style == 1, "native Settings: immediately leave Liquid on collapse");
-    page.layout(viewport, Ms{1501});
+    // The preview updates its tab animation once the collapsing content is visible.
+    for (int ms = 518; ms <= 1501; ms += 16) page.layoutPanel(viewport, Ms{ms}, {});
     expect(!page.moving && lens().value > 0 && !action("play"), "native Settings: Hybrid at rest has flares and no invisible controls");
     page.playing = true;
-    page.layout(viewport, Ms{1600});
+    page.layoutPanel(viewport, Ms{1600}, {});
     expect(page.playback.width < 30 && page.lastPlayback-page.firstPlayback==tokens().waveformBarCount, "native Settings: only pill bars need playback frames");
     page.updatePlayback(Ms{1700});
-    page.navigate(2);
-    page.layout(viewport, Ms{1750});
+    page.page = 2;
+    page.layoutPanel(viewport, Ms{1750}, {});
     expect(!page.open && page.playing && !action("play") && page.playback.width > 0,
            "native Settings: Music keeps a deliberately collapsed shared pill playing");
     page.expand(true);
-    for (int ms = 1750; ms <= 3100; ms += 16) page.layout(viewport, Ms{ms});
-    expect(page.open && action("wave:0") && action("fade:0") && action("play"), "native Settings: Music controls remain available after expanding");
+    for (int ms = 1750; ms <= 3100; ms += 16) page.layoutPanel(viewport, Ms{ms}, {});
+    expect(page.open && action("play"), "native Settings: Music controls remain available after expanding");
     expect(page.playback.height > 27 && page.playback.height <= 28 && page.lastPlayback-page.firstPlayback==5, "native Settings: update just the playhead strip");
     page.position = 42;
     page.updatePlayback(Ms{3200});
     expect(page.marks[page.firstPlayback].text=="0:42", "native Settings: cached playback time changes");
-    page.state.confirm=true;
-    page.layout(viewport, Ms{3300});
-    expect(page.targets.size()==2 && action("confirm") && action("cancel") && !page.playback.width,
-           "native Settings: only the confirmation receives input above a playing preview");
-    page.state.confirm=false;
-    page.playing=false;
-    page.navigate(0);
-    page.layout(viewport, Ms{4000});
-    expect(action("gap") && action("style:2") && action("hidekeys"), "native Settings: hybrid position and hide settings");
-    page.hover="style:2";
-    page.layout(viewport, Ms{4001});
-    expect(page.moving, "native Settings: hovering starts the style preview");
-    page.layout(viewport, Ms{4400});
-    expect(!page.moving, "native Settings: hovering stops drawing when the animation ends");
-    page.query="HoTKeY";
-    page.layout(viewport, Ms{5000});
-    expect(!action("gap") && page.hit({350,80})=="page:3", "native Settings: case insensitive shortcut search");
-    page.navigate(3);
-    page.layout(viewport, Ms{6000});
-    expect(action("edit:3") && action("resetkeys"), "native Settings: edit and restore shortcuts");
-    page.navigate(4);
-    page.layout(viewport, Ms{7000});
-    expect(action("start:1") && action("logs"), "native Settings: startup and diagnostics");
-    page.navigate(5);
-    page.state.canCheck=true;
-    page.layout(viewport, Ms{8000});
-    expect(action("check") && action("releases"), "native Settings: update check and release history");
 }
 
 void interactiveSettings()
@@ -828,6 +810,9 @@ void interactiveSettings()
     settings.pageAction("key:Ctrl+Alt+J");
     expect(!recording && settings.pageState(false).keys.at(1) == "Ctrl+Alt+J", "settings page: key saved");
     settings.pageAction("resetkeys");
+    expect(settings.pageState(false).keys.at(1) == "Ctrl+Alt+J" && !host.questions.empty() && host.questions.back().confirmAction == P::kConfirmResetShortcuts,
+           "settings page: reset asks before changing a shortcut");
+    settings.onAction(fromWindow(P::kConfirmResetShortcuts));
     expect(settings.pageState(false).keys.at(1) != "Ctrl+Alt+J", "settings page: restore defaults");
     settings.pageAction("reduce:1");
     expect(settings.pageState(false).reducePreview && host.store[SettingsProvider::kPreviewMotionKey] == "on",
@@ -850,14 +835,13 @@ void runSettingsTests()
 {
     widgetAndThemes();
     interactiveSettings();
-    nativeScene();
+    previewControls();
     settingsFrames();
     liveMediaPreview();
-    graphitePreview();
-    previewThemeFade();
     playingPreviewExpansion();
+    graphitePreview();
+    previewProgress();
     interruptedPreviewExpansion();
-    sharedSettingsPreview();
     previewRefraction();
     updatesAndVersion();
     startupAndDisplays();

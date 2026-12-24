@@ -2,6 +2,8 @@
 
 **Status** Amends 229 and 230. Preserves 172, 174 and 191.
 
+[Decision 232](232-winui-only-settings.md) updates the Settings interface.
+
 **Context** A requested 16 ms Win32 timer can miss refreshes. The player
 had its own 33 ms cadence. Repainting the entire client on a hover or scroll
 made that worse. Sampling the same softened image everywhere in Liquid

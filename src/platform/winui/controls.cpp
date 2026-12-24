@@ -21,15 +21,11 @@ Label label(const std::string& text, unsigned ink, double size, int weight)
     return t;
 }
 
-ui::FontIcon glyph(int code, unsigned ink, double size)
+Image Window::glyph(int code, unsigned ink, float size)
 {
-    ui::FontIcon icon;
-    icon.Glyph(winrt::hstring(std::wstring(1, wchar_t(code))));
-    icon.FontFamily(media::FontFamily(L"Segoe MDL2 Assets"));
-    icon.FontSize(size);
-    icon.FontWeight({600});
-    icon.Foreground(brush(ink));
-    return icon;
+    const float box = std::ceil(size / 4) * 4;
+    return windowInk({settings::Kind::WindowIcon, {0, 0, box, box},
+                      {uint8_t(ink >> 16), uint8_t(ink >> 8), uint8_t(ink)}, size, {}, code});
 }
 
 Stack horizontal(double spacing)
@@ -83,19 +79,16 @@ void slide(Element const& element, float xPos, bool animate)
     element.Translation({xPos, 0, 0});
 }
 
-void arrive(Element const& element, int direction)
+void prepareArrival(Element const& element)
 {
-    // Arm the transition before attaching the page. Loaded comes after
-    // measurement, so building controls cannot consume the first frames.
-    element.Opacity(.25);
-    element.Translation({12.f * direction, 0, 0});
+    // Install once per cached page. Begin after layout so the full 230 ms is visible.
     element.Loaded([](auto&& sender, auto&&) {
         auto page = sender.template as<Element>();
-        constexpr auto duration = 230ms;
+        if (page.Opacity() != 0) return;
         x::ScalarTransition fade;
-        fade.Duration(duration);
+        fade.Duration(230ms);
         x::Vector3Transition move;
-        move.Duration(duration);
+        move.Duration(230ms);
         page.OpacityTransition(fade);
         page.TranslationTransition(move);
         page.Opacity(1);
@@ -103,7 +96,7 @@ void arrive(Element const& element, int direction)
     });
 }
 
-Button Window::button(const std::string& text, const std::string& action, bool quiet)
+Button styledButton(const std::string& text, const Palette& colors, bool light, bool quiet)
 {
     Button b;
     name(b, text);
@@ -112,18 +105,26 @@ Button Window::button(const std::string& text, const std::string& action, bool q
     b.MinHeight(0);
     b.FontSize(13);
     b.FontWeight({600});
+    b.HorizontalContentAlignment(H::Center);
+    b.VerticalContentAlignment(V::Center);
     b.Padding({10, 6, 10, 6});
     b.CornerRadius({6, 6, 6, 6});
     b.Background(brush(colors.control, quiet ? 0 : 255));
     b.BorderBrush(brush(colors.outline, quiet ? 0 : 150));
     b.BorderThickness({1, 1, 1, 1});
     b.Foreground(brush(colors.ink));
-    const auto shade = s.light ? 0u : 0xffffffu;
+    const auto shade = light ? 0u : 0xffffffu;
     auto resource = [&](const wchar_t* key, Brush const& value) { b.Resources().Insert(winrt::box_value(winrt::hstring(key)), value); };
     resource(L"ButtonBackgroundPointerOver", brush(shade, 20));
     resource(L"ButtonBackgroundPressed", brush(shade, 28));
     resource(L"ButtonBorderBrushPointerOver", brush(colors.outline, quiet ? 0 : 255));
     resource(L"ButtonBorderBrushPressed", brush(colors.outline, quiet ? 0 : 255));
+    return b;
+}
+
+Button Window::button(const std::string& text, const std::string& action, bool quiet)
+{
+    auto b = styledButton(text, colors, s.light, quiet);
     if (!action.empty())
         b.Click([this, life = alive, action](auto&&, auto&&) {
             if (*life) guardedTask("WinUI settings action", [&] { run(action); });
@@ -257,6 +258,24 @@ void Window::segments(std::string title, std::string detail, std::string key, co
         b.Padding({});
         b.HorizontalContentAlignment(H::Center);
         b.VerticalContentAlignment(V::Center);
+        auto caption = label(text, colors.sub, 13, 600);
+        caption.TextLineBounds(x::TextLineBounds::Tight);
+        caption.TextWrapping(x::TextWrapping::NoWrap);
+        if (key == "islandMode") {
+            constexpr int icons[]{0xe706, 0xe708, 0xe7f4};
+            const auto i = options.size();
+            Grid symbol;
+            auto idle = glyph(icons[i], colors.sub);
+            auto active = glyph(icons[i], colors.ink);
+            add(symbol, idle);
+            add(symbol, active);
+            b.Content(symbol);
+            ui::ToolTipService::SetToolTip(b, winrt::box_value(str(text)));
+            bindings.push_back([idle, active, &value, i] {
+                show(idle, value != int(i));
+                show(active, value == int(i));
+            });
+        } else b.Content(caption);
         choices.Children().Append(b);
         options.push_back(b);
     }
@@ -278,7 +297,8 @@ void Window::segments(std::string title, std::string detail, std::string key, co
         // updates leave a moving indicator on its original timeline.
         slide(marker, (width + 2) * value, last >= 0 && motion());
         for (int i = 0; i < int(options.size()); ++i) {
-            options[i].Foreground(brush(value == i ? colors.ink : colors.sub));
+            if (key != "islandMode")
+                options[i].Content().as<Label>().Foreground(brush(value == i ? colors.ink : colors.sub));
             x::Automation::AutomationProperties::SetItemStatus(options[i], value == i ? L"Selected" : L"");
         }
         last = value;
@@ -313,15 +333,14 @@ void Window::floatingOffset()
         if (*life && !updating) run("gap:" + std::to_string(int(std::round(e.NewValue()))));
     });
     range.Children().Append(slider);
-    auto less = button("−", "less", true), more = button("+", "more", true);
+    auto less = button("Decrease offset", "less", true), more = button("Increase offset", "more", true);
+    less.Content(glyph(0xe738, colors.ink, 12)); // Minus
+    more.Content(glyph(0xe710, colors.ink, 12)); // Plus
     for (auto const& button : {less, more}) {
         button.Width(30);
         button.Height(30);
         button.Padding({});
-        button.FontSize(16);
     }
-    name(less, "Decrease offset");
-    name(more, "Increase offset");
     auto step = horizontal();
     step.CornerRadius({7, 7, 7, 7});
     step.Background(brush(colors.control));

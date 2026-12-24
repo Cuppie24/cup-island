@@ -371,7 +371,7 @@ void saveSpot();
 
 void onLifted();
 Vec2 carriedAcross(Vec2 canvasPoint);
-void tokensChanged(Vec2 oldCanvas, const char* reason);
+void tokensChanged(Vec2 oldCanvas, const char* reason, bool theme = false);
 
 void dispatch(const Event& event, const char* reason)
 {
@@ -469,8 +469,10 @@ void dispatch(const Event& event, const char* reason)
     // every move arrives anyway. Let go, it's over the drop point at once and
     // follows the glide to where the island lands (decision 026).
     if (g_island.scene.lifted && !next.lifted) jumpTo(g_island.input, { was.width, was.height }, { was.x, was.y });
-    if (!next.lifted && (bounds != was || g_island.scene.lifted))
-        followMorph(g_island.input, { bounds.width, bounds.height }, { bounds.x, bounds.y }, motion);
+    if (!next.lifted && (bounds != was || g_island.scene.lifted)) {
+        bool snapTop = next.floatingDesktop && next.collapseZone;
+        followMorph(g_island.input, { bounds.width, bounds.height }, { bounds.x, bounds.y }, motion, snapTop);
+    }
     bool lifted = next.lifted && !g_island.scene.lifted;
     g_island.scene = next;
     g_applying = false; // from here a dispatch inside this one is meant (tokensChanged, Settings)
@@ -1182,17 +1184,19 @@ void applyWindowTheme()
     if (app::setWindowTheme(windowThemeFor(g_windowTheme, g_windowThemeName, appsLight(), tokens().themes))) app::refreshWindows();
 }
 
-void tokensChanged(Vec2 oldCanvas, const char* reason)
+void tokensChanged(Vec2 oldCanvas, const char* reason, bool theme)
 {
     At island(Seat::Island);
     if (tokens().canvas != oldCanvas) positionLayers();
-    renderer().refreshAnimations(); // also drops content visuals, so they're redrawn at the new sizes
+    if (theme) renderer().changeTheme(g_island.scene);
+    else renderer().refreshAnimations();
     app::refreshWindows();          // providers' windows too: a theme recolours them (decision 104)
     dispatch(Tick{}, reason);
     if (!g_dialogIsland) return;
     // The file dialog's island too (decision 181): its layer is the canvas's size.
     At dialog(Seat::Dialog);
-    renderer().refreshAnimations();
+    if (theme) renderer().changeTheme(g_island.scene);
+    else renderer().refreshAnimations();
     dispatch(ScreenResized{ tokens().canvas.x }, reason);
     app::refitFilePicker();
 }
@@ -1360,7 +1364,7 @@ void applyGlass(const char* reason)
 void applyTheme(const std::string& name)
 {
     Vec2 oldCanvas = tokens().canvas;
-    if (app::setTheme(name)) tokensChanged(oldCanvas, "theme");
+    if (app::setTheme(name)) tokensChanged(oldCanvas, "theme", true);
 }
 
 } // namespace
@@ -1677,7 +1681,8 @@ int main(int argc, char** argv)
         .takeKey = [](const WindowKey& window, WPARAM key) { return window.providerId == "system.settings" && app::recordKey(key, true); },
         .settingsState = [](bool light) { return g_settings->pageState(light); },
         .settingsAction = [](const std::string& message) { return g_settings->pageAction(message); },
-        .lightWindows = [](bool light) { g_settings->setLightWindows(light); },
+        .systemTheme = [] { return g_windowTheme == WindowThemeMode::System; },
+        .setWindowAppearance = [](std::optional<bool> light) { g_settings->setWindowAppearance(light); },
     });
     g_providers->onWindowsChanged(app::syncWindows);
     g_providers->onWakesChanged([] { armDeadline(now()); }); // a wake asked outside a dispatch (decision 163)
@@ -1688,7 +1693,13 @@ int main(int argc, char** argv)
     };
     g_providers->add(std::move(mediaProvider));
     g_providers->add(std::make_unique<DemoMediaProvider>()); // M key
-    g_providers->add(std::make_unique<ThemeProvider>(postToUi));
+    auto themeProvider = std::make_unique<ThemeProvider>(postToUi);
+    auto* themeButton = themeProvider.get();
+    themeButton->toggleIsland = [] { g_settings->toggleIslandTheme(); };
+    themeButton->windowsChanged = [](bool light, bool fromButton) {
+        if (g_settings) g_settings->windowsChanged(light, fromButton);
+    };
+    g_providers->add(std::move(themeProvider));
     // Fake statistics on its settings page (decision 061): Debug builds, or any build started under a
     // debugger (Visual Studio's preset dropdown starts on Release, which has a pdb and debugs fine).
     // A group's export (decision 197): the clipboard, and Windows' Save As over Pomodoro's window, posted
@@ -1757,9 +1768,12 @@ int main(int argc, char** argv)
             g_windowThemeName = manual;
             applyWindowTheme();
         },
+        .themeButton = [themeButton](std::optional<bool> dark) { themeButton->target(dark); },
+        .switchWindows = [themeButton] { themeButton->switchWindows(); },
         .nativePage = true,
     });
     g_settings = settings.get();
+    g_settings->windowsChanged(appsLight(), false);
     g_settings->setHotkeysActive(!g_state.hidden); // started under a fullscreen app: none until it's gone
     app::setKeyboardHooks({
         .state = []() -> const IslandState& { return g_state; },

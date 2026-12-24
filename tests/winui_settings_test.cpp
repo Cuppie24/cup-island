@@ -1,7 +1,9 @@
 // CTest runs the actual, unpackaged executable so the manifest, runtime,
 // resources and both UI queues are the same as when the gear is clicked.
 #include "platform/winui/graphite.h"
+#include "platform/element_painting.h"
 #include "platform/provider_window.h"
+#include "platform/pill_renderer.h"
 #include "platform/render_layer.h"
 #include "providers/system/settings_provider.h"
 #include "core/tokens_json.h"
@@ -49,22 +51,21 @@ void settle(graphite::Window& window, const std::function<bool()>& ready)
 void checkHeader(graphite::Window& window)
 {
     using namespace graphite;
-    auto logo = window.mode.Parent().as<Grid>().Children().GetAt(0).as<Stack>();
+    auto header = window.root.Children().GetAt(0).as<Grid>();
+    auto logo = header.Children().GetAt(0).as<Stack>();
     auto title = logo.Children().GetAt(1).as<Label>();
     auto origin = title.TransformToVisual(window.root).TransformPoint({0, 0});
-    auto pos = window.mode.TransformToVisual(window.root).TransformPoint({0, 0});
     auto firstTab = window.tabs.front().TransformToVisual(window.root).TransformPoint({0, 0});
+    auto anchor = window.themeAnchor.TransformToVisual(window.root).TransformPoint({0, 0});
     if (title.Text() != L"Cup Island" || logo.Visibility() != x::Visibility::Visible || title.ActualWidth() <= 0 ||
-        origin.X < 0 || origin.X + title.ActualWidth() > pos.X || pos.X + window.mode.ActualWidth() > firstTab.X ||
-        window.mode.ActualWidth() < 32 || window.mode.ActualWidth() > 36 || window.mode.ActualHeight() > 36 ||
-        window.mode.Background().as<Brush>().Color().A || !window.mode.IsHitTestVisible())
-        throw std::runtime_error("Missing app name or misplaced Settings theme switch");
+        origin.X < 0 || origin.X + title.ActualWidth() > firstTab.X || header.Children().Size() != 2 ||
+        std::abs(anchor.X - window.themeCentre().X) > 1 || anchor.Y != 0 || window.themeCentre().Y >= 0)
+        throw std::runtime_error("Misplaced Settings header or title-bar theme menu");
 }
 
 void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, bool light)
 {
-    // Exercise WinUI directly. A working Direct2D fallback must not mask a
-    // broken resource dictionary or an empty XAML root in the native client.
+    // Exercise WinUI directly so a broken resource dictionary or empty XAML root fails the test.
     std::fprintf(stderr, "Starting WinUI (%s)\n", light ? "light" : "dark");
     graphite::ensureRuntime();
     std::fprintf(stderr, "Attaching XAML source\n");
@@ -72,7 +73,8 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     test::PanelHost storage;
     storage.store[SettingsProvider::kStyleKey] = "floating";
     storage.store[SettingsProvider::kThemeKey] = "Graphite";
-    SettingsProvider provider({.captureKeys = [](bool) {},
+    SettingsProvider provider({.copyLogs = [] { return true; },
+                               .captureKeys = [](bool) {},
                                .version = "1.0",
                                .checkForUpdates = [](auto done) { done(CheckOutcome::UpToDate, ""); },
                                .setCoverColours = [](bool) {},
@@ -85,18 +87,37 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     ProviderWindow host;
     const auto& spec = storage.windowSpec.value();
     graphite::Window* client = nullptr;
+    auto themeFrame = [&] {
+        OpenWindow chrome;
+        chrome.spec = spec;
+        auto scene = windowLayout(chrome, host.clientSize(), 0, Ms{0});
+        return addWindowThemeButton(scene, Glyph::SystemTheme);
+    };
     if (!host.create(GetModuleHandleW(nullptr), compositor, device, {0, 0, 1070, 802}, spec.minSize.value(), false,
-                     spec.resizable, spec.maximizable, {.onResized = [&](Vec2) {
-                         if (client) client->sync(36, provider.pageState(light));
+                     spec.resizable, spec.maximizable, {.onPressRelease = [&](Vec2 p, bool inside) {
+                         if (client && inside && client->themeFrame.contains(p)) client->showThemeMenu();
+                     }, .onResized = [&](Vec2) {
+                         if (client) client->sync(themeFrame(), provider.pageState(light));
+                     }, .onOutsideTitlePress = [&] {
+                         if (client) client->dismissThemeMenu();
                      }}))
         throw std::runtime_error("could not create the Settings host");
     std::string answer;
     graphite::Window window(host.hwnd(), device, host.root(), [&](const std::string& command) {
-        if (command == "cancel" || command == "confirm") answer = command;
+        if (command == "cancel" || command == "confirm") {
+            answer = command;
+            if (!storage.questions.empty()) {
+                auto question = std::move(storage.questions.back());
+                storage.questions.pop_back();
+                if (command == "confirm") provider.onAction({provider.id(), {}, question.confirmAction, 0, {}, kSettingsWindowId});
+                return std::string{};
+            }
+        }
         return provider.pageAction(command);
     });
-    auto sync = [&] { window.sync(36, provider.pageState(light)); };
+    auto sync = [&] { window.sync(themeFrame(), provider.pageState(light)); };
     client = &window;
+    host.raiseToastsAboveChildren();
     auto waitForLayout = [&] {
         settle(window, [&] {
             return window.stage.XamlRoot() && window.art.source && window.panel.ActualHeight() > 0 && IsWindowVisible(host.hwnd()) &&
@@ -109,6 +130,33 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     if (light) SetWindowPos(host.hwnd(), nullptr, 0, 0, 720, 600, SWP_NOZORDER);
     std::fprintf(stderr, "Showing Settings\n");
     host.drawThenShow(sync);
+    waitForLayout();
+    if (!window.scene.session || !window.scene.playing || window.scene.volume != 0)
+        throw std::runtime_error("Settings did not start the preview sample at zero volume");
+    settle(window, [&] { return window.scene.position >= .15f; });
+    // The bundled songs can fit the full card. Exercise overflow in each
+    // real layout without changing the sample's metadata.
+    const bool reduce = window.s.reducePreview;
+    window.s.reducePreview = true;
+    for (bool expanded : {false, true}) {
+        window.scene.expand(expanded);
+        window.frame(true);
+        auto& marks = window.scene.marks;
+        auto title = std::find_if(marks.begin(), marks.end(), [](const auto& m) { return m.marquee; });
+        if (title == marks.end()) throw std::runtime_error("Missing preview title");
+        title->kind = settings::Kind::CardText;
+        title->text = std::string(100, 'W');
+        window.syncMarquee();
+        if (!window.titleVisual || title->kind != settings::Kind::ScrollingTitle)
+            throw std::runtime_error("Long preview title did not scroll");
+        title->kind = settings::Kind::CardText;
+        title->text = "Hi";
+        window.syncMarquee();
+        if (window.titleVisual) throw std::runtime_error("Short preview title scrolled");
+    }
+    window.s.reducePreview = reduce;
+    window.run("session");
+    const auto appearance = window.panel;
     for (int page = 0; page < 6; ++page) {
         std::fprintf(stderr, "Opening %s\n", graphite::pages[page]);
         // Appearance is the initial page. Navigate explicitly to Behaviour
@@ -153,6 +201,34 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             for (auto& sample : window.samples)
                 if (sample.progress != 0) throw std::runtime_error("Style thumbnail failed to return to rest");
         }
+        if (page == 1) {
+            using namespace graphite;
+            if (window.panel != appearance) throw std::runtime_error("Appearance was rebuilt on navigation");
+            int menus = 0;
+            bool icons = false;
+            for (const auto& child : window.panel.Children()) {
+                auto line = child.try_as<Grid>();
+                if (!line || line.Children().Size() != 2) continue;
+                auto control = line.Children().GetAt(1);
+                if (auto combo = control.try_as<ui::ComboBox>()) {
+                    if (combo.SelectedIndex() < 0) throw std::runtime_error("Missing default theme selection");
+                    ++menus;
+                }
+                if (x::Automation::AutomationProperties::GetName(control) != L"Island theme") continue;
+                auto group = control.as<Grid>().Children();
+                auto buttons = group.GetAt(1).as<Stack>().Children();
+                icons = buttons.Size() == 3;
+                for (const auto& item : buttons) {
+                    auto button = item.as<graphite::Button>();
+                    icons = icons && button.Content().as<Grid>().Children().Size() == 2;
+                    auto hover = button.Resources().Lookup(winrt::box_value(L"ButtonBackgroundPointerOver")).as<Brush>();
+                    auto pressed = button.Resources().Lookup(winrt::box_value(L"ButtonBackgroundPressed")).as<Brush>();
+                    if (hover.Color().A != 20 || pressed.Color().A != 28)
+                        throw std::runtime_error("Segment hover or press background missing");
+                }
+            }
+            if (menus != 3 || !icons) throw std::runtime_error("Missing island theme controls");
+        }
         if (page == 2 && !window.s.cover) throw std::runtime_error("Music colour controls did not open");
         if (page == 2) {
             auto state = provider.pageState(light);
@@ -160,16 +236,16 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
             state.live = NowPlaying{.title = "Preview track",
                                     .art = std::make_shared<ImageData>(ImageData{1, 1, {20, 60, 90, 255}}),
                                     .timeline = {.duration = Ms{60000}, .anchoredAt = graphite::now(), .playing = true}};
-            window.sync(36, state);
+            window.sync(themeFrame(), state);
             window.frame(true);
             if (!window.scene.playing || window.music.Visibility() != graphite::x::Visibility::Collapsed ||
                 !std::any_of(window.scene.marks.begin(), window.scene.marks.end(), [&](const auto& m) { return m.art == state.live->art; }))
                 throw std::runtime_error("Live media did not replace the sample");
             window.run("collapse");
-            auto pill = window.picture.Source();
+            auto pillTitle = window.titleVisual;
             window.run("expand");
-            if (!window.scene.open || window.picture.Source() == pill || window.band.Source() != window.strip.source)
-                throw std::runtime_error("Expanded preview retained a compact surface");
+            if (!window.scene.open || (pillTitle && pillTitle.IsVisible()) || window.previousPlayer.Children().Size())
+                throw std::runtime_error("Expanded preview retained the compact title");
             sync();
             window.frame(true);
             if (window.scene.playing || !window.scene.session || window.music.Visibility() != graphite::x::Visibility::Visible)
@@ -178,6 +254,14 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (page == 3 && (!window.hideKeys || window.s.record != 3)) throw std::runtime_error("Missing shortcut recorder");
         if (page == 4 && window.s.record != -1) throw std::runtime_error("Shortcut capture continued on General");
         if (page == 5 && window.s.status != "Up to date") throw std::runtime_error("Missing update result");
+    }
+    // Check both button states without depending on the runner's audio device.
+    for (bool session : {true, false}) {
+        window.scene.changeSession(session);
+        window.scene.playing = false;
+        window.frame(true);
+        if (!window.musicIcon.Source() || window.musicCaption.Text() != (session ? L"Stop music" : L"Start music"))
+            throw std::runtime_error("Preview music button lost its icon or label");
     }
     // An animation or a custom size can produce a zero-height island.
     // Closing that clip must leave the surrounding wallpaper layer intact.
@@ -230,26 +314,49 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (host.maximized() != maximize || host.frame() != normal)
             throw std::runtime_error("Maximizing Settings lost the restored window size");
     }
+    OpenWindow chrome;
+    chrome.spec = spec;
+    auto scene = windowLayout(chrome, host.clientSize(), 0, Ms{0});
+    const auto button = addWindowThemeButton(scene, Glyph::SystemTheme);
+    host.draw(scene, graphite::now());
+    const auto point = MAKELPARAM(int(button.x + button.width / 2), int(button.height / 2));
     // Follow Windows without a palette change, then explicitly pick the same colour.
     for (bool system : {true, false}) {
         auto root = window.root;
         window.run(system ? "window:0" : light ? "window:1" : "window:2");
         sync();
-        auto menu = window.mode.Flyout().as<graphite::ui::Flyout>();
-        auto items = menu.Content().as<graphite::Stack>().Children();
+        auto menu = window.themeFlyout;
+        auto choices = menu.Content().as<graphite::Stack>();
+        if (menu.AreOpenCloseAnimationsEnabled())
+            throw std::runtime_error("Default popup transition would stack with the theme menu animation");
+        if (system) settle(window, [&] { return choices.Children().Size() == 3; });
+        SendMessageW(host.hwnd(), WM_LBUTTONDOWN, MK_LBUTTON, point);
+        if (menu.IsOpen()) throw std::runtime_error("Theme menu opened before a completed click");
+        SendMessageW(host.hwnd(), WM_LBUTTONUP, 0, point);
+        settle(window, [&] { return menu.IsOpen() && choices.ActualHeight() > 0; });
+        auto items = choices.Children();
         if (items.Size() != 3 || window.s.systemTheme != system || window.root != root ||
             menu.Placement() != graphite::ui::Primitives::FlyoutPlacementMode::Bottom)
             throw std::runtime_error("System preference did not update in the dropdown below the theme button");
         for (unsigned i = 0; i < items.Size(); ++i) {
             auto item = items.GetAt(i).as<graphite::Button>();
+            auto caption = item.Content().as<graphite::Stack>();
+            auto icon = caption.Children().GetAt(0).as<graphite::Image>();
+            if (!icon.Source()) throw std::runtime_error("Missing theme option icon");
             const bool active = i == (system ? 2u : light ? 0u : 1u);
             if (bool(item.Background().as<graphite::Brush>().Color().A) != active)
                 throw std::runtime_error("The theme dropdown highlights the wrong row");
         }
-        menu.ShowAt(window.mode);
-        auto choices = menu.Content().as<graphite::Stack>();
-        settle(window, [&] { return choices.ActualHeight() > 0; });
-        menu.Hide();
+        if (system) {
+            SendMessageW(host.hwnd(), WM_LBUTTONDOWN, MK_LBUTTON, point);
+            if (!menu.IsOpen()) throw std::runtime_error("Theme button dismissed its menu before release");
+            SendMessageW(host.hwnd(), WM_LBUTTONUP, 0, point);
+        } else {
+            // Exercise non-client dismissal without entering the OS move loop.
+            SendMessageW(host.hwnd(), WM_NCLBUTTONDOWN, HTNOWHERE, 0);
+        }
+        settle(window, [&] { return !menu.IsOpen(); });
+        if (window.s.systemTheme != system) throw std::runtime_error("Dismissing the menu changed the theme");
     }
     // A theme reveal must survive a second click before the first one ends.
     for (int i = 0; i < 2; ++i) {
@@ -271,9 +378,9 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
     window.run("page:1");
     for (bool accept : {false, true}) {
         auto state = provider.pageState(light);
-        state.confirm = true;
+        state.confirm = Dialog{.title = "Turn on liquid glass?", .message = "This effect uses more GPU and battery.", .confirmLabel = "Turn on"};
         answer.clear();
-        window.sync(36, state);
+        window.sync(themeFrame(), state);
         auto card = window.question.Content().as<graphite::Stack>();
         settle(window, [&] { return card.ActualHeight() > 0; });
         checkLabels(card);
@@ -286,6 +393,87 @@ void openSettings(wuc::Compositor const& compositor, GraphicsDevice& device, boo
         if (answer != (accept ? "confirm" : "cancel")) throw std::runtime_error("Wrong liquid glass action");
         sync();
     }
+    window.run("page:3");
+    window.run("edit:1");
+    window.run("key:Ctrl+Alt+J");
+    for (bool accept : {false, true}) {
+        window.run("resetkeys");
+        auto state = provider.pageState(light);
+        if (state.keys.at(1) != "Ctrl+Alt+J" || storage.questions.size() != 1)
+            throw std::runtime_error("Shortcut reset must ask before changing the saved keys");
+        state.confirm = storage.questions.back();
+        answer.clear();
+        window.sync(themeFrame(), state);
+        auto card = window.question.Content().as<graphite::Stack>();
+        settle(window, [&] { return card.ActualHeight() > 0; });
+        auto actions = card.Children().GetAt(2).as<graphite::Stack>();
+        graphite::x::Automation::Peers::ButtonAutomationPeer(actions.Children().GetAt(accept ? 1 : 0).as<graphite::Button>()).Invoke();
+        settle(window, [&] { return !answer.empty(); });
+        if (answer != (accept ? "confirm" : "cancel") || (provider.pageState(light).keys.at(1) == "Ctrl+Alt+J") == accept)
+            throw std::runtime_error("Shortcut reset did not respect the dialog answer");
+        sync();
+    }
+    window.run("logs");
+    if (storage.toasts.size() != 1 || storage.toasts.back().text != "Logs copied" || storage.toasts.back().kind != ToastKind::Success)
+        throw std::runtime_error("Copy logs skipped the app's success toast");
+    const auto time = graphite::now();
+    OpenWindow toastWindow;
+    toastWindow.content.title = "Settings";
+    auto toast = storage.toasts.back();
+    toast.id = 1;
+    toast.duration = tokens().toastNoteDuration;
+    toast.until = time + toast.duration;
+    toastWindow.toasts.push_back(toast);
+    auto toastScene = windowLayout(toastWindow, host.clientSize(), 0, time, [&](const Text& t) { return measureText(device.dwrite(), t); });
+    host.draw(toastScene, time);
+    window.syncToasts(toastScene.pane, toastScene.toasts);
+    if (toastScene.toasts.size() != 1 || window.toastCanvas.Children().Size() != 1)
+        throw std::runtime_error("The native Settings page lost its host toast or pointer target");
+    window.syncToasts(toastScene.pane, {});
+    if (window.toastCanvas.Children().Size() != 0) throw std::runtime_error("A dismissed toast still covers the Settings page");
+    // Exercise real compositor paths with no desktop capture or registry writes.
+    if (light) {
+        auto stage = compositor.CreateContainerVisual();
+        stage.RelativeSizeAdjustment({1, 1});
+        host.root().Children().InsertAtTop(stage);
+        auto renderer = std::make_unique<PillRenderer>();
+        renderer->setWindow(host.hwnd());
+        const Tokens saved = tokens();
+        Tokens original = saved;
+        original.reducedMotion = false;
+        setTokens(original);
+        if (!IsWindowVisible(host.hwnd())) throw std::runtime_error("Island test host is hidden");
+        Scene pill;
+        pill.size = {160, 36};
+        pill.offset = {48, 0};
+        std::fprintf(stderr, "Building the desktop island\n");
+        renderer->build(compositor, stage, pill);
+        // A single message pump can finish before the first content callback.
+        auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+        bool ready = false;
+        if (!queue.TryEnqueue(winrt::Windows::System::DispatcherQueuePriority::Low, [&] { ready = true; }))
+            throw std::runtime_error("Island queue unavailable");
+        settle(window, [&] { return ready; });
+        auto change = [&](Tokens palette) {
+            setTokens(palette);
+            renderer->changeTheme(pill);
+        };
+        std::fprintf(stderr, "Switching the desktop theme\n");
+        change(withTheme(original, "Paper"));
+        if (stage.Children().Count() != 2) throw std::runtime_error("Missing outgoing island");
+        std::fprintf(stderr, "Interrupting the desktop reveal\n");
+        change(original);
+        if (stage.Children().Count() != 2) throw std::runtime_error("Interrupted theme left an extra island");
+        settle(window, [&] { return stage.Children().Count() == 1; });
+        std::fprintf(stderr, "Checking reduced motion\n");
+        Tokens reduced = original;
+        reduced.reducedMotion = true;
+        change(reduced);
+        if (stage.Children().Count() != 1) throw std::runtime_error("Reduced motion started a reveal");
+        setTokens(saved);
+        host.root().Children().Remove(stage);
+    }
+    std::fprintf(stderr, "Closing Settings\n");
     provider.stop();
     client = nullptr;
 }

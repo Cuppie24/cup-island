@@ -1,6 +1,7 @@
 #include "providers/system/settings_scene.h"
 #include "providers/system/settings_window.h"
 #include "core/slot_layout.h"
+#include "core/hit_test.h"
 #include "providers/media/now_playing.h"
 
 #include <algorithm>
@@ -31,6 +32,7 @@ void Scene::syncMedia(const std::optional<NowPlaying>& live)
     playing = bool(live);
     position = 0;
     duration = live ? live->timeline.duration.count() / 1000.f : track ? 156.888f : 306.504f;
+    volumeHover.close();
     state.live = live;
 }
 
@@ -38,6 +40,7 @@ void Scene::syncMedia(const std::optional<NowPlaying>& live)
 // change keeps the current view so all three pill shapes can be compared.
 void Scene::settingChanged(const SettingsState& next)
 {
+    if (next.themeName != state.themeName) changingTheme = true;
     if (next.themeName != state.themeName || next.gap != state.gap || next.tabs != state.tabs || next.glass != state.glass ||
         next.opacity != state.opacity || next.wave != state.wave || next.cover != state.cover || next.fade != state.fade)
         expand(true);
@@ -49,6 +52,7 @@ void Scene::changeSession(bool start)
 {
     session = playing = start;
     position = 0;
+    volumeHover.close();
     layoutKey = -1;
     palette.clear();
 }
@@ -57,10 +61,17 @@ void Scene::changeSession(bool start)
 // scene, with its own clock, activity and hover state, across all six pages.
 void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDip)
 {
-    panelOnly = true;
     panelScale = 1 / pixelsPerDip;
     now = time;
     moving = false;
+    auto pointerHit = pointer ? hitTest(playerInput, *pointer) : std::nullopt;
+    const bool overVolume = pointerHit && (pointerHit->action.actionId == media_action::kMute ||
+                                           pointerHit->action.actionId == media_action::kVolume);
+    volumeHover.observe(!state.live && session && open && (overVolume || pressed == media_action::kVolume), time, tokens().volumeOpenDelay);
+    volumeHover.advance(time);
+    playerInput.elements.clear();
+    playerInput.collapseZone.reset();
+    playerInput.tabs.reset();
     slices = {};
     targets.clear();
     marks.clear();
@@ -68,11 +79,12 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
     firstPlayback = lastPlayback = 0;
     preview = {0, 0, size.x, size.y};
     if (size.x < 32 || size.y < 32) return;
-    if (!session && !open) {
+    if (!open && (!session || previewHidden)) {
         auto& idle = idleIsland;
         idle.style = static_cast<IslandStyle>(state.style);
         idle.floatingOffsetFactor = float(state.gap) / kDefaultOffset;
         idle.visibility.idle = state.idle;
+        idle.visibility.manual = previewHidden;
         idle = reduce(idle, clock, time);
         auto pill = cup::layout(idle, time);
         if (pointer) {
@@ -81,14 +93,24 @@ void Scene::layoutPanel(Vec2 size, Ms time, ClockSynced clock, float pixelsPerDi
         }
         else
             idle = reduce(idle, HandleHovered{false}, time);
-        music[0] = cup::layout(idle, time);
+        music[3] = cup::layout(idle, time);
     }
     else
         idleIsland = {};
     target(preview, "collapse");
     hero(preview);
+    changingTheme = false;
     slice(Part::Preview) = {preview, 0, marks.size()};
-    if (playing && !moving && playback.width > 0) slice(Part::Playback) = {playback, firstPlayback, lastPlayback};
+    // Inline only while the island itself morphs and needs to clip the row.
+    // Hovering or pausing keeps the row on the same pixel grid as playback.
+    if (playback.width > 0 && now - started >= motion.duration) slice(Part::Playback) = {playback, firstPlayback, lastPlayback};
+}
+
+const cup::Scene& Scene::visiblePlayer() const
+{
+    if (open) return music[1];
+    if (!session || (previewHidden && !idleIsland.peek)) return music[3];
+    return music[0];
 }
 
 Vec2 panelIslandExtent()

@@ -1,23 +1,61 @@
 #include "platform/winui/graphite.h"
 #include "platform/watchdog.h"
+#include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <cmath>
 
 namespace cup::platform::graphite
 {
-void Window::themeMenu()
+namespace
 {
+// A bottom Flyout normally slides from 50 DIPs above its position. Here that
+// starts behind the native title bar, outside the XAML island. Animate the
+// whole presenter from a visible first frame, including its border and fill.
+void animateThemeMenu(x::DependencyObject node)
+{
+    while (node && !node.try_as<ui::FlyoutPresenter>()) node = media::VisualTreeHelper::GetParent(node);
+    if (!node) return;
+    auto presenter = node.as<ui::FlyoutPresenter>();
+    if (tokens().reducedMotion || !winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled()) {
+        host::ElementCompositionPreview::SetImplicitHideAnimation(presenter, nullptr);
+        return;
+    }
+    auto c = host::ElementCompositionPreview::GetElementVisual(presenter).Compositor();
+    auto ease = c.CreateCubicBezierEasingFunction({.16f, .8f}, {.25f, 1.f});
+    auto slide = c.CreateVector3KeyFrameAnimation();
+    slide.Target(L"Translation");
+    slide.InsertKeyFrame(0, {0, -4, 0});
+    slide.InsertKeyFrame(1, {0, 0, 0}, ease);
+    slide.Duration(160ms);
+    auto fade = c.CreateScalarKeyFrameAnimation();
+    fade.Target(L"Opacity");
+    fade.InsertKeyFrame(0, .65f);
+    fade.InsertKeyFrame(1, 1.f, ease);
+    fade.Duration(120ms);
+    presenter.StartAnimation(slide);
+    presenter.StartAnimation(fade);
+
+    auto hide = c.CreateScalarKeyFrameAnimation();
+    hide.Target(L"Opacity");
+    hide.InsertKeyFrame(1, 0.f);
+    hide.Duration(90ms);
+    host::ElementCompositionPreview::SetImplicitHideAnimation(presenter, hide);
+}
+} // namespace
+
+ui::Flyout makeThemeFlyout(bool light, bool system, std::function<Image(settings::Mark)> render,
+                            std::function<void(int)> choose)
+{
+    const auto colors = light ? day : night;
     // System is a preference in its own right even when its resolved colours
     // already match the current window. Keep the island palette independent.
     constexpr const char* titles[]{"System", "Light", "Dark"};
     constexpr int icons[]{0xe7f4, 0xe706, 0xe708};
-    const int selected = s.systemTheme ? 0 : s.light ? 1 : 2;
-    const std::string hint = std::string("Window theme · ") + titles[selected];
-    name(mode, hint);
-    mode.Content(glyph(icons[selected], colors.sub, 16));
-    ui::ToolTipService::SetToolTip(mode, winrt::box_value(str(hint)));
+    const int selected = system ? 0 : light ? 1 : 2;
     ui::Flyout menu;
     menu.Placement(ui::Primitives::FlyoutPlacementMode::Bottom);
+    menu.ShouldConstrainToRootBounds(true);
+    menu.AreOpenCloseAnimationsEnabled(false);
     x::Style presenter(winrt::xaml_typename<ui::FlyoutPresenter>());
     auto set = [&](x::DependencyProperty const& property, wf::IInspectable const& value) {
         presenter.Setters().Append(x::Setter(property, value));
@@ -30,42 +68,78 @@ void Window::themeMenu()
     set(ui::Control::BorderThicknessProperty(), winrt::box_value(x::Thickness{1, 1, 1, 1}));
     menu.FlyoutPresenterStyle(presenter);
     Stack choices;
-    choices.RequestedTheme(root.RequestedTheme());
+    name(choices, std::string("Window theme · ") + titles[selected]);
+    choices.RequestedTheme(light ? x::ElementTheme::Light : x::ElementTheme::Dark);
     choices.Spacing(2);
-    for (int i : {1, 2, 0}) {
-        auto item = button(titles[i], {}, true);
-        auto caption = horizontal(8);
-        caption.Children().Append(glyph(icons[i], colors.ink, 15));
-        caption.Children().Append(label(titles[i], colors.ink, 13, 600));
-        item.Content(caption);
-        item.Width(100);
-        item.Height(30);
-        item.Padding({8, 0, 8, 0});
-        item.BorderThickness({});
-        item.HorizontalContentAlignment(H::Left);
-        if (i == selected) fixedBackground(item, brush(colors.fill));
-        x::Automation::AutomationProperties::SetItemStatus(item, i == selected ? L"Selected" : L"");
-        item.Click([this, life = alive, popup = winrt::make_weak(menu), i, selected](auto&&, auto&&) {
-            if (!*life) return;
-            if (auto flyout = popup.get()) flyout.Hide();
-            if (i != selected) guardedTask("Window theme", [&] { run("window:" + std::to_string(i)); });
-        });
-        choices.Children().Append(item);
-    }
+    choices.Loaded([](auto&& sender, auto&&) {
+        guardedTask("Animating theme menu", [&] { animateThemeMenu(sender.template as<Stack>()); });
+    });
     menu.Content(choices);
-    mode.Flyout(menu);
+    // Prepare between frames. Opening also handles an immediate click before the queue runs.
+    auto populate = [=](const ui::Flyout& menu) {
+        auto choices = menu.Content().as<Stack>();
+        if (choices.Children().Size()) return;
+        const auto textScale = float(winrt::Windows::UI::ViewManagement::UISettings().TextScaleFactor());
+        const Color ink{uint8_t(colors.ink >> 16), uint8_t(colors.ink >> 8), uint8_t(colors.ink)};
+        for (int i : {1, 2, 0}) {
+            auto item = styledButton(titles[i], colors, light, true);
+            auto caption = horizontal(8);
+            caption.Children().Append(render({settings::Kind::WindowIcon, {0, 0, 16, 16}, ink, 15, {}, icons[i]}));
+            caption.Children().Append(render({settings::Kind::WindowLabel, {0, 0, 58 * textScale, 20 * textScale},
+                                                 ink, 13 * textScale, titles[i]}));
+            item.Content(caption);
+            item.Width(42 + std::ceil(58 * textScale));
+            item.Height(std::max(30.f, 10 + std::ceil(20 * textScale)));
+            item.Padding({8, 0, 8, 0});
+            item.BorderThickness({});
+            item.HorizontalContentAlignment(H::Left);
+            if (i == selected) fixedBackground(item, brush(colors.fill));
+            x::Automation::AutomationProperties::SetItemStatus(item, i == selected ? L"Selected" : L"");
+            item.Click([choose, popup = winrt::make_weak(menu), i, selected](auto&&, auto&&) {
+                if (auto flyout = popup.get()) flyout.Hide();
+                if (i != selected) guardedTask("Window theme", [&] { choose(i); });
+            });
+            choices.Children().Append(item);
+        }
+    };
+    menu.Opening([populate](auto&& sender, auto&&) { populate(sender.template as<ui::Flyout>()); });
+    namespace dispatch = winrt::Microsoft::UI::Dispatching;
+    auto queue = dispatch::DispatcherQueue::GetForCurrentThread();
+    if (queue) queue.TryEnqueue(dispatch::DispatcherQueuePriority::Low, [weak = winrt::make_weak(menu), populate] {
+        if (auto flyout = weak.get()) guardedTask("Preparing theme choices", [&] { populate(flyout); });
+    });
+    return menu;
+}
+
+void Window::themeMenu()
+{
+    themeFlyout = makeThemeFlyout(s.light, s.systemTheme,
+        [this, life = alive](settings::Mark mark) { return *life ? windowInk(std::move(mark)) : Image{nullptr}; },
+        [this, life = alive](int i) { if (*life) run("window:" + std::to_string(i)); });
+}
+
+bool Window::dismissThemeMenu()
+{
+    if (!themeFlyout || !themeFlyout.IsOpen()) return false;
+    themeFlyout.Hide();
+    return true;
+}
+
+void Window::showThemeMenu()
+{
+    if (s.confirm || !themeFlyout || !themeAnchor || dismissThemeMenu()) return;
+    themeFlyout.ShowAt(themeAnchor);
 }
 
 void Window::stylePreview(int style, float progress)
 {
     auto& sample = samples[style];
     sample.progress = progress;
-    // A notch stays attached. Hybrid loses its shoulders as it floats down.
-    // Keep the distinct resting silhouettes from the original thumbnails.
-    const bool notch = style == 0;
-    float floating = notch ? 0.f : style == 1 ? 1.f : progress;
-    float width = notch ? std::lerp(106.f, 132.f, progress) : std::lerp(65.f, 106.f, progress);
-    float height = notch ? std::lerp(45.f, 64.f, progress) : std::lerp(16.f, 45.f, progress);
+    // All three styles share the compact and expanded dimensions.
+    // Notch stays attached and Hybrid loses its shoulders as it floats down.
+    float floating = style == 0 ? 0.f : style == 1 ? 1.f : progress;
+    float width = std::lerp(65.f, 106.f, progress);
+    float height = std::lerp(16.f, 45.f, progress);
     Rect body{(168 - width) / 2, 10 * floating, width, height};
     settings::Scene tile;
     using enum settings::Kind;

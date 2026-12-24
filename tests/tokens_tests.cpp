@@ -2,6 +2,7 @@
 // a person tuning values by hand is likely to make.
 
 #include "core/snap_bar.h"
+#include "core/motion.h"
 #include "core/tokens_json.h"
 #include "expect.h"
 
@@ -168,6 +169,17 @@ void runTokensTests()
     expect(!onlyColorsDiffer(d, resized), "a size too: a rebuild");
 
     // The colour fade's speed (decision 053): medium by default, each pick its token.
+    const auto& defaults = tokens();
+    expect(defaults.islandThemeDuration == Ms{480} && defaults.islandThemeEase == Bezier{{.2f, 0}, {.2f, 1}},
+           "theme reveal runs at half preview speed with independent easing");
+    TabStrip strip;
+    strip.buttons.push_back({.frame = {72, 12, 32, 32}, .id = "#panel/system.theme"});
+    auto reveal = islandThemeReveal({10, 20, 480, 280}, &strip, {10, 20}, 1);
+    expect(reveal.centre == Vec2{98, 48} && reveal.radius > std::hypot(392.f, 252.f), "reveal covers the far corner");
+    strip.buttons.front().frame.y = 236;
+    expect(islandThemeReveal({10, 20, 480, 280}, &strip, {10, 20}, 1).centre.y == 272, "bottom switch follows the tab row");
+    expect(islandThemeReveal({10, 20, 160, 32}, nullptr, {}, 1).centre == Vec2{90, 36}, "compact reveal starts at the centre");
+
     Tokens speeds{};
     expect(speeds.fadeSpeed == FadeSpeed::Medium && recolorDuration(speeds) == speeds.recolorMedium, "medium by default");
     speeds.fadeSpeed = FadeSpeed::Fast;

@@ -336,6 +336,8 @@ const Field kFields[] = {
     { "morphDurationMs", &Tokens::morphDuration, true },
     { "islandStyleDurationMs", &Tokens::islandStyleDuration, true },
     { "morphEase", &Tokens::morphEase },
+    { "islandThemeDurationMs", &Tokens::islandThemeDuration },
+    { "islandThemeEase", &Tokens::islandThemeEase },
     { "recolorEase", &Tokens::recolorEase }, // decision 171
     { "morphGrowShortestMs", &Tokens::morphGrowShortest },
     { "morphGrowReferenceMs", &Tokens::morphGrowReference },

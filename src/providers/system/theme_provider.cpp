@@ -64,7 +64,21 @@ void ThemeProvider::stop()
 
 void ThemeProvider::onAction(const Action& action)
 {
-    if (action.actionId != ThemePresenter::kToggle || !dark_ || !watch_) return;
+    if (action.actionId != ThemePresenter::kToggle) return;
+    if (islandDark_) {
+        if (toggleIsland) toggleIsland();
+    } else switchWindows();
+}
+
+void ThemeProvider::target(std::optional<bool> islandDark)
+{
+    islandDark_ = islandDark;
+    if (presenter_) presenter_->show(islandDark_ ? islandDark_ : dark_, islandDark_.has_value());
+}
+
+void ThemeProvider::switchWindows()
+{
+    if (!dark_ || !watch_) return;
     DWORD light = *dark_ ? 1 : 0; // switching: dark -> light
     HKEY key = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kKey, 0, KEY_SET_VALUE, &key) != ERROR_SUCCESS) return;
@@ -72,14 +86,16 @@ void ThemeProvider::onAction(const Action& action)
     RegSetValueExW(key, kSystem, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&light), sizeof light);
     RegCloseKey(key);
     announce();
-    read(); // show it now; the watch confirms
+    read(true); // The queued notification sees the same value and is ignored.
 }
 
-void ThemeProvider::read()
+void ThemeProvider::read(bool fromButton)
 {
+    const auto old = dark_;
     std::optional<DWORD> apps = readValue(watch_->key, kApps);
     dark_ = apps ? std::optional<bool>(*apps == 0) : std::nullopt;
-    presenter_->show(dark_);
+    if (!islandDark_) presenter_->show(dark_);
+    if (old != dark_ && dark_ && windowsChanged) windowsChanged(!*dark_, fromButton);
 }
 
 winrt::fire_and_forget ThemeProvider::watch(std::shared_ptr<Watch> watch)

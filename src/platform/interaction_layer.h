@@ -60,15 +60,11 @@ HWND createInteractionLayer(HINSTANCE instance, int renderLeft, int renderTop, V
 // never left on a third monitor, at that one's scaling).
 void setRenderOrigin(HWND window, int renderLeft, int renderTop, std::optional<Vec2> offset = std::nullopt);
 
-// The Direct2D Settings fallback shares the island's composition clock. UI
-// thread only. Unsubscribe at rest, on minimize and before window destruction.
-inline constexpr UINT kSettingsFrame = WM_APP + 22;
-void requestSettingsFrames(HWND window, bool active);
-
 // Follow the morph the renderer just started toward these bounds (the pill,
 // plus the bubble in Split), frame by frame (decision 001), along the same
-// spring, carrying the same fling (decision 080).
-void followMorph(HWND window, Vec2 toSize, Vec2 toOffset, const SceneMotion& motion);
+// spring, carrying the same fling (decision 080). With snapTop, the top edge
+// reaches its destination immediately while the bottom and sides animate.
+void followMorph(HWND window, Vec2 toSize, Vec2 toOffset, const SceneMotion& motion, bool snapTop);
 
 // Be over these bounds now, with no morph: where a lifted island was let go,
 // so the glide to where it lands is followed from there (decision 026).

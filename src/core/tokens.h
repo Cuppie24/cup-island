@@ -553,6 +553,8 @@ struct Tokens {
     // How a recolour moves (decision 171): slow off the mark, slow to land.
     // With no curve of ours Windows eases a fade its own way, quick at the
     // start: over seconds, a cover's colours leaving looked like a jump.
+    Ms islandThemeDuration{480};
+    Bezier islandThemeEase{{.2f, 0}, {.2f, 1}};
     Bezier recolorEase{ { 0.55f, 0.0f }, { 0.45f, 1.0f } };
     Ms recolorFast{ 800 };
     Ms recolorMedium{ 2000 };

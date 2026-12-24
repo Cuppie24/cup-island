@@ -70,6 +70,7 @@ public:
     void windowClosed(const WindowKey& key);
     // The user picked a page: shown, and its provider told (Action{kWindowPage, text = page}).
     void windowPageShown(const WindowKey& key, const std::string& pageId);
+    void postWindowToast(const WindowKey& key, Toast toast);
     // Windows' toasts whose time is up go (decision 121): the windows' own timers call it.
     void expireWindowToasts(Ms now);
     // A window's toast clicked away (decision 200): it goes; its provider isn't told.

@@ -38,6 +38,7 @@ public:
     ID2D1Device* d2d() const { return drawingDevice_.get(); }
     IDWriteFactory* dwrite() const { return dwrite_.get(); }
     ID2D1Factory* d2dFactory() const { return d2dFactory_.get(); } // for a path's geometry (a wavy bar, decision 167)
+    void configureText(ID2D1DeviceContext* context, bool bigText = false, bool windowText = false);
 
     // Goes up each time the device is rebuilt after a GPU reset, wherever it
     // was found: a caller that sees it change redraws every surface it has.
